@@ -1,8 +1,45 @@
 # Code Audit: 05_miRNA_prediction
 
-**Status: fixes applied, awaiting confirmation audit**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | critical: precursors written with 0 nt flank (`curate.py`) | confirmed fixed | `curate.py:301-321` (`flank_precursor`) extracts ±10 nt genomic flanks clipped at scaffold ends, reverse-complements on `-` strand, and asserts the interior (`g[lf:len(g) - rf]`) matches miRDeep2's consensus precursor; `mature_precursor_map.tsv` shifts `start`/`end` by `flank5` and records `core_start`, `core_end`, `flank5`, `flank3`. Verified on regenerated `results/`: 665/665 precursors flanked (`precursor_flank_nt=10`, `precursors_flank_clipped_at_scaffold_end=0`), 1,052/1,052 map rows match both `precursors.fa` and `precursors_core.fa` with 0 flush arms (was 992/993), and stage-07 `build_keys` test confirms +2 nt 3′ isomiR recovery. (Minor header-coordinate issue on `precursors_core.fa` noted below.) |
+| 2 | major: `-r gracilis` / no Rfam screening (`run_mirdeep2_split.sh`, `curate.py`, `rfam_check.py`) | confirmed fixed | Developer's explanation of `miRDeep2.pl`/`make_html.pl` (`-r` ignored; `check_Rfam` requires hits in ≥2 of mature/loop/star) is sound; no-op `-r gracilis` removed from `run_mirdeep2_split.sh:104-106` (leaving `run_mirdeep2.sh` untouched while running is reasonable). New `rfam_check.py` screens `P`/`M`/`S`/`L` (>15 nt) against Rfam with `bowtie -f -v 1 -a --best --strata --norc`, classifies families, and writes `rfam_hits.tsv`; `curate.py:275-297, 333-349` drops precursor/mature/star structural-RNA hits, flags loop-only/other hits, and never drops miRNA-family hits. Verified on regenerated `results/`: 15 candidates with hits in `rfam_hits.tsv`, 6 dropped (including `JBTVQG010000091.1_61`, whose sequence `TATGGATTTGAACCCTCGACCT` is absent from `mirnas.fa`), 6 curated records carry `loop:rRNA` (5) or `loop:tRNA` (1) flags. |
+| 3 | major: `mirdeep2_prob` blank in all 830 rows (`split_merge.py`, `curate.py`) | confirmed fixed | `split_merge.py:184-190` unconditionally fills the probability column from the pooled survey using `max(-10, min(10, math.floor(v)))` (`NA` on unparseable score or missing survey row), and `curate.py:97` normalises blank/`-` to `NA`. Verified on regenerated `results/mirna_info.tsv`: 0 blank/NA values across 885 rows, and 0 mismatches against `results/score_table.tsv`. |
+| 4 | major: split runner does not assert all chunks finished; stale chunk dirs (`run_mirdeep2_split.sh`) | confirmed fixed | `run_mirdeep2_split.sh:80-95` deletes old `chunk_*` dirs before a new partition, enumerates chunks strictly from `partition_stats.tsv`, aborts if any listed dir is missing, and warns/ignores unlisted dirs. Lines `123-137` require `nd + ne == NCH` (catching both `FAILED` and markerless OOM-killed chunks) before merging unless `ALLOW_PARTIAL=1`, and lines `141-147` merge only listed `DONE` chunks. |
+| 5 | major: star arms — `n_loci` inflated, reads not summed, distinct stars missed, aliased stars add nothing (`curate.py`) | confirmed fixed | `curate.py:415-505` aggregates `star_reads` and carriers across all loci of each group, emits every distinct consensus star reaching `--min-star-reads` and `--min-star-len` (plain name for representative's star, `.2`/`.3`… for additional variants), sets `n_loci` from exact deduplicated carrier loci, and merges loci/reads/IDs on alias collisions. Verified on regenerated `results/`: 0 rows with `n_loci != len(loci)`, 344 star records (52 `.2`/`.3`), 0 cross-carrier mismatches in `mature_precursor_map.tsv`. (Minor alias/primary-ID collision on `Agra-miR-N28-3p` noted below.) |
+| 6 | minor: residual split-vs-unsplit differences | decline accepted | No code change needed; `run_mirdeep2_split.sh` step 5 runs `compare_split_vs_unsplit.py` once the unsplit run finishes. |
+| 7a | minor: `RefIndex.match` compares unrounded vs rounded identity (`curate.py`) | confirmed fixed | `curate.py:266-270` keeps `ident` unrounded internally and rounds only on output (`curate.py:485, 490`). |
+| 7b | minor: mature named via its star does not record `fam_arm` (`curate.py`) | confirmed fixed | `curate.py:473-477, 488, 531` adds `family_ref_from` (`this_arm`/`other_arm`/`NA`); verified in `results/mirna_info.tsv` (332 `this_arm`, 12 `other_arm`, 541 `NA`). |
+| 7c | minor: `Efe-Novel-1_5p` → `Novel-1`; mixed-case `MiR-` (`curate.py`) | confirmed fixed | `curate.py:232-233, 245-246` retains the species prefix on MirGeneDB `Novel-k` families (`Agra-Efe-Novel-1-P{1,2}-{3p,5p}` verified) and normalises `miR-`/`mir-` to `Mir-` (0 mixed-case `MiR-` in `results/mirna_info.tsv`). |
+| 7d | minor: omitting `--genome` or undecidable coordinate base silently assumes 1-based (`curate.py`) | confirmed fixed | `curate.py:614-616, 625-633` requires `--genome` (unless `--no-genome` is explicitly passed for tests) and aborts if `detect_coord_base()` returns `None`. |
+| 7e | minor: `docs/INTERFACES.md` says `Agr-` and omits precursor/map outputs | decline accepted | Outside stage 05's files (`Agra-` is already updated in `docs/INTERFACES.md:32`; adding `precursors.fa`, `precursors_core.fa`, `mature_precursor_map.tsv` and `rfam_hits.tsv` remains for the lead). |
+| 8 | minor: non-atomic writes; miRBase fallback; bare `micromamba`; non-atomic `bowtie-build` rename | confirmed fixed / decline accepted | `_Atomic` in `curate.py:535-586`, `.tmp` + `os.replace` in `split_merge.py:163-211` and `rfam_check.py:111-115`, and `<50` metazoan prefix abort in `get_references.sh:91-98` are verified. Declining edits to `collapse_reads.py` (`.fa` already atomic) and `run.sh`/`run_mirdeep2.sh` while executing is acceptable. |
+
+### New findings
+
+None blocking publication; three minor metadata/operational issues that do not affect quantitative results:
+
+| Severity | File & line | What is wrong | Concrete consequence | Suggested fix |
+|---|---|---|---|---|
+| minor | `curate.py:566-568` (verified in `results/precursors_core.fa`) | `precursors_core.fa` writes `{desc.split(' flank5=')[0]}`, which retains the flanked genomic interval `{gs}-{ge}` from `precs` rather than the unflanked core interval `{ps1}-{pe}`. | In 665/665 `precursors_core.fa` records, the header coordinate span is 20 bp wider than the stored sequence (e.g. 80 bp header for a 60 nt sequence). No downstream stage reads `precursors_core.fa` (stage 07 uses `precursors.fa` and `mature_precursor_map.tsv`), so counts, network and contrasts are unaffected. | Record the unflanked coordinates `ps1`–`pe` in `precs` (or format the `precursors_core.fa` header with `{c['chrom']}:{ps1}-{pe}:{c['strand']}`). |
+| minor | `curate.py:447-468` (verified in `results/mirna_info.tsv`) | In the star-emission loop, when a star variant hits `if seq in seq2id: continue`, `k` is not incremented. | On `Agra-miR-N28`, locus L1's star (`GTGGACTTTGCTAATTGGTGGA`) was recorded as alias `Agra-miR-N28-3p` on `Agra-miR-N184-5p`, and L2's distinct star (`GTGGACTTTACTAATTCGTGGA`) was then emitted under primary ID `Agra-miR-N28-3p`, so `Agra-miR-N28-3p` is both a primary ID and an alias of a different sequence in `mirna_info.tsv` (and `emitted_star_arms_additional_sequences` counts 52 rather than 53). Quantitative results are unaffected: both sequences remain distinct and stages 06, 07 and 11 do not read `aliases`. | Advance `k` (or enumerate star variants) before the `if seq in seq2id:` branch so the second star variant receives `.2` instead of reusing the aliased ID. |
+| minor | `run.sh:18-22` | `run.sh` was left unedited while the unsplit run executes, so it invokes `curate.py` without running `rfam_check.py` or passing `--rfam-hits`. | Does not affect the currently committed split-run results (which ran with `--rfam-hits`, verified in `results/curation_summary.tsv` and `results/rfam_hits.tsv`), but re-running `run.sh` verbatim after the unsplit run finishes would omit the Rfam screen. | Once the unsplit run finishes, add `rfam_check.py` and `--rfam-hits` to `run.sh` (or run them manually per `README.md`). |
+
+### Verification of "Effect on results"
+
+Accurate. Commit `7fb74c7` regenerated stages 05, 07 and 11 (stage 06 has no committed results yet): `final_mirnas` is 885 (541 mature + 344 star, matching `07_miRNA_counts/results/inputs.tsv` with all three MD5s equal), `JBTVQG010000091.1_61` is dropped, and total assigned reads in stage 07 rose from 39,069,094 (46.73%) to 43,727,826 (52.30%, +4,658,732 reads, including +2,225,760 on `Agra-Mir-2685-P1-3p` and +429,507 on `Agra-Bantam-P1-3p`).
+
+All 20/20 unit tests (`python3 -B -m unittest discover -s tests -v`) and `bash -n` on all 4 shell scripts pass.
 
 ## Response to audit — 2026-12-21
 
