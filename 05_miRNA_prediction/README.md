@@ -18,7 +18,7 @@ Env `mirna` (miRDeep2, bowtie 1, ViennaRNA, randfold). The Python is standard li
 ## Steps
 
 1. **References** (`get_references.sh`, URLs checked 2026-12-21). MirGeneDB matures and precursors for the annelids *Eisenia fetida* (efe), *Capitella teleta* (cte), *Owenia fusiformis* (ofu), *Platynereis dumerilii* (pdu), *Sipunculus nudus* (snu) and *Dimorphilus gyrociliatus* (dgr), from `https://mirgenedb.org/fasta/<code>?mat=1` / `?pre=1`. Also MirGeneDB all-species matures, and miRBase `mature.fa`/`hairpin.fa` cut to metazoan prefixes. The prefixes come from the Metazoa branch of the miRBase browse page, because `organisms.txt` is no longer served. Everything is converted U→T, upper case, and headers are cut to one clean word. miRDeep2's related-species set is `related_mature.fa` (MirGeneDB all + miRBase metazoa, about 80k sequences).
-   *Note:* in MirGeneDB, `Agr` means the chiton *Acanthopleura granulata*. Our own IDs also start `Agr-`, but MirGeneDB names never enter our IDs, so the two cannot collide.
+   *Note:* in MirGeneDB, `Agr` means the chiton *Acanthopleura granulata*. Our own IDs also start `Agra-`, but MirGeneDB names never enter our IDs, so the two cannot collide.
 2. **Collapse** (`collapse_reads.py`). The 12 trimmed read-1 libraries are pooled, with per-library tags `s01`…`s12` in sample-sheet order (map in `results/collapse_tags.tsv`). Headers are `>s01_1_x500`, the same as mapper.pl with a config file. Sequences seen only once across all pooled data are dropped (`MIN_POOLED_COUNT=2`). This is a speed-up only: stage 07 counts from the raw trimmed reads.
 3. **Map.** bowtie 1 is run with mapper.pl's own parameters (`-f -n 0 -e 80 -l 18 -a -m 5 --best --strata`), then `convert_bowtie_output.pl` makes the ARF. The genome copy has its IUPAC codes changed to N, because miRDeep2's sanity check rejects them. bowtie-build runs while the reads are being collapsed.
 4. **miRDeep2.pl** is run as `reads.fa genome.fa reads.arf none related_mature.fa none -P -d -g 50000`. `-d` skips the PDFs, which saves a lot of time. randfold stays on because curation uses it. Splitting the run is not supported, so it runs as one job.
@@ -32,10 +32,10 @@ Env `mirna` (miRDeep2, bowtie 1, ViennaRNA, randfold). The Python is standard li
 
 ## Naming
 
-IDs always start with `Agr-` (INTERFACES).
+IDs always start with `Agra-` (INTERFACES).
 
-- **Conserved:** `Agr-<MirGeneDB family>-<arm>`, for example `Agr-Mir-10-5p`, `Agr-Let-7-5p` or `Agr-Bantam-3p`. When one family has several distinct mature sequences, they get `-P1`, `-P2`… in order of pooled reads, for example `Agr-Mir-2-P1-3p`. Families found only in miRBase are converted to the same style (`miR-2a` becomes `Mir-2`).
-- **Novel:** `Agr-miR-N<k>-<arm>`, with k ordered by score and then reads.
+- **Conserved:** `Agra-<MirGeneDB family>-<arm>`, for example `Agra-Mir-10-5p`, `Agra-Let-7-5p` or `Agra-Bantam-3p`. When one family has several distinct mature sequences, they get `-P1`, `-P2`… in order of pooled reads, for example `Agra-Mir-2-P1-3p`. Families found only in miRBase are converted to the same style (`miR-2a` becomes `Mir-2`).
+- **Novel:** `Agra-miR-N<k>-<arm>`, with k ordered by score and then reads.
 - **Arms:** the mature arm is always emitted. The star arm is emitted when the representative locus has ≥ 5 star reads (`--min-star-reads`). Whether an arm is 5p or 3p comes from its position in the precursor.
 - **Duplicates:** each sequence is emitted once, and matures take precedence over stars. A duplicate name is kept in the `aliases` column.
 
@@ -51,6 +51,22 @@ IDs always start with `Agr-` (INTERFACES).
 | `mirdeep2_result.csv.gz`, `references_manifest.tsv`, `collapse_tags.tsv`, `run_mirdeep2.log` | provenance |
 
 Bulk output goes to `$GRAC_WORK/05/` (refs, bowtie index, collapsed reads, ARF, miRDeep2 dirs).
+
+## Split run (fast, provisional)
+
+miRDeep2's core is single-threaded. `run_mirdeep2_split.sh` re-runs it split by scaffold, with the chunks running in parallel, and leaves the unsplit run in `$GRAC_WORK/05/mirdeep2` as the reference.
+
+```bash
+CHUNKS=40 bash 05_miRNA_prediction/run_mirdeep2_split.sh   # in tmux, next to the unsplit run
+```
+
+- **Inputs.** It reuses steps 1–4 of `run_mirdeep2.sh` (genome, collapsed reads, ARF, related matures) and waits for the ARF to appear.
+- **Partitioning.** `split_partition.py` packs scaffolds that have mappings into N chunks, balancing ARF lines greedily. It writes `chunk_XX/{genome.fa,reads_vs_genome.arf}`. It also drops reads with more than 5 mappings across the whole ARF. This reproduces `parse_mappings.pl -i 5`, which would otherwise count mappings separately in each chunk.
+- **Reads.** Every chunk gets the full reads FASTA, because `prepare_signature.pl` re-aligns all reads to the precursors.
+- **Excision cutoff.** The read-stack cutoff is pinned. The unsplit run picks the lowest stack height that gives fewer than 50 000 precursors across the whole genome, and writes it to `tmp/precursors.fa_stack`. The split run reads that value (or `STACK_MIN`) and passes it as `miRDeep2.pl -a`, so per-chunk runs do not each choose a lower cutoff.
+- **Chunk runs.** Each chunk runs `miRDeep2.pl … none related_mature.fa none -P -d -a $STACK_MIN` in its own directory. Chunks are resumable: a finished chunk is marked `DONE` (or `EMPTY` if it has no precursors), and a failed one is marked `FAILED`. The merge is refused while any chunk has failed, unless `ALLOW_PARTIAL=1`.
+- **Survey.** `survey.pl` is re-run once on the concatenated `output.mrd` and `output_permuted.mrd`, so permutation k is pooled across chunks. `split_merge.py` then merges the chunk `result_*.csv` files into `split/result.csv`. Sections are concatenated and sorted by score, provisional IDs are checked for uniqueness, and the survey and probability column come from the merged survey. Stats are in `merge_stats.tsv`.
+- **Comparison.** `compare_split_vs_unsplit.py --a split/result.csv --b mirdeep2/result.csv` matches precursors by locus (reciprocal overlap of at least 0.5), because IDs use a genome-wide counter and differ between runs. It reports overlap, Jaccard index and score agreement at several score cutoffs.
 
 ## Tests
 
