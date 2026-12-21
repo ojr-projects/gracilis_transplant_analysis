@@ -1,8 +1,35 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation** (Change after response - 2026-12-21, two entries: null method, working network, then working network widened to all mature arms; last confirmation: round 3)
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 4)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 4
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response changes
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | `null_shuffled_seeds.py` (`seedperm` composition- and CpG-matched null, `_Net.add` recycling rule, empirical `p_targets_8mer`, `--subset`) | confirmed sound | `make_seedperm_controls` (`lines 133-171`) generates distinct sorted permutations of nt 2–8 excluding all curated real seeds, matches CpG count when ≥ `N` exist and fills with nearest-CpG permutations (randomly ordered within each CpG distance via shuffle + stable sort) otherwise, replaces only nt 2–8 (preserving exact scanner-identical `UTRIndex` counting), and seeds RNG deterministically per `(base_seed, "seedperm", mid)`. Verified across all controls in `results/null_shuffled_seed_controls.tsv.gz`: `0` composition mismatches, `0` real-seed collisions, `0` duplicates, `0` CpG-method mislabellings (`106` miRNAs with `n < 100`, `44 < 50`, `min = 6`, `0` with `0`, `189` CpG-relaxed). Empirical `p_upper` (`(1 + #>=)/(1 + n)`) is exact (only 1/970 miRNA has `n < 19`, so discretization barely affects `share_p05`). Recycling `((k-1) mod n) + 1` in `_Net.add` is unbiased in expectation and introduces negligible realized bias or spread distortion on the real data: ALL mean `459,258.14` vs exact `459,250.23` (`+0.0017%`), recycled SD `6,940.78` vs independent-draw SD `7,018.64` (`-1.1%`); working mean `278,663.60` vs exact `278,658.65` (`+0.0018%`), recycled SD `5,647.20` vs independent-draw SD `5,453.58` (`+3.5%`, within 100-sample Monte Carlo SE). |
+| 2 | `mirna_classes.py` (arm, conservation, CPM, separate `--min-cpm` and `--class-cpm`, strict ID checks) | confirmed sound | Validates `arm_type ∈ {mature, star}`, sets `conservation = novel` iff `family_source ∈ {NA, ""}`, computes equal-weighted mean per-library CPM over column sums of `mirna_counts.tsv` (checking non-empty, non-ragged, positive totals), separates `--min-cpm` (default `0`, working set = mature arms) from `--class-cpm` (default `10`, `expressed` split), writes atomically, and aborts via `_same_ids` on any duplicate, missing, or extra ID in `mirna_info.tsv` or `mirna_counts.tsv`. Independently recomputed all 970 rows of `results/mirna_classes.tsv` from stages 05/07: `0` mismatches (`591` working, `337` expressed), `working_mirnas_md5` matches `inputs.tsv`. |
+| 3 | `build_network.py` (`working_rows`, `working_summary`, `--working-mirnas` / `--out-working-*`, `null_method` in by-rule summary) | confirmed sound | Requires `--working-mirnas`, `--out-working-edges`, and `--primary-rule` together; `working_rows` filters `prows` preserving exact columns and order. Independently verified on committed files: `results/network_edges_working.tsv.gz` (`330,631` rows) matches `results/network_edges_primary.tsv.gz` filtered to `working == 1` line for line, and `network_summary_working.tsv` reconciles exactly with `null_shuffled_seed_by_rule_working.tsv` (`8mer` row) and `network_enrichment_by_class.tsv`. |
+| 4 | `enrichment_by_class.py` (class table, 95% intervals, aggregate labels, figure) | confirmed sound | Checks miRNA set equality against null counts, uses the same recycling rule, computes linear-interpolated 2.5–97.5% null-sampling ranges over `real / null_k` (explicitly documented as null-sampling only), emits `"working: all mature arms"` / `"rest: star arms"` when `min_cpm == 0` (else CPM-thresholded labels), and writes both `min_cpm` and `class_cpm`. Visual inspection of `results/network_enrichment_by_class.png` confirms all 8 class rows, 3 aggregate rows, labels, `n`, ratios, 95% whiskers, colours, markers, dashed `1.0` reference line, and right-panel edge-share bars match `results/network_enrichment_by_class.tsv` faithfully. |
+| 5 | `run.sh`, `tests/test_stage06.py`, `README.md`, `docs/INTERFACES.md` | confirmed sound | `run.sh` runs step 0 (`mirna_classes.py`) before scan/null, keys `$NULLD` on `NULL_METHOD`, `NULL_N`, and `WORK_MD5[:10]`, fixes round-3 minor finding by clearing `network_edges_primary.tsv.gz`, `network_summary_primary.tsv`, and all new working/class/figure outputs at start (`lines 58-63`), and records all new checksums/settings in `inputs.tsv`. `README.md` and `docs/INTERFACES.md:33-38` match the current schema and defaults. All **30/30** unit tests and `bash -n` on `run.sh` and `run_miranda.sh` pass. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results" and README interpretation
+
+- **Committed numbers & checksums verified:**
+  - `inputs.tsv`: `mirnas_fa_md5`, `mirna_info_md5`, and `mirna_counts_md5` all match current stage 05 (`970` miRNAs) and stage 07 results; `null_method=seedperm`, `working_min_cpm=0`, `class_cpm=10`, `working_n_mirnas=591`, `working_mirnas_md5` matches `mirna_classes.tsv`.
+  - Earlier entry (`e5be3a1`, `MIN_CPM=10` working set): `250` miRNAs, `140,059` edges, `16,783` genes, `115,384.37 ± 3,280.38` null edges, ratio `1.2138`, genes ratio `0.8623` — exact match.
+  - Current `seedperm` null (`8625d48`, `970` miRNAs): `all_canonical` `2,682,550` (`1.063`), `8mer` `525,293` (`1.144`, range `1.108–1.175`, null `459,258.14 ± 6,940.78`), `ge2_sites` `526,299` (`1.138`), `evidence_utr` `2,638,789` (`1.064`); `80/970` (`8.25%`) at `p_targets_8mer < 0.05`, median control CV `0.4259`, median per-miRNA ratio `1.0287`.
+  - Current working network (`MIN_CPM=0`, all mature arms): `591` miRNAs, `330,631` edges (`62.94%`), `21,038` genes (null `21,450.92`), `147,145` miRanda-supported, real/null `1.1865` (`1.1487–1.2353`, null `278,663.6 ± 5,647.2`), `53/591` (`8.97%`) at `p < 0.05`; rest (`379` star arms): `194,662` edges (`37.06%`), `1.0779` (`1.0311–1.1309`).
+- **README biological interpretation supported:** All four mature-arm classes show clear excess above `1.0` with 95% null-sampling intervals excluding `1.0` (`1.134–1.297`, `8.0–13.2%` at `p < 0.05`); conserved star arms and expressed novel star arms sit at the null (`1.001–1.038`, intervals straddling `1.0`, `0.0–5.4%` at `p < 0.05`); and low-expression novel star arms (`n=236`, `22.7%` of edges) show a genuine excess (`1.120` [`1.054–1.196`], `9.3%` at `p < 0.05`, median per-miRNA ratio `1.046`, partly driven by AT/poly-A-rich seeds such as `GCAAAAT`/`GGCAAAA` — excluding the top 10 excess miRNAs lowers the class ratio to `1.056`). Keeping the interpretation candid and defining the working network as all mature arms is well supported.
 
 ## Change after response — 2026-12-21 (working network widened to all mature arms)
 
