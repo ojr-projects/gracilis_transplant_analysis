@@ -2,7 +2,7 @@
 
 DESeq2 contrasts for RNA and miRNA (5 each) and fold-change-only MeDIP contrasts (3).
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: scripts written, not yet run on the new data.** Validated on the earlier corrected count tables (below).
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run on the final annotation (2026-12-21; see Run record and Results).** Validated first on the earlier corrected count tables (below). Audit status is in `CODE_AUDIT.md`.
 
 ## Run
 
@@ -55,6 +55,34 @@ No p-values (one pooled, unreplicated IP library per group). Median-of-ratios si
 | `summary_counts.tsv` | strict TSV, columns `assay contrast fit element labelling variant rows_after_prefilter tested p05 hit_rule hits hits_up hits_down discordant pair_spearman`; `fit` ∈ `origin+destination+change`, `group_12lib`, `group_6lib_subset`, `fold_change_only_pooled` |
 | `input_tags.tsv`, `annotation_tag.txt` | annotation tag of each input; tag of the complete run |
 | `baseline_comparison.tsv` | optional, from `compare_baselines.py` |
+
+## Run record
+
+- 2026-12-21: run on the provisional annotation (stage 04 and 10 tables tagged `provisional`).
+- 2026-12-21: re-run on the final annotation with `run_downstream.sh` from the repo root, after stages 04 (counts) and 10. Defaults throughout (`MIN_TOTAL=10`, `alpha = 0.05`). DESeq2 1.46.0 on the box (`results/sessionInfo_{rna,mirna}.txt`). `results/input_tags.tsv`: rna `final`, medip `final`, mirna annotation-independent; `results/annotation_tag.txt` = `final`.
+
+## Results (final annotation)
+
+RNA (`results/summary_rna.tsv`): 26,042 genes pass the pre-filter, 26,030 tested (12-library fits). FDR hits, padj < 0.05 (up / down, A over B):
+
+| RNA | SvC | OvO | DvD | VMvVV | MVvMM |
+|---|---|---|---|---|---|
+| 12-library fit | 3 (2 / 1) | 298 (124 / 174) | 3,089 (1,598 / 1,491) | 1,254 (555 / 699) | 1,045 (575 / 470) |
+| 6-library subset fit | – | – | – | 720 (333 / 387) | 980 (561 / 419) |
+| provisional annotation, 12-library fit | 9 | 349 | 3,199 | 1,283 | 1,067 |
+
+miRNA (`results/summary_mirna.tsv`): does not depend on the annotation. The miRNA tables are byte-identical to the provisional run (checked with `git diff` against the previous commit; only the `mirna_pca.pdf` bytes differ). 904 miRNAs tested; hits SvC 0, OvO 20, DvD 138, VMvVV 65, MVvMM 52 (subset fits 34 and 69).
+
+MeDIP (`results/summary_medip.tsv`, primary variant, NCBI labels): listed genes (|consistent log2FC| ≥ 1) per contrast, with `discordant` (the noise floor) in brackets:
+
+| Element | tested | SvC | OvO | DvD |
+|---|---|---|---|---|
+| promoter | 500 | 3 (7) | 3 (2) | 7 (3) |
+| exon | 11,713 | 18 (17) | 13 (13) | 17 (18) |
+| intron | 14,428 | 35 (33) | 31 (35) | 33 (35) |
+| gene body | 16,524 | 36 (37) | 36 (36) | 37 (36) |
+
+Hits are close to the discordant count in every cell, as they were on the provisional annotation. The matched-pair Spearman is between −0.045 and 0.045 (duplicates kept: between −0.032 and 0.032). The duplicates-kept variant and the input-filtered sets are in `summary_counts.tsv`, `dupkept/summary_medip.tsv` and `medip_input_filter_comparison.tsv`.
 
 ## Validation (2026-12-21, local, DESeq2 1.42.0)
 

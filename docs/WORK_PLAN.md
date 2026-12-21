@@ -98,14 +98,15 @@ Directory names are the stage names. Each stage directory holds its scripts, a R
 Two annotations are produced, in the same file layout, so downstream stages do not care which one they are given.
 
 - **Provisional (about 45 minutes):** StringTie per library, merged, with TransDecoder coding regions. Transcript-supported genes only. Every downstream stage is built, run and debugged against it while BRAKER3 runs. It is never the reported annotation, because it misses genes not expressed in these libraries, which are the lowest expression decile of the methylome model.
-- **Final coding models:** BRAKER3 in its container, 48 threads, with the RNA-seq BAMs and a protein set (OrthoDB Metazoa plus the Ensembl *Lumbricus rubellus* and *L. terrestris* proteomes). Estimated 3–5 hours; this is the slowest step in the plan. When it lands, stages 04, 06, 09, 10 and 11 are re-run against it (1–2 hours).
+- **Final coding models:** BRAKER3 in its container, 48 threads, with the RNA-seq BAMs and a protein set (OrthoDB Metazoa plus the Ensembl *Lumbricus rubellus* and *L. terrestris* proteomes). Estimated 3–5 hours; this is the slowest step in the plan. When it lands, stages 04, 06, 09, 10 and 11 are re-run against it (1–2 hours). **Done 2026-12-21:** BRAKER3 3.0.8 ran 09:29–19:01 UTC; the final annotation has 27,176 genes and 48,258 transcripts; stages 04 (counts), 06, 09, 10 and 11 were re-run on it with `run_downstream.sh` (salmon isoforms still running at the time of writing).
 - **UTRs and isoforms:** BRAKER3 gives no UTRs. They come from the StringTie transcripts already built for the provisional set. UTRs are attached to each BRAKER gene from StringTie transcripts that share its coding intron chain; strand comes from the CDS, because the libraries are unstranded.
 - **Genes with no transcript-supported 3′UTR:** given a fixed downstream window (default 500 bp, clipped at the next gene) and flagged `utr3_source=inferred`. Stage 06 can include or exclude them.
 - **Outputs:** `genes.gff3`/`genes.gtf` with stable IDs (`AgraG000001`), one representative transcript per gene, protein and transcript FASTA, 3′UTR FASTA, feature BEDs (promoter, exon, intron, UTRs).
 - **Checks:** BUSCO metazoa on proteins; gene count against the old 26,951; fraction of old MAKER mRNAs overlapping a new gene.
+- **Final results (2026-12-21, `02_gene_calling/results/`):** BUSCO metazoa_odb12 C:79.3%, the same as the provisional set. 82.0% of the 26,430 genes in the old MAKER GTF overlap a new gene. Caveat: genes with a 3′UTR from StringTie evidence fell from 95.8% (provisional) to 68.2%; 30.6% carry the inferred window.
 
-### 03_functional_annotation (side-quest for Oliver)
-- Hand over `proteins.faa` (one per gene) for the eggNOG-mapper web server. The returned annotation file goes in this directory.
+### 03_functional_annotation
+- eggNOG-mapper run locally on the box (changed 2026-12-21 from a manual web-server submission): `setup.sh` installs the env (Python 3.10) and the reference data, `run.sh` annotates the final `proteins.faa` (one protein per gene) with the web-server defaults (DIAMOND, auto taxonomic scope, all orthologs, non-electronic GO). Output: `results/AgraG.emapper.annotations.gz`, keyed by `gene_id`. Run in progress on 2026-12-21.
 - Nothing before stage 12 depends on it.
 
 ### 04_RNAseq_counts_isoforms
@@ -120,7 +121,7 @@ Two annotations are produced, in the same file layout, so downstream stages do n
 
 ### 06_miRNA_targets_network
 - **Target region:** 3′UTRs of the stage 02 genes, sense strand only.
-- **Edge rule:** canonical seed sites (8mer, 7mer-m8, 7mer-A1) found by exact scan give the full edge table. **The primary network keeps pairs with at least one 8mer site** (decided 2026-12-21): against the shuffled-seed null it has the best real-to-null edge ratio (1.08, against 1.04 for all canonical sites) with a fifth of the edges. No rule is far above the null, so any use of the network must carry a null.
+- **Edge rule:** canonical seed sites (8mer, 7mer-m8, 7mer-A1) found by exact scan give the full edge table. **The primary network keeps pairs with at least one 8mer site** (decided 2026-12-21): against the shuffled-seed null it has the best real-to-null edge ratio (1.08, against 1.04 for all canonical sites; earlier null, provisional annotation, not re-derived on final) with a fifth of the edges. On the final annotation against the composition-matched null the ratios are 1.14 and 1.06. No rule is far above the null, so any use of the network must carry a null.
 - **Supporting evidence:** miRanda score and duplex energy for each site; site count per miRNA–gene pair.
 - **Network:** edge table `miRNA, gene, n_sites, site_types, best_score, best_energy, utr3_source`. Degree distributions compared with the old network (15,381 edges, 1,553 miRNAs, 9,362 genes).
 - **Null for later:** site and target counts for control seeds, stored now so stage 12 has it. Since 2026-12-21 the controls are composition-matched: permutations of each real seed (nt 2–8), CpG count kept where enough permutations exist. The earlier whole-sequence dinucleotide shuffle is still available (`NULL_METHOD=dinuc`).
@@ -172,15 +173,15 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 ### 12_functional_enrichment (next phase, to be discussed)
 - Matched backgrounds per data type; eggNOG annotation from stage 03.
 - miRNA differentials propagated over the stage 06 network, tested against a miRNA-resampling null and the shuffled-seed null.
-- **Core test (decided 2026-12-21): do the network edges carry expression signal?** For each contrast, take the miRNAs that change (stage 11) and ask whether their predicted targets shift in the opposite direction in the RNA-seq (stage 11 log2FC) more than the targets of the same miRNAs' composition-matched control seeds do. This is the direct test of whether the stage 06 edges are usable, and it sets how the propagation is built. Background: per edge the 8mer network is close to chance (real/null 1.14 pooled against composition-matched control seeds; about 8% of miRNAs beat their own controls at p < 0.05), so nothing is read from single edges and every network statistic is tested against the control-seed networks.
-- The working network for this stage is the stage 06 **mature-arm working network** (all mature arms, decided 2026-12-21), not the full 8mer network. Against the composition-matched null the target excess follows the arm, not expression: mature arms are at 1.13–1.30 at every expression level, star arms are at about 1.0, except low-expression novel star arms (1.12, cause not established; repeat-derived hairpins are one possible confound). The working set (591 miRNAs, 330,631 edges, 63% of the 8mer network) is at 1.19; star arms together are at 1.08. An expression cut-off (mean CPM ≥ 10: 250 miRNAs, 1.21) adds almost nothing and is not used.
+- **Core test (decided 2026-12-21): do the network edges carry expression signal?** For each contrast, take the miRNAs that change (stage 11) and ask whether their predicted targets shift in the opposite direction in the RNA-seq (stage 11 log2FC) more than the targets of the same miRNAs' composition-matched control seeds do. This is the direct test of whether the stage 06 edges are usable, and it sets how the propagation is built. Background: per edge the 8mer network is close to chance (real/null 1.14 pooled against composition-matched control seeds; 7.7% of miRNAs beat their own controls at p < 0.05; final annotation), so nothing is read from single edges and every network statistic is tested against the control-seed networks.
+- The working network for this stage is the stage 06 **mature-arm working network** (all mature arms, decided 2026-12-21), not the full 8mer network. Against the composition-matched null the target excess follows the arm, not expression: mature arms are at 1.14–1.29 at every expression level, star arms are at about 1.0, except low-expression novel star arms (1.12, cause not established; repeat-derived hairpins are one possible confound). The working set (591 miRNAs, 319,044 edges, 63% of the 8mer network) is at 1.18; star arms together are at 1.07. An expression cut-off (mean CPM ≥ 10: 250 miRNAs, 1.21) adds almost nothing and is not used. (Final annotation, 2026-12-21; on the provisional annotation the working set had 330,631 edges at 1.19.)
 - **Supplementary figure (noted 2026-12-21):** the stage 06 plot of real/null target excess by arm and expression class (`06_miRNA_targets_network/results/network_enrichment_by_class.{png,pdf}`) is a candidate panel for the miRNA network supplementary figure.
 
 ## 6. Execution: tracks and order
 
 ```
 00 setup + download ──┬─ A: 01 RNA map ─ 02 gene calling ─┬─ 04 counts/isoforms ─┐
-                      │                                    ├─ 03 eggNOG (Oliver)  │
+                      │                                    ├─ 03 eggNOG (local)   │
                       ├─ B: 05 miRNA prediction ───────────┼─ 06 targets/network  ├─ 11 contrasts
                       │        └─ 07 miRNA counts ─────────┘                      │
                       └─ C: 08 MeDIP map ──────────────────── 09 models, 10 counts┘
@@ -188,9 +189,9 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 
 - Tracks A, B and C start together as soon as the download finishes. Stages 05, 07 and 08 need only the genome.
 - `renoo2.py`, the target scanner and the contrast scripts are written and tested on old annotation (`isoform_trial/instance_results/ref/maker.gtf`) while gene calling runs, so they are ready the moment stage 02 lands.
-- Stage 02 is the critical path. The provisional annotation unblocks every downstream stage within about an hour of mapping; the final BRAKER3 annotation is swapped in when it lands.
+- Stage 02 is the critical path. The provisional annotation unblocks every downstream stage within about an hour of mapping; the final BRAKER3 annotation is swapped in when it lands. It landed on 2026-12-21 and the downstream stages were re-run on it the same day.
 
-**Rough wall-clock on the recommended box (estimates, not measured):** setup and download ~1 h; mapping ~1 h; first full results on the provisional annotation at ~3 h; BRAKER3 done at ~5–6 h; final results at ~6–7 h.
+**Rough wall-clock on the recommended box (estimates, not measured):** setup and download ~1 h; mapping ~1 h; first full results on the provisional annotation at ~3 h; BRAKER3 done at ~5–6 h; final results at ~6–7 h. Measured: BRAKER3 alone took about 9.5 h (09:29–19:01 UTC).
 
 ## 7. Compute
 

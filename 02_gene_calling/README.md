@@ -7,7 +7,7 @@ Two annotations in one file layout ([docs/INTERFACES.md](../docs/INTERFACES.md),
 
 `$GRAC_WORK/02/annotation/current` points at whichever is newest. `provisional.sh` never moves it off `final`.
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: scripts written and unit-tested, not yet run on real data.**
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: both annotations built on the real data. The final annotation (BRAKER3 + StringTie UTRs, 27,176 genes) is current since 2026-12-21; see Run record.** Audit status is in `CODE_AUDIT.md`.
 
 ## How to run (on the box, after stage 01)
 
@@ -98,4 +98,46 @@ The scripts were also run end to end with stub tools on the 26,430 MAKER models 
 
 ## Run record
 
-Not run yet. Fill in the tool versions (logged at the top of each run), the wall-clock times and the BUSCO scores when it is.
+### Provisional annotation (2026-12-21)
+
+- `provisional.sh`, with StringTie 3.0.3, gffread 0.12.9 and TransDecoder 7.0.0 (`results/provisional_versions.txt`).
+- 24,817 genes, 40,508 transcripts (`results/provisional_stats.tsv`).
+- BUSCO 6.1.0, metazoa_odb12: C:79.3% [S:73.8%, D:5.5%], F:5.4%, M:15.3%, n:672 (`results/busco_provisional.tsv`).
+- Every downstream stage was first built and run on it. It is no longer current.
+
+### Final annotation (2026-12-21)
+
+- BRAKER3 3.0.8 (`teambraker/braker3:latest`, digest in `results/braker_version.txt`) ran from 09:29 to 19:01 UTC on the 96 vCPU box.
+- Then `bash 02_gene_calling/finalize_braker.sh <old MAKER gtf>`: `attach_utrs.py` (`--max-utr3 5000 --max-utr5 5000`), `finalize_annotation.py --prefix AgraG`, BUSCO and the comparison with the old MAKER models. `current` now points at `final`.
+- Stages 04 (featureCounts), 06, 09, 10 and 11 were then re-run on it with `run_downstream.sh` (2026-12-21). The salmon isoform step of stage 04 was still running when this was written.
+
+Final against provisional (`results/annotation_summary.tsv`):
+
+| Metric | Provisional | Final |
+|---|---|---|
+| Genes | 24,817 | 27,176 |
+| Transcripts | 40,508 | 48,258 |
+| Coding transcripts | 39,801 | 40,058 |
+| Noncoding isoforms | 707 | 8,200 |
+| Genes with more than one transcript | 8,159 | 11,454 |
+| Mean representative CDS length (bp) | 1,633 | 1,578 |
+| Genes with evidence 3′UTR | 95.8% | 68.2% |
+| Genes with inferred 3′UTR window | 4.0% | 30.6% |
+| Genes with no 3′UTR | 0.2% | 1.2% |
+| Genes with evidence 5′UTR | 91.7% | 68.5% |
+| Representative proteins with an internal stop | 0 | 0 |
+| Representative CDS without a stop codon | 3,165 | 79 |
+| BUSCO (metazoa_odb12, n = 672) | C:79.3% [S:73.8%, D:5.5%], F:5.4%, M:15.3% | C:79.3% [S:73.4%, D:6.0%], F:3.6%, M:17.1% |
+
+UTR attachment (`results/attach_utrs_stats.tsv`): 23,142 BRAKER transcripts found a StringTie UTR donor and 11,002 did not. Isoforms added: 4,677 `braker_fit`, 1,237 `projected`, 8,200 `noncoding_isoform`; 100 single-exon noncoding fragments and 31 duplicates were dropped. 576 3′UTRs and 36 5′UTRs were capped at 5 kb. Counts in `results/final_stats.tsv`: 18,544 genes with an evidence 3′UTR, 8,303 inferred, 329 none; 117 representative CDS without ATG and 64 whose length is not a multiple of 3.
+
+Against the old MAKER models (`results/compare_old_models.tsv`; 26,430 old genes on the same GenBank genome):
+
+- 82.0% of old genes overlap a new gene on the same strand; 77.0% of new genes overlap an old gene.
+- 17,784 old genes map one to one; 884 old genes are split into several new genes; 1,517 new genes merge several old ones.
+- 198 old genes lie on scaffolds with no new gene.
+
+**Two caveats, both visible in the tables above:**
+
+1. **Fewer evidence 3′UTRs.** The share of genes with a 3′UTR from StringTie evidence fell from 95.8% (provisional) to 68.2% (final). 30.6% of final genes carry the inferred 500 bp window instead. A likely reason: the provisional genes were built from the StringTie transcripts themselves, while a BRAKER gene gets a UTR only from a StringTie transcript that contains its exact CDS chain (UTR donor rule above). 11,002 BRAKER transcripts found no donor. This is not yet investigated further. Stage 06 carries `utr3_source`, so inferred windows can be dropped.
+2. **BUSCO did not improve.** Completeness is 79.3% on both annotations. The final set has fewer fragmented BUSCOs (3.6% against 5.4%) and more missing (17.1% against 15.3%).

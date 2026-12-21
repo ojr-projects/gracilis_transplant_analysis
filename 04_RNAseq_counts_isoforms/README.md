@@ -2,7 +2,7 @@
 
 Per-gene fragment counts and isoform details for the 12 RNA-seq libraries against the stage 02 annotation.
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: scripts written, not yet run.** `isoform_tables.py` tested on synthetic salmon output only.
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: gene counts run on the final annotation (2026-12-21); salmon isoforms on the final annotation still running.** `isoform_tables.py` was first tested on synthetic salmon output. Audit status is in `CODE_AUDIT.md`.
 
 ## Run
 
@@ -36,3 +36,17 @@ Envs: `map` (featureCounts, python/pandas for the reshape), `annot` (salmon, pyt
 Definitions: isoform fraction = transcript TPM / gene TPM in that library. Expressed transcript: mean TPM ≥ 1 and mean fraction ≥ 0.1. Dominant overall = highest mean fraction; dominant per group = highest summed TPM in that group's 3 libraries (empty if the gene is silent in the group). Dominant fields are filled only for genes with mean gene TPM ≥ 1.
 
 **Provisional vs final annotation.** `results/` always holds the tables for the annotation `$ANNOT` currently points to (recorded in `annotation_tag.txt`), so other stages read one fixed path. The tag file is deleted at the start of every run and written only at the end; if it is missing or names another annotation, all old tables in `results/` are deleted before anything runs, so a `SKIP_SALMON=1` run after switching to `final` leaves no provisional isoform tables behind. Downstream stages must treat `results/` without `annotation_tag.txt` as incomplete. Bulk work goes to `$GRAC_WORK/04/<tag>/` (featureCounts raw output, salmon index and quant), so provisional and final runs never overwrite each other and are each idempotent. Commit only the final-annotation tables.
+
+## Run record
+
+- 2026-12-21, provisional annotation: featureCounts and salmon (featureCounts v2.1.1, salmon 2.14.0, decoy index).
+- 2026-12-21, final annotation: re-run with `run_downstream.sh` from the repo root. It runs this stage first with `SKIP_SALMON=1` (counts only, `THREADS=16`), then the salmon step last. featureCounts v2.1.1 (`results/versions.txt`).
+
+**Isoform tables (final annotation, salmon, 2026-12-21).** `isoform_fractions.tsv`, `isoform_summary.tsv`, `salmon_mapping_rates.tsv` and `annotation_tag.txt` (`final`) are from the final annotation. Salmon mapped 64.3–67.3% of reads per library (provisional 69.6–71.9%). Of 10,564 genes with more than one transcript in the summary, 6,778 have more than one expressed transcript, and in 3,796 the dominant transcript differs between groups.
+
+## Results (final annotation)
+
+- 27,176 genes in `results/rna_counts.tsv`.
+- featureCounts assigned fraction per library: 0.710–0.748 (`results/rna_counts.summary.tsv`). On the provisional annotation it was 0.763–0.792.
+
+**Open issue, under review (not resolved): provisional genes with no final counterpart.** 3,501 provisional genes have no same-strand overlapping gene in the final annotation. 2,889 of them had a mean of at least 10 reads per library. Together they carried 9.1% of the reads assigned on the provisional annotation. They are mostly multi-exon (median 5 exons, median CDS 927 bp). It was checked by the lead session on 2026-12-21; the check is not a committed script or table.
