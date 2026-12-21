@@ -86,15 +86,18 @@ Directory names are the stage names. Each stage directory holds its scripts, a R
 - Box bootstrap: micromamba environments (one per tool family, exported specs committed), Docker for BRAKER3.
 - Download: genome from NCBI FTP; reads as fastq.gz from ENA over HTTPS, 16 in parallel, md5-checked.
 - QC and trimming with fastp: light for RNA (already trimmed); adapter detection for miRNA and MeDIP. Confirm the small-RNA 3′ adapter empirically on read 1 before trimming.
-- Repeat library for soft-masking: RepeatModeler2 is slow (many hours), so start it first in the background and soft-mask with it if it finishes before BRAKER is ready; otherwise fall back to `red` (minutes).
+- Soft-masking with `red` (minutes). RepeatModeler2 is not run: it takes many hours and gene calling cannot wait for it.
 
 ### 01_RNAseq_mapping
 - STAR two-pass, pooled junctions, unstranded, `--genomeSAindexNbases 13`. The December trial scripts are the template.
 - Output: 12 sorted BAMs, one merged BAM for gene calling.
 
 ### 02_gene_calling
-- **Coding models:** BRAKER3 in its container, with the RNA-seq BAMs and a protein set (OrthoDB Metazoa plus the Ensembl *Lumbricus rubellus* and *L. terrestris* proteomes). This is the slowest step in the whole plan.
-- **UTRs and isoforms:** BRAKER3 gives no UTRs. In parallel, StringTie assembles transcripts per library and merges them. UTRs are attached to each BRAKER gene from StringTie transcripts that share its coding intron chain; strand comes from the CDS, because the libraries are unstranded.
+Two annotations are produced, in the same file layout, so downstream stages do not care which one they are given.
+
+- **Provisional (about 45 minutes):** StringTie per library, merged, with TransDecoder coding regions. Transcript-supported genes only. Every downstream stage is built, run and debugged against it while BRAKER3 runs. It is never the reported annotation, because it misses genes not expressed in these libraries, which are the lowest expression decile of the methylome model.
+- **Final coding models:** BRAKER3 in its container, 48 threads, with the RNA-seq BAMs and a protein set (OrthoDB Metazoa plus the Ensembl *Lumbricus rubellus* and *L. terrestris* proteomes). Estimated 3–5 hours; this is the slowest step in the plan. When it lands, stages 04, 06, 09, 10 and 11 are re-run against it (1–2 hours).
+- **UTRs and isoforms:** BRAKER3 gives no UTRs. They come from the StringTie transcripts already built for the provisional set. UTRs are attached to each BRAKER gene from StringTie transcripts that share its coding intron chain; strand comes from the CDS, because the libraries are unstranded.
 - **Genes with no transcript-supported 3′UTR:** given a fixed downstream window (default 500 bp, clipped at the next gene) and flagged `utr3_source=inferred`. Stage 06 can include or exclude them.
 - **Outputs:** `genes.gff3`/`genes.gtf` with stable IDs (`AgraG000001`), one representative transcript per gene, protein and transcript FASTA, 3′UTR FASTA, feature BEDs (promoter, exon, intron, UTRs).
 - **Checks:** BUSCO metazoa on proteins; gene count against the old 26,951; fraction of old MAKER mRNAs overlapping a new gene.
@@ -180,9 +183,9 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 
 - Tracks A, B and C start together as soon as the download finishes. Stages 05, 07 and 08 need only the genome.
 - `renoo2.py`, the target scanner and the contrast scripts are written and tested on old annotation (`isoform_trial/instance_results/ref/maker.gtf`) while gene calling runs, so they are ready the moment stage 02 lands.
-- Stage 02 is the critical path. Everything else waits on it for at most minutes of compute.
+- Stage 02 is the critical path. The provisional annotation unblocks every downstream stage within about an hour of mapping; the final BRAKER3 annotation is swapped in when it lands.
 
-**Rough wall-clock on the recommended box:** setup and download ~1 h; mapping ~1 h; gene calling 6–12 h; everything after gene calling ~2 h. About one working day end to end if nothing fails.
+**Rough wall-clock on the recommended box (estimates, not measured):** setup and download ~1 h; mapping ~1 h; first full results on the provisional annotation at ~3 h; BRAKER3 done at ~5–6 h; final results at ~6–7 h.
 
 ## 7. Compute
 
@@ -200,7 +203,7 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 
 ## 8. Decisions taken here (change any of them by saying so)
 
-1. Gene caller is BRAKER3 with StringTie-derived UTRs, not a MAKER re-run or a lift-over.
+1. Final gene caller is BRAKER3 with StringTie-derived UTRs, not a MAKER re-run or a lift-over. A StringTie + TransDecoder provisional annotation runs first so nothing waits on BRAKER3.
 2. Genes lacking an evidence-based 3′UTR get a flagged 500 bp inferred window.
 3. miRNA set is a curated miRDeep2 set, not a top-N abundance list.
 4. Network edges are canonical seed sites on the sense strand of 3′UTRs; miRanda scores support, they do not define.

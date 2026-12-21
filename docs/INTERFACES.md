@@ -1,0 +1,57 @@
+# Interfaces between stages
+
+Every stage script follows this contract so stages can be built independently and run in parallel. Paths on the box; override with the environment variables.
+
+## Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GRAC_REPO` | `$HOME/gracilis_transplant_analysis` | Clone of this repo |
+| `GRAC_DATA` | `$HOME/data` | Genome and reads |
+| `GRAC_WORK` | `$HOME/work` | Bulk per-stage outputs, `$GRAC_WORK/<NN>/` |
+| `THREADS` | stage-specific | Threads for this script |
+| `ANNOT` | `$GRAC_WORK/02/annotation/current` | Annotation directory to use (symlink to `provisional` or `final`) |
+
+- Tools run via `micromamba run -n <env> ...`. Each stage lists its env(s) in `00_setup/envs/<env>.yml`.
+- Library IDs are the `library` column of `00_setup/sample_sheet.tsv` (e.g. `RNA_VV_1F`, `miRNA_MM_8M`, `MeDIP_VM_10F`, `MeDIP_Input`). Scripts loop over the sheet; no hard-coded sample lists.
+- Small results to commit go in `<stage>/results/` in the repo. Bulk output goes in `$GRAC_WORK/<NN>/`.
+- Scripts are idempotent: skip a step when its output exists, write to a temp name and rename on success.
+
+## Files
+
+| Producer | Path | Content |
+|---|---|---|
+| 00 | `$GRAC_DATA/genome/genome.fa` (+`.fai`) | Genome, headers cut to the accession (`JBTVQG010000001.1`) |
+| 00 | `$GRAC_DATA/genome/genome.sm.fa` | Soft-masked genome |
+| 00 | `$GRAC_DATA/reads/raw/{run}_1.fastq.gz`, `_2` (paired) or `{run}.fastq.gz` | ENA downloads |
+| 00 | `$GRAC_DATA/reads/trim/{library}_R1.fastq.gz` (+`_R2` for RNA) | Trimmed reads. miRNA: read 1 only, adapter-trimmed, 18–30 nt. MeDIP: single-end. |
+| 01 | `$GRAC_WORK/01/bam/{library}.bam` (+`.bai`), `$GRAC_WORK/01/merged.bam` | STAR alignments, coordinate-sorted |
+| 02 | `$GRAC_WORK/02/annotation/{provisional,final}/` and symlink `current` | Annotation directory, layout below |
+| 04 | `04_RNAseq_counts_isoforms/results/rna_counts.tsv` | `gene_id` + one integer column per RNA library |
+| 04 | `.../results/isoform_fractions.tsv`, `isoform_summary.tsv` | Per-transcript TPM/fraction per library; per-gene isoform count and dominant isoform |
+| 05 | `05_miRNA_prediction/results/mirnas.fa`, `mirna_info.tsv` | Curated mature miRNAs (`Agr-miR-N-5p/3p` or family name where conserved); info: id, sequence, seed (nt 2–8), locus, strand, score, family |
+| 06 | `06_miRNA_targets_network/results/network_edges.tsv` | `mirna, gene_id, n_sites, site_types, best_miranda_score, best_energy, utr3_source` |
+| 06 | `.../results/sites.tsv.gz`, `null_shuffled_seed_counts.tsv` | Every site; null site counts |
+| 07 | `07_miRNA_counts/results/mirna_counts.tsv` | `mirna` + one integer column per miRNA library |
+| 08 | `$GRAC_WORK/08/bam/{library}.bam` (+`.bai`) | bowtie2, MAPQ≥10, duplicates marked |
+| 08 | `$GRAC_WORK/08/bw/{library}.cpm.bw`, `$GRAC_WORK/08/fragment_length.tsv` | CPM coverage of extended reads, duplicates excluded |
+| 09 | `09_methylome_models/results/profile_{library}.{depth,occurrence}.tsv.gz` | `gene_id` × 180 bins, columns `{feature}_{01..20}` in template order |
+| 09 | `.../results/models/*.tsv`, `figures/*.pdf` | Aggregated models and plots |
+| 10 | `10_MeDIP_counts/results/medip_counts_{promoter,exon,intron,genebody}.tsv` | `gene_id` + one integer column per MeDIP library |
+| 11 | `11_contrasts/results/{rna,mirna}_{SvC,OvO,DvD,VMvVV,MVvMM}.tsv` | `id, baseMean, log2FC, lfcSE, stat, pvalue, padj, log2FC_shrunk` |
+| 11 | `.../results/medip_fc_{SvC,OvO,DvD}_{element}_{ncbi,thesis}.tsv`, `summary_counts.tsv` | MeDIP fold changes under each labelling; counts of hits |
+
+## Annotation directory layout (stage 02)
+
+| File | Content |
+|---|---|
+| `genes.gtf`, `genes.gff3` | All genes and transcripts. Gene IDs `AgraG000001` (final) or `AgraP000001` (provisional); transcripts `<gene>.t1`… Features: gene, transcript, exon, CDS, five_prime_utr, three_prime_utr. |
+| `rep_transcripts.gtf` | One representative transcript per gene |
+| `tx2gene.tsv` | `transcript_id, gene_id` |
+| `gene_info.tsv` | `gene_id, chrom, start, end, strand, rep_transcript, n_transcripts, cds_len, utr5_source, utr3_source` (source: `evidence`, `inferred`, `none`) |
+| `proteins.faa`, `transcripts.fa`, `cds.fa` | One protein per gene (representative); all transcripts; representative CDS |
+| `utr3.fa` | 3′UTR of the representative transcript, sense strand, header `>gene_id utr3_source=...` |
+| `features/{promoter1k,promoter34,utr5,cds1,cds2,cds3,intron1,intron2,utr3,flank3}.bed` | BED6, name = `gene_id`, strand = gene strand, representative transcript, clipped to scaffold bounds. Multi-piece UTRs: one line per piece, in genomic order. CDS and introns numbered in transcription order. |
+| `features/elements.saf` | featureCounts SAF, `GeneID` = `gene_id|promoter`, `|exon`, `|intron`, `|genebody` |
+
+Coordinates: BED is 0-based half-open; GTF/GFF/SAF are 1-based inclusive.
