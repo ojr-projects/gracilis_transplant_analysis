@@ -227,3 +227,6 @@ source_data/
 *.pem
 *.key
 *.local.env
+
+# Per-gene methylome profile matrices are large; they stay on the box
+09_methylome_models/results/profile_*
