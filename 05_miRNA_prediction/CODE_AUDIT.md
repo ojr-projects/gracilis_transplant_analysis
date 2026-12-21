@@ -1,8 +1,31 @@
 # Code Audit: 05_miRNA_prediction
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 2
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response changes
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| Round-1 minor 1 (`1445ed8`) | `curate.py:516-521, 569-573` computes core genomic interval `(gs+lf, ge-rf)` on `+` and `(gs+rf, ge-lf)` on `-` for `precursors_core.fa`; test `test_core_precursor_header_is_core_interval` | confirmed fixed | Strand algebra is exact on both strands; independently verified on all 671 regenerated records in `results/precursors_core.fa` (`bad_core_hdr=0`, `bad_flank=0`). |
+| Round-1 minor 2 (`1445ed8`) | `curate.py:450` uses `enumerate(items)` so `k` advances even when a star merges as an alias; test `test_aliased_star_id_not_reused` | confirmed fixed | Prevents an aliased star ID from being reused as a primary ID for a different sequence; independently verified on all 876 regenerated records in `results/mirna_info.tsv` (`alias_collisions=[]`). |
+| Round-1 minor 3 (`1445ed8`) | `run.sh:45-58` runs `rfam_check.py` (per-source workdir/output), passes `--rfam-hits`, `--rfam-policy`, `--flank` to `curate.py`, writes `curate.log` atomically, uses `$MICROMAMBA`, and writes `results/mirdeep2_source.txt` | confirmed fixed | Complete end-to-end curation with explicit Rfam check and atomic log write; `bash -n` passes on all 4 shell scripts. |
+| Unsplit run as final + unsplit survey (`64d8736`) | `run.sh:15-43` defaults `SOURCE=unsplit`, re-runs `survey.pl -b /dev/null -c /dev/null -d "$Z"`, verifies survey header, fills `mirdeep2_prob` via `split_merge.py` into `result.with_survey.csv`; `run_mirdeep2_split.sh:7-16` header updated to document split paralog bias | confirmed sound | Switching to the unmodified unsplit miRDeep2 run eliminates the cross-chunk `prepare_signature.pl` (`bowtie --best --strata`) paralog over-support bias. Independently verified on committed `results/`: `mirdeep2_source.txt` = `unsplit`, `876` miRNAs (`540` mature + `336` star, `53` additional star sequences), `671` precursors, `1,048` map rows (`bad_map=0`, `flush=0`, `map_diff=0`), `bad_nloci=0`, `bad_prob=0` against `results/score_table.tsv`, `19` Rfam-hit candidates (`8` dropped, `11` flagged; `8` `loop:rRNA` + `1` `loop:tRNA` in `mirna_info.tsv`). All 22/22 unit tests pass. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate for stages 05, 07, and 11, with one caveat on stage 06's committed copy:
+- Stage 05 (`876` miRNAs, `19` Rfam-hit candidates, `725` reported / `617 +/- 11` (`85 +/- 1%`) at score 4, S/N `6.7`), stage 07 (`876` miRNAs, all 3 input MD5s match stage 05, `43,610,510 / 83,607,452` = `52.16%` assigned), and stage 11 (`814` tested; FDR < 0.05: `SvC 0`, `OvO 19`, `DvD 123`, `VMvVV 57`, `MVvMM 42`; subset `30` and `63`) all match the response exactly in commit `64d8736`.
+- Note: the entry states "Stage 06 re-run on the new set", but as of commit `64d8736` the committed `06_miRNA_targets_network/results/inputs.tsv` still records `n_mirnas = 885` from the earlier split set (`mirnas_fa_md5` does not match the new 876-miRNA `mirnas.fa`). That is an uncommitted/pending downstream commit rather than a stage-05 defect, and should be committed once stage 06's re-run finishes.
 
 ## Change after response — 2026-12-21 (unsplit run is final; supersedes "split run final" below)
 
