@@ -1,0 +1,474 @@
+#!/usr/bin/env python3
+"""Synthetic tests for stage 02 (plain python3, no third-party packages).
+
+    python3 02_gene_calling/tests/test_stage02.py -v
+
+A random genome gets ORFs planted at known coordinates on both strands; the tests
+check exact coordinates of every annotation output, in particular the strand-aware
+ones (promoter, flank3, CDS/intron numbering, stop codons, UTR clipping/capping).
+"""
+
+import os
+import random
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+import annotlib as al  # noqa: E402
+import attach_utrs  # noqa: E402
+import finalize_annotation as fa  # noqa: E402
+import transdecoder_to_gtf as td  # noqa: E402
+
+SENSE_CODONS = [c for c in al.CODON if al.CODON[c] != "*"]
+
+
+class Synth:
+    """Mutable random genome with planted CDSs."""
+
+    def __init__(self, sizes, seed=1):
+        self.rng = random.Random(seed)
+        self.seq = {c: [self.rng.choice("ACGT") for _ in range(n)] for c, n in sizes.items()}
+        self.order = list(sizes)
+        self.prot = {}
+
+    def plant(self, name, chrom, segs, strand):
+        L = al.total_len(segs)
+        assert L % 3 == 0, (name, L)
+        nt = "ATG" + "".join(self.rng.choice(SENSE_CODONS) for _ in range(L // 3 - 2)) + "TAA"
+        self.prot[name] = al.translate(nt)[:-1]
+        g = nt if strand == "+" else al.revcomp(nt)
+        i = 0
+        for s, e in segs:
+            for p in range(s, e + 1):
+                self.seq[chrom][p - 1] = g[i]
+                i += 1
+
+    def write(self, path):
+        with open(path, "w") as fh:
+            for c in self.order:
+                fh.write(">%s some description\n" % c)
+                s = "".join(self.seq[c])
+                for i in range(0, len(s), 70):
+                    fh.write(s[i:i + 70] + "\n")
+
+    def get(self, chrom, s, e):
+        return "".join(self.seq[chrom][s - 1:e])
+
+
+def gtf_line(chrom, ft, s, e, strand, gid, tid, extra=""):
+    return '%s\ttest\t%s\t%d\t%d\t.\t%s\t.\tgene_id "%s"; transcript_id "%s";%s\n' % (
+        chrom, ft, s, e, strand, gid, tid, extra)
+
+
+def lines_of(path):
+    with open(path) as fh:
+        return fh.readlines()
+
+
+def read_bed(path):
+    out = []
+    for line in lines_of(path):
+        f = line.split("\t")
+        out.append((f[0], int(f[1]), int(f[2]), f[3], f[5].strip()))
+    return out
+
+
+def read_fasta(path):
+    d, name = {}, None
+    for line in lines_of(path):
+        line = line.strip()
+        if line.startswith(">"):
+            name = line[1:].split()[0]
+            d[name] = [line[1:], ""]
+        else:
+            d[name][1] += line
+    return d
+
+
+def read_tsv(path):
+    lines = [l.rstrip("\n").split("\t") for l in lines_of(path)]
+    h = lines[0]
+    return [dict(zip(h, r)) for r in lines[1:]]
+
+
+# ----------------------------------------------------------------------------- unit helpers
+
+class TestHelpers(unittest.TestCase):
+    def test_tx_range_mapping_minus(self):
+        ex = [(10, 19), (30, 39)]
+        # tx offsets on '-' run from 39 downwards
+        self.assertEqual(al.tx_range_to_genome(ex, "-", 0, 5), [(35, 39)])
+        self.assertEqual(al.tx_range_to_genome(ex, "-", 8, 13), [(17, 19), (30, 31)])
+        self.assertEqual(al.genome_to_tx_range(ex, "-", [(17, 19), (30, 31)]), (8, 13))
+        self.assertEqual(al.tx_range_to_genome(ex, "+", 8, 13), [(18, 19), (30, 32)])
+        self.assertEqual(al.genome_to_tx_range(ex, "+", [(18, 19), (30, 32)]), (8, 13))
+
+    def test_cds_fits(self):
+        ex = [(1, 100), (201, 300), (401, 500)]
+        self.assertTrue(al.cds_fits(ex, [(50, 100), (201, 300), (401, 450)]))
+        self.assertTrue(al.cds_fits(ex, [(220, 280)]))
+        self.assertFalse(al.cds_fits(ex, [(50, 100), (205, 300)]))  # different acceptor
+        self.assertFalse(al.cds_fits(ex, [(50, 100), (401, 450)]))  # skips an exon
+        self.assertFalse(al.cds_fits(ex, [(90, 120)]))
+
+    def test_subtract_and_cap(self):
+        self.assertEqual(al.subtract_intervals([(1, 100)], [(10, 20), (50, 60)]),
+                         [(1, 9), (21, 49), (61, 100)])
+        ex = [(1, 100), (201, 300)]
+        self.assertEqual(attach_utrs.cap_side(ex, 50, +1, 80), ([(1, 100), (201, 230)], True))
+        self.assertEqual(attach_utrs.cap_side(ex, 250, -1, 80), ([(70, 100), (201, 300)], True))
+        self.assertEqual(attach_utrs.cap_side(ex, 250, -1, 500), (ex, False))
+
+
+# ----------------------------------------------------------------------------- finalize
+
+class TestFinalize(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="st02_fin_")
+        g = cls.g = Synth({"chrA": 12000, "chrB": 1000})
+        # G1 (+): 3 exons, UTRs both ends, CDS ends with stop at 1949-1951
+        g.plant("G1", "chrA", [(1051, 1200), (1401, 1600), (1801, 1951)], "+")
+        # G2 (-): 3 exons, CDS 3201..4199, stop codon at 3201-3203
+        g.plant("G2", "chrA", [(3201, 3300), (3601, 3800), (4101, 4199)], "-")
+        # G3 (+): single exon, no UTR, stop not in input; G4 (-) 200 bp downstream, convergent
+        g.plant("G3", "chrA", [(5001, 5300)], "+")
+        g.plant("G4", "chrA", [(5501, 5800)], "-")
+        # G5 (-) near the end of a short scaffold: promoter clipped, flank3 clipped at 1
+        g.plant("G5", "chrB", [(101, 349)], "-")
+        cls.fa = os.path.join(cls.tmp, "genome.fa")
+        g.write(cls.fa)
+        gtf = os.path.join(cls.tmp, "in.gtf")
+        with open(gtf, "w") as fh:
+            # chrB first and odd ids: ordering must follow the genome, not the file
+            fh.write(gtf_line("chrB", "exon", 51, 800, "-", "aaa", "aaa.1"))
+            fh.write(gtf_line("chrB", "CDS", 104, 349, "-", "aaa", "aaa.1"))
+            fh.write(gtf_line("chrB", "stop_codon", 101, 103, "-", "aaa", "aaa.1"))
+            for s, e in [(1001, 1200), (1401, 1600), (1801, 2100)]:
+                fh.write(gtf_line("chrA", "exon", s, e, "+", "zzz", "zzz.main"))
+            for s, e in [(1051, 1200), (1401, 1600), (1801, 1951)]:  # CDS incl stop
+                fh.write(gtf_line("chrA", "CDS", s, e, "+", "zzz", "zzz.main"))
+            # shorter transcript with the same CDS: must not become representative
+            for s, e in [(1041, 1200), (1401, 1600), (1801, 1990)]:
+                fh.write(gtf_line("chrA", "exon", s, e, "+", "zzz", "zzz.alt"))
+            for s, e in [(1051, 1200), (1401, 1600), (1801, 1948)]:  # CDS excl stop
+                fh.write(gtf_line("chrA", "CDS", s, e, "+", "zzz", "zzz.alt"))
+            # noncoding isoform, unstranded
+            for s, e in [(1001, 1200), (1801, 2100)]:
+                fh.write(gtf_line("chrA", "exon", s, e, ".", "zzz", "zzz.nc"))
+            for s, e in [(3001, 3300), (3601, 3800), (4101, 4400)]:
+                fh.write(gtf_line("chrA", "exon", s, e, "-", "mmm", "mmm.1"))
+            for s, e in [(3201, 3300), (3601, 3800), (4101, 4199)]:
+                fh.write(gtf_line("chrA", "CDS", s, e, "-", "mmm", "mmm.1"))
+            fh.write(gtf_line("chrA", "CDS", 5001, 5297, "+", "g3", "g3.1"))  # no exon, no stop
+            fh.write(gtf_line("chrA", "exon", 5501, 5800, "-", "g4", "g4.1"))
+            fh.write(gtf_line("chrA", "CDS", 5501, 5800, "-", "g4", "g4.1"))
+            # gene with no CDS -> dropped
+            fh.write(gtf_line("chrA", "exon", 9001, 9500, "+", "nc", "nc.1"))
+        cls.out = os.path.join(cls.tmp, "annotation", "final")
+        fa.main(["--gtf", gtf, "--genome", cls.fa, "--outdir", cls.out, "--prefix", "AgraT",
+                 "--link-current"])
+        cls.info = {r["gene_id"]: r for r in read_tsv(os.path.join(cls.out, "gene_info.tsv"))}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def bed(self, name):
+        return read_bed(os.path.join(self.out, "features", name + ".bed"))
+
+    def feat(self, name, gid):
+        return [(c, s, e, st) for c, s, e, n, st in self.bed(name) if n == gid]
+
+    def test_ids_and_order(self):
+        self.assertEqual(list(self.info), ["AgraT%06d" % i for i in range(1, 6)])
+        i = self.info
+        self.assertEqual((i["AgraT000001"]["chrom"], i["AgraT000001"]["start"], i["AgraT000001"]["strand"]),
+                         ("chrA", "1001", "+"))
+        self.assertEqual(i["AgraT000002"]["strand"], "-")
+        self.assertEqual(i["AgraT000005"]["chrom"], "chrB")
+        self.assertEqual(i["AgraT000001"]["n_transcripts"], "3")
+        self.assertEqual(i["AgraT000001"]["rep_transcript"], "AgraT000001.t1")
+        self.assertEqual(os.readlink(os.path.join(self.tmp, "annotation", "current")), "final")
+
+    def test_representative_and_tx2gene(self):
+        t2g = read_tsv(os.path.join(self.out, "tx2gene.tsv"))
+        self.assertEqual(len(t2g), 7)
+        rep = [l for l in lines_of(os.path.join(self.out, "rep_transcripts.gtf")) if "\ttranscript\t" in l]
+        self.assertEqual(len(rep), 5)
+        self.assertIn('orig_transcript_id "zzz.main"', [l for l in rep if "AgraT000001" in l][0])
+
+    def test_sources(self):
+        i = self.info
+        self.assertEqual((i["AgraT000001"]["utr5_source"], i["AgraT000001"]["utr3_source"]), ("evidence", "evidence"))
+        self.assertEqual((i["AgraT000003"]["utr5_source"], i["AgraT000003"]["utr3_source"]), ("none", "inferred"))
+        self.assertEqual(i["AgraT000004"]["utr3_source"], "inferred")
+        self.assertEqual(i["AgraT000003"]["cds_len"], "300")  # stop codon added
+
+    def test_plus_gene_features(self):
+        G = "AgraT000001"
+        self.assertEqual(self.feat("promoter1k", G), [("chrA", 0, 1000, "+")])
+        self.assertEqual(self.feat("promoter34", G), [("chrA", 966, 1000, "+")])
+        self.assertEqual(self.feat("utr5", G), [("chrA", 1000, 1050, "+")])
+        self.assertEqual(self.feat("cds1", G), [("chrA", 1050, 1200, "+")])
+        self.assertEqual(self.feat("cds2", G), [("chrA", 1400, 1600, "+")])
+        self.assertEqual(self.feat("cds3", G), [("chrA", 1800, 1951, "+")])
+        self.assertEqual(self.feat("intron1", G), [("chrA", 1200, 1400, "+")])
+        self.assertEqual(self.feat("intron2", G), [("chrA", 1600, 1800, "+")])
+        self.assertEqual(self.feat("utr3", G), [("chrA", 1951, 2100, "+")])
+        self.assertEqual(self.feat("flank3", G), [("chrA", 2100, 2400, "+")])
+
+    def test_minus_gene_features(self):
+        G = "AgraT000002"
+        self.assertEqual(self.feat("promoter1k", G), [("chrA", 4400, 5400, "-")])
+        self.assertEqual(self.feat("promoter34", G), [("chrA", 4400, 4434, "-")])
+        self.assertEqual(self.feat("utr5", G), [("chrA", 4199, 4400, "-")])
+        self.assertEqual(self.feat("cds1", G), [("chrA", 4100, 4199, "-")])  # 5'-most = highest
+        self.assertEqual(self.feat("cds2", G), [("chrA", 3600, 3800, "-")])
+        self.assertEqual(self.feat("cds3", G), [("chrA", 3200, 3300, "-")])
+        self.assertEqual(self.feat("intron1", G), [("chrA", 3800, 4100, "-")])
+        self.assertEqual(self.feat("intron2", G), [("chrA", 3300, 3600, "-")])
+        self.assertEqual(self.feat("utr3", G), [("chrA", 3000, 3200, "-")])
+        self.assertEqual(self.feat("flank3", G), [("chrA", 2700, 3000, "-")])
+
+    def test_inferred_utr3_clipping(self):
+        # + gene: window 5301..5800 clipped before G4 (starts 5501)
+        self.assertEqual(self.feat("utr3", "AgraT000003"), [("chrA", 5300, 5500, "+")])
+        self.assertEqual(self.feat("flank3", "AgraT000003"), [("chrA", 5500, 5800, "+")])
+        self.assertEqual(self.feat("cds1", "AgraT000003"), [("chrA", 5000, 5300, "+")])
+        self.assertEqual(self.feat("intron1", "AgraT000003"), [])
+        # - gene: window 5001..5500 clipped after G3 (ends 5300)
+        self.assertEqual(self.feat("utr3", "AgraT000004"), [("chrA", 5300, 5500, "-")])
+        self.assertEqual(self.feat("flank3", "AgraT000004"), [("chrA", 5000, 5300, "-")])
+        self.assertEqual(self.feat("promoter1k", "AgraT000004"), [("chrA", 5800, 6800, "-")])
+        u = read_fasta(os.path.join(self.out, "utr3.fa"))
+        self.assertEqual(u["AgraT000003"][0], "AgraT000003 utr3_source=inferred")
+        self.assertEqual(u["AgraT000003"][1], self.g.get("chrA", 5301, 5500))
+        self.assertEqual(u["AgraT000004"][1], al.revcomp(self.g.get("chrA", 5301, 5500)))
+        self.assertEqual(u["AgraT000002"][1], al.revcomp(self.g.get("chrA", 3001, 3200)))
+
+    def test_scaffold_clipping(self):
+        G = "AgraT000005"
+        self.assertEqual(self.feat("promoter1k", G), [("chrB", 800, 1000, "-")])
+        self.assertEqual(self.feat("utr3", G), [("chrB", 50, 100, "-")])
+        self.assertEqual(self.feat("flank3", G), [("chrB", 0, 50, "-")])
+
+    def test_proteins_and_cds(self):
+        p = read_fasta(os.path.join(self.out, "proteins.faa"))
+        for gid, name in zip(["AgraT%06d" % i for i in range(1, 6)], ["G1", "G2", "G3", "G4", "G5"]):
+            self.assertEqual(p[gid][1], self.g.prot[name], name)
+        c = read_fasta(os.path.join(self.out, "cds.fa"))
+        self.assertTrue(c["AgraT000002"][1].startswith("ATG") and c["AgraT000002"][1].endswith("TAA"))
+        tx = read_fasta(os.path.join(self.out, "transcripts.fa"))
+        exp = al.revcomp(self.g.get("chrA", 3001, 3300) + self.g.get("chrA", 3601, 3800)
+                         + self.g.get("chrA", 4101, 4400))
+        self.assertEqual(tx["AgraT000002.t1"][1], exp)
+
+    def test_gtf_stop_codon_convention(self):
+        rows = [l.split("\t") for l in lines_of(os.path.join(self.out, "genes.gtf"))]
+        g2 = [(r[2], int(r[3]), int(r[4]), r[7]) for r in rows if 'transcript_id "AgraT000002.t1"' in r[8]]
+        self.assertIn(("stop_codon", 3201, 3203, "."), g2)
+        self.assertIn(("start_codon", 4197, 4199, "."), g2)
+        cds = sorted(x for x in g2 if x[0] == "CDS")
+        # minus: sense order 4101-4199 (99 bp) phase 0, 3601-3800 phase 0, then 299 bp done -> phase 1
+        self.assertEqual(cds, [("CDS", 3204, 3300, "1"), ("CDS", 3601, 3800, "0"), ("CDS", 4101, 4199, "0")])
+        g1 = [(r[2], int(r[3]), int(r[4]), r[7]) for r in rows if 'transcript_id "AgraT000001.t1"' in r[8]]
+        self.assertEqual(sorted(x for x in g1 if x[0] == "CDS"),
+                         [("CDS", 1051, 1200, "0"), ("CDS", 1401, 1600, "0"), ("CDS", 1801, 1948, "1")])
+        self.assertIn(("three_prime_utr", 1952, 2100, "."), g1)
+        self.assertIn(("five_prime_utr", 1001, 1050, "."), g1)
+        nc = [r for r in rows if 'transcript_id "AgraT000001.t' in r[8] and r[2] == "transcript"
+              and "noncoding_isoform" in r[8]]
+        self.assertEqual(len(nc), 1)
+        self.assertEqual(nc[0][6], "+")
+        gff = [l.split("\t") for l in lines_of(os.path.join(self.out, "genes.gff3")) if not l.startswith("#")]
+        g2c = sorted((int(r[3]), int(r[4])) for r in gff if r[2] == "CDS" and "AgraT000002.t1" in r[8])
+        self.assertEqual(g2c[0], (3201, 3300))  # GFF3 CDS includes the stop codon
+
+    def test_saf(self):
+        rows = [l.rstrip("\n").split("\t") for l in lines_of(os.path.join(self.out, "features", "elements.saf"))][1:]
+        g1 = [(r[0], int(r[2]), int(r[3]), r[4]) for r in rows if r[0].startswith("AgraT000001|")]
+        self.assertEqual(g1, [("AgraT000001|promoter", 1, 1000, "+"),
+                              ("AgraT000001|exon", 1001, 1200, "+"), ("AgraT000001|exon", 1401, 1600, "+"),
+                              ("AgraT000001|exon", 1801, 2100, "+"),
+                              ("AgraT000001|intron", 1201, 1400, "+"), ("AgraT000001|intron", 1601, 1800, "+"),
+                              ("AgraT000001|genebody", 1001, 2100, "+")])
+        g2 = [(r[0], int(r[2]), int(r[3])) for r in rows if r[0] == "AgraT000002|promoter"]
+        self.assertEqual(g2, [("AgraT000002|promoter", 4401, 5400)])
+
+    def test_bed_sanity(self):
+        for f in fa.FEATURES:
+            for c, s, e, n, st in self.bed(f):
+                self.assertLess(s, e, f)
+                self.assertGreaterEqual(s, 0)
+                self.assertLessEqual(e, {"chrA": 12000, "chrB": 1000}[c])
+
+
+# ----------------------------------------------------------------------------- attach_utrs
+
+class TestAttach(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="st02_att_")
+        g = cls.g = Synth({"chrA": 12000, "chrB": 1000}, seed=7)
+        g.plant("B1", "chrA", [(1051, 1200), (1401, 1600), (1801, 1951)], "+")
+        g.plant("B2", "chrA", [(3201, 3300), (3601, 3800), (4101, 4199)], "-")
+        g.plant("B3", "chrA", [(5001, 5300)], "+")
+        g.plant("B4", "chrA", [(5501, 5800)], "-")
+        g.plant("B5", "chrB", [(101, 250), (401, 550)], "+")
+        g.plant("B6", "chrB", [(801, 899)], "-")
+        cls.fa = os.path.join(cls.tmp, "genome.fa")
+        g.write(cls.fa)
+        br = os.path.join(cls.tmp, "braker.gtf")
+
+        def braker_tx(fh, chrom, gid, segs, strand, stop):
+            fh.write("%s\tAUGUSTUS\tgene\t%d\t%d\t1\t%s\t.\t%s\n" % (chrom, segs[0][0], segs[-1][1], strand, gid))
+            fh.write("%s\tAUGUSTUS\ttranscript\t%d\t%d\t1\t%s\t.\t%s.t1\n" % (chrom, segs[0][0], segs[-1][1], strand, gid))
+            for s, e in segs:
+                fh.write(gtf_line(chrom, "CDS", s, e, strand, gid, gid + ".t1"))
+                fh.write(gtf_line(chrom, "exon", s, e, strand, gid, gid + ".t1"))
+            if stop:
+                fh.write(gtf_line(chrom, "stop_codon", stop[0], stop[1], strand, gid, gid + ".t1"))
+
+        with open(br, "w") as fh:
+            braker_tx(fh, "chrA", "g1", [(1051, 1200), (1401, 1600), (1801, 1948)], "+", (1949, 1951))
+            braker_tx(fh, "chrA", "g2", [(3204, 3300), (3601, 3800), (4101, 4199)], "-", (3201, 3203))
+            braker_tx(fh, "chrA", "g3", [(5001, 5300)], "+", None)
+            braker_tx(fh, "chrA", "g4", [(5501, 5800)], "-", None)
+            braker_tx(fh, "chrB", "g5", [(101, 250), (401, 550)], "+", None)
+            braker_tx(fh, "chrB", "g6", [(801, 899)], "-", None)
+        stg = os.path.join(cls.tmp, "stringtie.gtf")
+
+        def st(fh, chrom, tid, segs, strand):
+            gid = tid.rsplit(".", 1)[0]
+            for s, e in segs:
+                fh.write(gtf_line(chrom, "exon", s, e, strand, gid, tid))
+
+        with open(stg, "w") as fh:
+            st(fh, "chrA", "MSTRG.1.1", [(1001, 1200), (1401, 1600), (1801, 2100)], "+")   # donor g1
+            st(fh, "chrA", "MSTRG.1.2", [(1001, 1200), (1801, 2100)], "+")                 # noncoding
+            st(fh, "chrA", "MSTRG.1.3", [(1041, 1200), (1401, 1600), (1801, 9000)], "+")   # readthrough
+            st(fh, "chrA", "MSTRG.1.4", [(1001, 1200), (1401, 1600), (1801, 2100)], "-")   # wrong strand
+            st(fh, "chrA", "MSTRG.2.1", [(1990, 3300), (3601, 3800), (4101, 4400)], "-")   # long 3'UTR
+            st(fh, "chrA", "MSTRG.2.2", [(3001, 3300), (3601, 3791), (4101, 4400)], "-")   # projected
+            st(fh, "chrA", "MSTRG.3.1", [(4901, 5450)], ".")                               # single-exon donor
+            st(fh, "chrA", "MSTRG.4.1", [(5451, 5850)], ".")                               # ambiguous
+            st(fh, "chrA", "MSTRG.5.1", [(5480, 5900)], ".")
+            st(fh, "chrB", "MSTRG.9.1", [(51, 250), (401, 1000)], "+")                     # runs into g6
+        cls.out = os.path.join(cls.tmp, "attached.gtf")
+        attach_utrs.main(["--braker", br, "--stringtie", stg, "--genome", cls.fa, "--out", cls.out,
+                          "--max-utr3", "1000", "--stats", os.path.join(cls.tmp, "stats.tsv")])
+        cls.tx = al.read_gtf(cls.out)
+        cls.ann = os.path.join(cls.tmp, "annotation", "final")
+        fa.main(["--gtf", cls.out, "--genome", cls.fa, "--outdir", cls.ann, "--prefix", "AgraG"])
+        cls.info = {r["gene_id"]: r for r in read_tsv(os.path.join(cls.ann, "gene_info.tsv"))}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def test_plus_donor(self):
+        t = self.tx["g1.t1"]
+        self.assertEqual(t.exons, [(1001, 1200), (1401, 1600), (1801, 2100)])
+        self.assertEqual(t.cds, [(1051, 1200), (1401, 1600), (1801, 1951)])
+        self.assertEqual(t.attrs["utr_donor"], "MSTRG.1.1")
+        self.assertEqual(t.strand, "+")
+
+    def test_isoforms(self):
+        g1 = {t.attrs.get("utr_donor"): t for t in self.tx.values() if t.gid == "g1"}
+        self.assertEqual(set(g1), {"MSTRG.1.1", "MSTRG.1.2"})  # readthrough and wrong strand excluded
+        self.assertEqual(g1["MSTRG.1.2"].attrs["transcript_biotype"], "noncoding_isoform")
+        self.assertEqual(g1["MSTRG.1.2"].cds, [])
+        g2 = {t.attrs.get("utr_donor"): t for t in self.tx.values() if t.gid == "g2"}
+        p = g2["MSTRG.2.2"]
+        self.assertEqual(p.attrs["cds_source"], "projected")
+        self.assertEqual(p.cds, [(3201, 3300), (3601, 3791), (4101, 4199)])
+
+    def test_minus_cap(self):
+        t = self.tx["g2.t1"]
+        # 3'UTR of the minus gene is below the CDS: 1990..3200 = 1211 bp, capped to 1000
+        self.assertEqual(t.exons, [(2201, 3300), (3601, 3800), (4101, 4400)])
+        self.assertEqual(t.attrs["utr3_capped"], "1")
+        self.assertEqual(t.strand, "-")
+
+    def test_single_exon(self):
+        t = self.tx["g3.t1"]
+        self.assertEqual(t.exons, [(4901, 5450)])
+        self.assertEqual(t.strand, "+")
+        t4 = self.tx["g4.t1"]
+        self.assertEqual(t4.exons, [(5501, 5800)])  # ambiguous donors -> CDS only
+        self.assertNotIn("utr_donor", t4.attrs)
+
+    def test_runon_clipped(self):
+        t = self.tx["g5.t1"]
+        self.assertEqual(t.exons, [(51, 250), (401, 800)])  # clipped before g6 CDS (801)
+        self.assertEqual(len([x for x in self.tx.values() if x.gid == "g6"]), 1)
+
+    def test_finalized(self):
+        i = self.info
+        self.assertEqual(len(i), 6)
+        self.assertEqual((i["AgraG000001"]["utr5_source"], i["AgraG000001"]["utr3_source"]), ("evidence", "evidence"))
+        self.assertEqual(i["AgraG000001"]["n_transcripts"], "2")
+        self.assertEqual(i["AgraG000002"]["n_transcripts"], "2")
+        self.assertEqual(i["AgraG000004"]["utr3_source"], "inferred")
+        self.assertEqual(i["AgraG000006"]["chrom"], "chrB")
+        p = read_fasta(os.path.join(self.ann, "proteins.faa"))
+        for k, name in enumerate(["B1", "B2", "B3", "B4", "B5", "B6"], 1):
+            self.assertEqual(p["AgraG%06d" % k][1], self.g.prot[name], name)
+        b = read_bed(os.path.join(self.ann, "features", "utr3.bed"))
+        self.assertIn(("chrA", 2200, 3200, "AgraG000002", "-"), b)
+
+
+# ----------------------------------------------------------------------------- transdecoder
+
+class TestTransDecoder(unittest.TestCase):
+    def test_mapping(self):
+        tmp = tempfile.mkdtemp(prefix="st02_td_")
+        try:
+            stg = os.path.join(tmp, "st.gtf")
+            with open(stg, "w") as fh:
+                for s, e in [(101, 200), (301, 400)]:
+                    fh.write(gtf_line("c", "exon", s, e, "+", "M1", "M1.1"))
+                for s, e in [(101, 200), (301, 420)]:
+                    fh.write(gtf_line("c", "exon", s, e, "+", "M1", "M1.2"))
+                for s, e in [(1001, 1100), (1201, 1300)]:
+                    fh.write(gtf_line("c", "exon", s, e, "-", "M2", "M2.1"))
+                fh.write(gtf_line("c", "exon", 2001, 2300, ".", "M3", "M3.1"))
+                for s, e in [(3001, 3100), (3201, 3300)]:
+                    fh.write(gtf_line("c", "exon", s, e, "-", "M4", "M4.1"))
+                fh.write(gtf_line("c", "exon", 150, 330, ".", "M5", "M5.1"))  # noncoding, joins M1
+            gff = os.path.join(tmp, "td.gff3")
+            rows = [("M1.1", 21, 140, "+"), ("M1.2", 11, 140, "+"), ("M2.1", 51, 170, "+"),
+                    ("M3.1", 31, 270, "-"), ("M4.1", 11, 100, "-")]
+            with open(gff, "w") as fh:
+                for tid, s, e, strand in rows:
+                    fh.write("%s\ttransdecoder\tmRNA\t1\t300\t.\t%s\t.\tID=%s.p1;Parent=x;Name=\"ORF type:complete\"\n"
+                             % (tid, strand, tid))
+                    fh.write("%s\ttransdecoder\tCDS\t%d\t%d\t.\t%s\t0\tID=cds.%s.p1;Parent=%s.p1\n"
+                             % (tid, s, e, strand, tid, tid))
+            out = os.path.join(tmp, "out.gtf")
+            td.main(["--stringtie", stg, "--td-gff3", gff, "--out", out])
+            t = al.read_gtf(out)
+            self.assertEqual(t["M1.1"].cds, [(121, 200), (301, 340)])
+            self.assertEqual(t["M1.1"].gid, t["M1.2"].gid)
+            self.assertEqual(t["M1.2"].cds, [(111, 200), (301, 340)])
+            # '-' transcript: cDNA 51..170 counts from 1300 downwards
+            self.assertEqual(t["M2.1"].cds, [(1031, 1100), (1201, 1250)])
+            self.assertEqual(t["M2.1"].strand, "-")
+            # '.' transcript with ORF on cDNA minus strand -> genomic minus, forward coordinates
+            self.assertEqual(t["M3.1"].cds, [(2031, 2270)])
+            self.assertEqual(t["M3.1"].strand, "-")
+            self.assertNotIn("M4.1", t)  # antisense to its splicing
+            self.assertEqual(t["M5.1"].gid, t["M1.1"].gid)
+            self.assertEqual(t["M5.1"].strand, "+")
+            self.assertEqual(t["M5.1"].cds, [])
+        finally:
+            shutil.rmtree(tmp)
+
+
+if __name__ == "__main__":
+    unittest.main()
