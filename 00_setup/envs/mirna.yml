@@ -1,0 +1,18 @@
+# miRNA trimming, prediction, target scanning and quantification (stages 00 trim, 05, 06, 07).
+name: mirna
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - mirdeep2
+  - bowtie
+  - miranda
+  - viennarna
+  - cutadapt
+  - seqkit
+  - pigz
+  - samtools
+  - bedtools
+  - python
+  - pandas
+  - numpy

@@ -1,0 +1,27 @@
+# Gene calling, repeat masking, isoform quantification and Python analysis
+# (stages 00 mask, 02, 04 isoforms, 09 RENOO rebuild).
+name: annot
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib
+  - pysam
+  - pybigwig
+  - pyfaidx
+  - red
+  - stringtie>=3
+  - gffcompare
+  - gffread
+  - transdecoder
+  - agat
+  - gffutils
+  - salmon
+  - miniprot
+  - samtools
+  - bedtools
+  - seqkit

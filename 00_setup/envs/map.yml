@@ -1,0 +1,21 @@
+# Read QC, trimming and DNA/RNA mapping (stages 00, 01, 04 counts, 08, 10).
+name: map
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - numpy
+  - pandas
+  - pysam
+  - pigz
+  - seqkit
+  - fastp
+  - star>=2.7.11a   # 2.7.10b is what a crowded solve picked last time
+  - samtools>=1.19
+  - bcftools>=1.19
+  - htslib>=1.19
+  - bowtie2
+  - subread
+  - deeptools
+  - bedtools

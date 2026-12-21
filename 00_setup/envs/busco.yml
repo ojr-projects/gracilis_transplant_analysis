@@ -1,0 +1,7 @@
+# BUSCO kept in its own env: its dependency tree fights with agat/transdecoder.
+name: busco
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - busco>=5

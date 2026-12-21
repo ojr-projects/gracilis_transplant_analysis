@@ -1,0 +1,12 @@
+# Differential analysis (stage 11).
+name: r
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.4
+  - bioconductor-deseq2
+  - bioconductor-apeglm
+  - bioconductor-tximport
+  - r-data.table
+  - r-ggplot2
