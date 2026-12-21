@@ -1,0 +1,216 @@
+# Work plan: *Amynthas gracilis* transplant re-analysis from raw reads
+
+Written 2026-12-21. This is the governing plan for the repo. Stage READMEs record what was actually run.
+
+## 1. Goal and end point
+
+Re-run the Azores transplant analysis from raw reads on the GenBank genome, replacing the 2018 work and its errors.
+
+**End point for this phase:**
+
+1. Methylome models rebuilt (stage 09).
+2. DESeq2 contrasts for RNA-seq and miRNA-seq (5 contrasts each), and fold-change-only MeDIP for the 3 principal contrasts (stage 11).
+3. miRNA–gene regulatory network (stage 06).
+
+Functional enrichment, including propagation of miRNA differentials over the network against a proper null, is stage 12 and is discussed before it is built.
+
+## 2. Ground rules
+
+- **Never commit anything in `source_data/`.** It is gitignored. Keys, hostnames and AWS identifiers are never committed either.
+- **Commit and push everything else regularly**, at least at the end of every stage.
+- **Speed first.** Choose the faster route wherever effective accuracy is unchanged. Do not chase byte-level determinism of external tools. Fix seeds in our own code and record tool versions.
+- **Parallel by default.** The lead session directs; Opus agents build and run stages. Independent tracks run at the same time (section 6).
+- **Bulk outputs stay on the box.** Only scripts, environment specs, small result tables (counts, DE tables, network edges, profile matrices), logs and figures are committed.
+- **Contrast orientation is Table 1 everywhere:** log2FC = group A over group B.
+
+## 3. Data
+
+| Item | Detail |
+|---|---|
+| Genome | GCA_056882515.1 (AgraXX_Gv1_190317), 589 Mb, 4,846 scaffolds, scaffold N50 426 kb, GC 40%. No annotation at NCBI. |
+| Reads | SRA PRJNA513445, 29 runs, 39 GB as fastq.gz from ENA. |
+| RNA-seq | 12 libraries, 2×~99 bp, 10–20 M pairs each, poly-A, **unstranded**. |
+| miRNA-seq | 12 libraries, deposited as 2×50 bp; read 1 is used. 7.5–14 M spots each. |
+| MeDIP-seq | 4 pooled IP libraries (one per group, no replicates) plus 1 gDNA input, **single-end ~49 bp**, 9–15 M reads each. |
+
+The sample sheet is [00_setup/sample_sheet.tsv](../00_setup/sample_sheet.tsv). It is the only place library labels are defined; every stage reads labels from it.
+
+**Design.** V = Furnas (degassing), M = Macela (reference). Groups are origin→destination: VV, VM, MV, MM, three mesocosm-level libraries each. Original file stems give the mesocosm and origin: 1F/3F/6F = VV, 8F/10F/12F = VM, 1M/3M/6M = MV, 8M/10M/12M = MM.
+
+**Differences between the records and the manuscript** (the records are what we have, so the pipeline follows them):
+
+- The manuscript says MeDIP was 100 bp paired-end; SRA has single-end ~49 bp.
+- The manuscript says miRNA was 50 bp single-end on HiSeq; SRA has 2×50 bp on NextSeq 500.
+- RNA-seq spot counts in SRA equal the thesis *trimmed* read counts (halved), so the deposited RNA reads are already trimmed.
+- The two pre-exposure RNA libraries (NF, NM) are not in SRA. Expression ranks for the methylome model use the 12 available libraries, not 14.
+- miRNA run SRR8449994 is linked to the wrong BioSample (VV_2). Its library name and file name (10F) say VM_2; the sample sheet uses VM_2.
+
+### Open item: MeDIP library labels
+
+NCBI and the thesis statistics table disagree on which library is VM and which is MV.
+
+| Run | File | Reads | NCBI label | Thesis table label for that read count |
+|---|---|---|---|---|
+| SRR8450112 | 6F | 9,150,071 | VV | V→V |
+| SRR8450110 | 6M | 12,703,975 | MV | V→M |
+| SRR8450113 | 10F | 14,175,950 | VM | M→V |
+| SRR8450111 | 10M | 15,477,553 | MM | M→M |
+
+- NCBI labels agree with the file names under the naming scheme used for RNA and miRNA (6M = Macela origin at Furnas = MV).
+- The earlier repair inferred its column order from the thesis table, so it inherits the thesis labelling.
+- **Consequence of the swap:** Change vs Static is unaffected. Origin and Destination exchange with each other. The methylome models per library are unaffected apart from their labels.
+- **How the pipeline handles it:** the working label is the NCBI one. The thesis alternative is carried in the `medip_group_per_thesis` column, and stage 11 writes MeDIP Origin and Destination under both labellings until this is settled.
+- **Possible in-silico check (stage 08):** call origin-discriminating SNPs from the RNA-seq (F vs M libraries), then genotype the 6M and 10F MeDIP libraries. It works only if the two source populations differ genetically; cheap to try.
+
+## 4. What went wrong before (and what each stage must not repeat)
+
+| Area | Error | Handled in |
+|---|---|---|
+| RNA DE | Input was scaled coverage, not counts; origin labels mistyped for 5 libraries; two contrasts sign-reversed | 04, 11 |
+| miRNA DE | Origin and Destination result files swapped | 11 |
+| miRNA set | "2,000 miRNAs" were top-abundance hits, mostly cross-species miRBase names; tested set and network set differed | 05, 07 |
+| Targets | Aligned to whole transcripts, both strands, no seed rule; method undocumented | 06 |
+| MeDIP DE | Six simulated libraries added; column order assumed wrongly; p-values invalid | 10, 11 |
+| Promoters | Windows sat at the 3′ end of plus-strand genes | 09, 10 |
+| RENOO | Flank regions only saw reads overlapping the gene body; no 3′ flank for minus-strand genes; minus-strand introns included 2 exonic bases; CIGAR, MAPQ, duplicates ignored; CpG "coupling" never implemented | 09 |
+| Gene models | MAKER models on a different assembly build; dominant isoform is not the MAKER model in 13,199 of 20,990 expressed genes | 02 |
+| Enrichment | Background from a different proteome; miRNA target lists tested without a miRNA-level null | 12 |
+
+Not an error: the Fig 3a script sums per-sample profile files by row position (each file sorted by that sample's own rank). This was intentional and the rebuild keeps it.
+
+## 5. Stages
+
+Directory names are the stage names. Each stage directory holds its scripts, a README with commands and versions, and small committed results.
+
+### 00_setup
+- Box bootstrap: micromamba environments (one per tool family, exported specs committed), Docker for BRAKER3.
+- Download: genome from NCBI FTP; reads as fastq.gz from ENA over HTTPS, 16 in parallel, md5-checked.
+- QC and trimming with fastp: light for RNA (already trimmed); adapter detection for miRNA and MeDIP. Confirm the small-RNA 3′ adapter empirically on read 1 before trimming.
+- Repeat library for soft-masking: RepeatModeler2 is slow (many hours), so start it first in the background and soft-mask with it if it finishes before BRAKER is ready; otherwise fall back to `red` (minutes).
+
+### 01_RNAseq_mapping
+- STAR two-pass, pooled junctions, unstranded, `--genomeSAindexNbases 13`. The December trial scripts are the template.
+- Output: 12 sorted BAMs, one merged BAM for gene calling.
+
+### 02_gene_calling
+- **Coding models:** BRAKER3 in its container, with the RNA-seq BAMs and a protein set (OrthoDB Metazoa plus the Ensembl *Lumbricus rubellus* and *L. terrestris* proteomes). This is the slowest step in the whole plan.
+- **UTRs and isoforms:** BRAKER3 gives no UTRs. In parallel, StringTie assembles transcripts per library and merges them. UTRs are attached to each BRAKER gene from StringTie transcripts that share its coding intron chain; strand comes from the CDS, because the libraries are unstranded.
+- **Genes with no transcript-supported 3′UTR:** given a fixed downstream window (default 500 bp, clipped at the next gene) and flagged `utr3_source=inferred`. Stage 06 can include or exclude them.
+- **Outputs:** `genes.gff3`/`genes.gtf` with stable IDs (`AgraG000001`), one representative transcript per gene, protein and transcript FASTA, 3′UTR FASTA, feature BEDs (promoter, exon, intron, UTRs).
+- **Checks:** BUSCO metazoa on proteins; gene count against the old 26,951; fraction of old MAKER mRNAs overlapping a new gene.
+
+### 03_functional_annotation (side-quest for Oliver)
+- Hand over `proteins.faa` (one per gene) for the eggNOG-mapper web server. The returned annotation file goes in this directory.
+- Nothing before stage 12 depends on it.
+
+### 04_RNAseq_counts_isoforms
+- Per-gene counts: featureCounts on the stage 01 BAMs against the new GTF (unstranded, fragments, primary alignments). No remapping is needed because the annotation, not the alignment, changed.
+- Isoforms: salmon against the new transcriptome with a genome decoy; `tx2gene`; isoform table per gene (count, dominant isoform, isoform fractions per library). The calibrated differential-isoform framework from `isoform_REPORT.md` is re-run here only if wanted for this phase.
+
+### 05_miRNA_prediction
+- miRDeep2 on collapsed read 1 from all 12 libraries pooled, against the genome.
+- Reference miRNAs: MirGeneDB annelids (*Eisenia fetida*, *Capitella teleta*, and others) plus miRBase metazoan matures as the related-species set.
+- **Curated set:** miRDeep2 score threshold (default ≥ 4, with the tool's reported true-positive estimate recorded), plus any locus with a conserved seed family at a lower score. Each mature miRNA gets an ID, sequence, seed, genomic locus, and its nearest known family.
+- This replaces the old top-2,000 list. Expect hundreds, not thousands.
+
+### 06_miRNA_targets_network
+- **Target region:** 3′UTRs of the stage 02 genes, sense strand only.
+- **Primary edge rule:** canonical seed sites (8mer, 7mer-m8, 7mer-A1) found by exact scan.
+- **Supporting evidence:** miRanda score and duplex energy for each site; site count per miRNA–gene pair.
+- **Network:** edge table `miRNA, gene, n_sites, site_types, best_score, best_energy, utr3_source`. Degree distributions compared with the old network (15,381 edges, 1,553 miRNAs, 9,362 genes).
+- **Null for later:** site counts for dinucleotide-shuffled miRNA seeds, stored now so stage 12 has it.
+- 5′UTR and CDS sites are written to a separate table, not the network.
+
+### 07_miRNA_counts
+- Quantify the curated set per library with the miRDeep2 quantifier (read 1, collapsed reads), giving a miRNA × 12 integer matrix.
+- Also record the share of reads assigned to the curated set per library.
+
+### 08_MeDIP_mapping
+- bowtie2 end-to-end, single-end; keep MAPQ ≥ 10; mark duplicates.
+- Fragment length estimated by strand cross-correlation; reads extended to it for coverage.
+- Input library mapped the same way, used for QC and as a coverage covariate.
+- Optional origin-genotype check for the label question (section 3).
+
+### 09_methylome_models (RENOO rebuild)
+One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
+
+- **Template:** 9 features × 20 proportional bins = 180 positions, per gene, read 5′→3′: promoter, 5′UTR, CDS 1–3, introns 1–2, 3′UTR, 3′ flank (300 bp).
+- **Promoter:** 1 kb upstream of the TSS as the main definition; the legacy 34 bp window is also written for comparison with the paper.
+- **Signal:** CPM-normalised extended-read coverage from a per-sample coverage track; reads counted wherever they fall, whether or not they touch the gene body.
+- **Two layers per sample:** mean coverage per bin, and occurrence (bin has any signal).
+- **Models:**
+  - Occurrence profile per treatment (Fig 3b).
+  - Depth profile by expression decile, using the rank-aligned summation of the original (Fig 3a), with deciles from mean normalised expression over the 12 libraries.
+  - Per-bin odds ratios for Origin, Destination, Change vs Static and the interaction, 0.5 continuity correction (Supp S12).
+  - Intron 3′-terminal 200 bp per-base occurrence (Supp S10).
+- **CpG covariate:** CpG observed/expected per bin is written alongside. The "coupling vector" has no existing implementation, so it is not applied unless we define one.
+- Old `Meth_profile` outputs are a shape check for exon and intron profiles only.
+
+### 10_MeDIP_counts
+- featureCounts with a SAF of `gene|element` features: promoter (1 kb upstream, strand-correct), exon union, intron (gene span minus exons), plus whole gene body.
+- Output: integer count tables, genes × 4 IP libraries (+ input), one per element type.
+
+### 11_contrasts
+
+| # | Name | Group A | Group B | RNA / miRNA | MeDIP |
+|---|---|---|---|---|---|
+| 1 | SvC (Change vs Static) | VM, MV | VV, MM | DESeq2 | fold change |
+| 2 | OvO (Origin) | VV, VM | MV, MM | DESeq2 | fold change |
+| 3 | DvD (Destination) | VV, MV | VM, MM | DESeq2 | fold change |
+| 4 | VMvVV | VM | VV | DESeq2 | – |
+| 5 | MVvMM | MV | MM | DESeq2 | – |
+
+- **RNA and miRNA:** DESeq2 on integer counts. Contrasts 1–3 from `~ origin + destination + change` on all 12 libraries. Contrasts 4–5 from one `~ group` fit on all 12 libraries (shared dispersion); the 6-library subset fit used previously is also written for comparison. Wald test, BH, padj < 0.05; shrunken LFC for display.
+- **MeDIP:** no p-values. Median-of-ratios size factors on the count tables; per gene and element type, the two matched 1-vs-1 log2 ratios and a consistent fold change (same sign in both pairs, smaller magnitude reported). Matched-pair correlation is reported as the honesty check: the earlier audit found it near zero.
+- **Comparison baselines:** corrected tables in `R3_revision/deseq_v3/` and the December STAR-based run. The 2018 `deseqOut/` files are not baselines.
+
+### 12_functional_enrichment (next phase, to be discussed)
+- Matched backgrounds per data type; eggNOG annotation from stage 03.
+- miRNA differentials propagated over the stage 06 network, tested against a miRNA-resampling null and the shuffled-seed null.
+
+## 6. Execution: tracks and order
+
+```
+00 setup + download ──┬─ A: 01 RNA map ─ 02 gene calling ─┬─ 04 counts/isoforms ─┐
+                      │                                    ├─ 03 eggNOG (Oliver)  │
+                      ├─ B: 05 miRNA prediction ───────────┼─ 06 targets/network  ├─ 11 contrasts
+                      │        └─ 07 miRNA counts ─────────┘                      │
+                      └─ C: 08 MeDIP map ──────────────────── 09 models, 10 counts┘
+```
+
+- Tracks A, B and C start together as soon as the download finishes. Stages 05, 07 and 08 need only the genome.
+- `renoo2.py`, the target scanner and the contrast scripts are written and tested on old annotation (`isoform_trial/instance_results/ref/maker.gtf`) while gene calling runs, so they are ready the moment stage 02 lands.
+- Stage 02 is the critical path. Everything else waits on it for at most minutes of compute.
+
+**Rough wall-clock on the recommended box:** setup and download ~1 h; mapping ~1 h; gene calling 6–12 h; everything after gene calling ~2 h. About one working day end to end if nothing fails.
+
+## 7. Compute
+
+| Item | Recommendation |
+|---|---|
+| Instance | **c7a.24xlarge** (96 vCPU, 192 GiB), eu-west-2. Fallback: c7a.16xlarge (64 vCPU, 128 GiB). |
+| Disk | **500 GiB gp3**, throughput raised to 600 MB/s and 6,000 IOPS. |
+| OS | Ubuntu 24.04 LTS, x86_64. |
+| Purchase | On-demand. The gene-calling run is long and a spot interruption would cost more than it saves. |
+| Access | `ubuntu@<host>` with `~/.ssh/motif-claude.pem`; SSH open from the workstation IP. Host passed as `$AWS_BOX_HOST`, never committed. |
+
+- Why 96 cores: BRAKER3 uses up to 48 effectively, which leaves the other half for the miRNA and MeDIP tracks and the script testing running beside it.
+- Disk budget: reads 40 GB, trimmed 30 GB, RNA BAMs 60 GB, gene calling 40 GB, MeDIP and miRNA 20 GB, environments and databases 40 GB. About 230 GB used, the rest is headroom.
+- Long jobs run in `tmux` on the box. The box is stopped only on Oliver's say-so.
+
+## 8. Decisions taken here (change any of them by saying so)
+
+1. Gene caller is BRAKER3 with StringTie-derived UTRs, not a MAKER re-run or a lift-over.
+2. Genes lacking an evidence-based 3′UTR get a flagged 500 bp inferred window.
+3. miRNA set is a curated miRDeep2 set, not a top-N abundance list.
+4. Network edges are canonical seed sites on the sense strand of 3′UTRs; miRanda scores support, they do not define.
+5. Promoter is 1 kb upstream for counts and models; the 34 bp window is kept only for comparison.
+6. Methylome depth is mean CPM coverage, replacing the original breadth × depth score.
+7. MeDIP uses the NCBI labels as working labels, with both labellings reported for Origin and Destination.
+8. Contrasts 4–5 come from a joint 12-library fit, with the subset fit alongside.
+
+## 9. Sources for this plan
+
+- `source_data/` (manuscript, supplementary methods, thesis statistics, isoform report).
+- Prior work under `C:\Users\gAmEr\Documents\Spyder\gracilis` (WSL: `/mnt/c/Users/gAmEr/Documents/Spyder/gracilis`): `gracilis_analysis_archive/1_original_2018/ERRORS_SUMMARY.md`, `R3_revision/audit_18.12.2026/`, `isoform_trial/` (scripts in `ec2/`), `Renoo-master/`, `Meth_profile/`.
+- NCBI Datasets and ENA records for GCA_056882515.1 and PRJNA513445, retrieved 2026-12-21.
