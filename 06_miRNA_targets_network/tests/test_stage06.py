@@ -10,6 +10,8 @@ from collections import Counter
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import build_network  # noqa: E402
+import enrichment_by_class  # noqa: E402
+import mirna_classes  # noqa: E402
 import null_shuffled_seeds as null  # noqa: E402
 import parse_miranda  # noqa: E402
 import scan_seed_sites  # noqa: E402
@@ -301,6 +303,217 @@ class Network(unittest.TestCase):
             self.assertEqual(n[-1]["mirna"], "ALL")
             self.assertEqual(n[0]["real_sites"], "1")
             self.assertNotIn("nan", open(f"{d}/n.tsv").read())
+
+
+class SeedPermNull(unittest.TestCase):
+    def test_composition_cpg_and_exclusion(self):
+        s = seedlib.to_dna(MIR124)  # seed AAGGCAC: 210 permutations, 100 without CpG (itself included)
+        rs = seedlib.seed(s)
+        real = {rs, "AAGGACC", "CAAGGAC"}
+        ctl, info = null.make_seedperm_controls("m124", s, 80, real, 7)
+        self.assertEqual((info["n_possible"], info["n_cpg_possible"]), (207, 97))
+        self.assertEqual(len(ctl), 80)
+        seeds = [seedlib.seed(c) for _, c in ctl]
+        self.assertEqual(len(set(seeds)), 80)                        # no duplicates
+        self.assertTrue(all(sorted(x) == sorted(rs) for x in seeds))  # same composition
+        self.assertTrue(all(null.cpg(x) == null.cpg(rs) for x in seeds))
+        self.assertFalse(set(seeds) & real)
+        self.assertEqual(info["cpg_relaxed"], 0)
+        self.assertTrue(all(m == "seedperm" for m, _ in ctl))
+        # only nt 2-8 change
+        self.assertTrue(all(c[0] == s[0] and c[8:] == s[8:] for _, c in ctl))
+
+    def test_cpg_preserved_with_cpg_seed(self):
+        s = "T" + "CGAATTG" + "ACGTACGTACGTAC"
+        ctl, info = null.make_seedperm_controls("x", s, 50, {"CGAATTG"}, 3)
+        self.assertEqual(info["cpg_relaxed"], 0)
+        self.assertTrue(all(null.cpg(seedlib.seed(c)) == 1 for _, c in ctl))
+
+    def test_few_permutations_no_padding(self):
+        s = "U" + "AAAAAAU" + "GGCCGGCCGGCC"
+        rs = seedlib.seed(s)
+        ctl, info = null.make_seedperm_controls("lowc", s, 100, {rs, "AAATAAA"}, 1)
+        # 7 distinct permutations, minus the real seed and one other real seed
+        self.assertEqual(info["n_possible"], 5)
+        self.assertEqual(len(ctl), 5)
+        self.assertEqual(len({seedlib.seed(c) for _, c in ctl}), 5)
+        ctl0, info0 = null.make_seedperm_controls("polyA", "UAAAAAAAGG", 100, {"AAAAAAA"}, 1)
+        self.assertEqual((ctl0, info0["n_possible"]), ([], 0))
+
+    def test_cpg_relaxed_closest_first(self):
+        s = "U" + "CGCGAAA" + "UUUUUUUU"  # 2 CpG; few 7-mers of CCGGAAA keep 2 CpG
+        rs = seedlib.seed(s)
+        ctl, info = null.make_seedperm_controls("r", s, 60, {rs}, 2)
+        cg = [null.cpg(seedlib.seed(c)) for _, c in ctl]
+        self.assertEqual(info["cpg_relaxed"], 1)
+        self.assertEqual(cg.count(2), info["n_cpg_possible"])        # every matched one used
+        self.assertLess(info["n_cpg_possible"], 60)
+        self.assertEqual(len(ctl), min(60, info["n_possible"]))
+        # fill comes from the nearest CpG count (1) before 0
+        n1 = sum(1 for p in null.seed_permutations(rs) if null.cpg(p) == 1)
+        self.assertEqual(cg.count(1), min(n1, 60 - cg.count(2)))
+        self.assertTrue(all(m == ("seedperm" if null.cpg(seedlib.seed(c)) == 2 else "seedperm_cpg_relaxed")
+                            for m, c in ctl))
+
+    def test_deterministic_and_order_free(self):
+        s = seedlib.to_dna(LET7A)
+        a = null.make_seedperm_controls("let-7", s, 30, {seedlib.seed(s)}, 9)
+        b = null.make_seedperm_controls("let-7", s, 30, {seedlib.seed(s)}, 9)
+        c = null.make_seedperm_controls("let-7", s, 30, {seedlib.seed(s)}, 10)
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+        rng = random.Random(5)
+        targets = [(f"g{i}", "evidence", "".join(rng.choice("ACGT") for _ in range(300))) for i in range(40)]
+        m = [("a", seedlib.to_dna(LET7A)), ("b", seedlib.to_dna(MIR1))]
+        r1 = null.run(m, targets, 10, 5)
+        r2 = null.run(m[::-1], targets, 10, 5)
+        self.assertEqual(sorted(r1[1]), sorted(r2[1]))
+
+    def test_run_seedperm_recycling_and_subset(self):
+        rng = random.Random(6)
+        targets = [(f"g{i}", "evidence", "".join(rng.choice("ACGT") for _ in range(400))) for i in range(80)]
+        mirnas = [("a", seedlib.to_dna(LET7A)), ("b", seedlib.to_dna(MIR1)), ("low", "TAAAAAATGGCC")]
+        per, ctl, rules, idx, sub = null.run(mirnas, targets, 20, 5, subset={"a", "low"})
+        P = {r[0]: dict(zip(null.COLS, r)) for r in per}
+        self.assertEqual(P["low"]["null_n"], 6)            # 7 permutations of AAAAAAT minus itself
+        self.assertEqual(P["a"]["null_n"], 20)
+        self.assertEqual(P["a"]["null_method"], "seedperm")
+        self.assertEqual(P["ALL"]["null_method"], "seedperm")
+        self.assertEqual(len(per[0]), len(null.COLS))
+        R = {r[0]: dict(zip(null.RULE_COLS, r)) for r in rules}
+        S = {r[0]: dict(zip(null.RULE_COLS, r)) for r in sub}
+        t8 = {}
+        for c in ctl:
+            t8.setdefault(c[0], []).append(c[10])
+        def exp(ids):  # network k uses control (k mod n): recycling
+            return round(sum(sum(t8[m][k % len(t8[m])] for m in ids) for k in range(20)) / 20, 3)
+        self.assertAlmostEqual(R["8mer"]["null_edges_mean"], exp(["a", "b", "low"]))
+        self.assertAlmostEqual(S["8mer"]["null_edges_mean"], exp(["a", "low"]))
+        self.assertEqual(S["8mer"]["real_edges"], P["a"]["real_targets_8mer"] + P["low"]["real_targets_8mer"])
+        self.assertEqual(R["8mer"]["null_method"], "seedperm")
+        # p_targets_8mer
+        for m in ("a", "low"):
+            want = round((1 + sum(1 for x in t8[m] if x >= P[m]["real_targets_8mer"])) / (1 + len(t8[m])), 4)
+            self.assertEqual(P[m]["p_targets_8mer"], want)
+        # old method still available and labelled
+        per_d, ctl_d, rules_d, _ = null.run(mirnas, targets, 5, 5, method="dinuc")
+        self.assertEqual(per_d[0][null.COLS.index("null_method")], "dinuc")
+        self.assertTrue(all(c[2] in ("dinuc", "mono") for c in ctl_d))
+
+
+def _classes_inputs(d, counts_ids=None):
+    write(f"{d}/m.fa", f">a\n{LET7A}\n>b\n{MIR1}\n>c\n{MIR124}\n")
+    write(f"{d}/info.tsv", "id\tarm_type\tfamily\tfamily_source\n"
+                          "a\tmature\tLet-7\tmirgenedb_annelid\nb\tstar\tMir-1\tmirbase_metazoa\n"
+                          "c\tmature\tN3\tNA\n")
+    rows = {"a": (90, 9), "b": (10, 1), "c": (0, 0)}
+    ids = counts_ids or ["a", "b", "c"]
+    write(f"{d}/counts.tsv", "mirna\tL1\tL2\n" + "".join(f"{m}\t{rows.get(m, (1, 1))[0]}\t{rows.get(m, (1, 1))[1]}\n" for m in ids))
+
+
+class Classes(unittest.TestCase):
+    def test_cpm_threshold_and_classes(self):
+        with tempfile.TemporaryDirectory() as d:
+            _classes_inputs(d)
+            # L1 total 100, L2 total 10: a = (0.9 + 0.9) / 2 * 1e6; b = 0.1e6; c = 0
+            rows = {r[0]: r for r in mirna_classes.classify(f"{d}/m.fa", f"{d}/info.tsv", f"{d}/counts.tsv", 100000)}
+            self.assertAlmostEqual(rows["a"][4], 900000)
+            self.assertAlmostEqual(rows["b"][4], 100000)
+            self.assertEqual([rows[m][1:4] for m in "abc"], [["mature", "conserved", "Let-7"],
+                                                            ["star", "conserved", "Mir-1"], ["mature", "novel", "N3"]])
+            self.assertEqual([(rows[m][5], rows[m][6]) for m in "abc"], [(1, 1), (1, 0), (0, 0)])  # >= inclusive
+            mirna_classes.main(["--mirnas", f"{d}/m.fa", "--info", f"{d}/info.tsv", "--counts", f"{d}/counts.tsv",
+                                "--min-cpm", "200000", "--out", f"{d}/cls.tsv", "--out-ids", f"{d}/ids.txt"])
+            self.assertEqual(open(f"{d}/ids.txt").read(), "a\n")
+
+    def test_fail_on_mismatched_counts(self):
+        for ids in (["a", "b"], ["a", "b", "c", "zz"], ["a", "b", "b", "c"]):
+            with tempfile.TemporaryDirectory() as d:
+                _classes_inputs(d, ids)
+                with self.assertRaises(SystemExit) as cm:
+                    mirna_classes.main(["--mirnas", f"{d}/m.fa", "--info", f"{d}/info.tsv", "--counts",
+                                        f"{d}/counts.tsv", "--out", f"{d}/cls.tsv", "--out-ids", f"{d}/ids.txt"])
+                self.assertIn("counts.tsv", str(cm.exception))
+                self.assertFalse(os.path.exists(f"{d}/ids.txt"))
+        with tempfile.TemporaryDirectory() as d:
+            _classes_inputs(d)
+            with self.assertRaises(SystemExit):
+                mirna_classes.main(["--mirnas", f"{d}/m.fa", "--info", f"{d}/info.tsv", "--counts", f"{d}/none.tsv",
+                                    "--out", f"{d}/cls.tsv", "--out-ids", f"{d}/ids.txt"])
+
+
+class WorkingNetwork(unittest.TestCase):
+    def test_strict_subset_and_null_row(self):
+        with tempfile.TemporaryDirectory() as d:
+            write(f"{d}/m.fa", f">a\n{LET7A}\n>c\n{MIR1}\n")
+            write(f"{d}/u.fa", ">g1 utr3_source=evidence\nAACTACCTCAAAACATTCCATTTGG\n"
+                               ">g2 utr3_source=inferred\nGACATTCCAGG\n")
+            scan_seed_sites.main(["--mirnas", f"{d}/m.fa", "--utr3", f"{d}/u.fa", "--out", f"{d}/s.tsv.gz"])
+            write(f"{d}/ids.txt", "c\n")
+            null.main(["--mirnas", f"{d}/m.fa", "--utr3", f"{d}/u.fa", "--n", "10", "--out", f"{d}/n.tsv",
+                       "--out-rules", f"{d}/r.tsv", "--subset", f"{d}/ids.txt", "--out-rules-subset", f"{d}/rw.tsv"])
+            build_network.main(["--sites", f"{d}/s.tsv.gz", "--mirnas", f"{d}/m.fa", "--utr3", f"{d}/u.fa",
+                                "--out-edges", f"{d}/e.tsv.gz", "--out-summary", f"{d}/sum.tsv",
+                                "--null-rules", f"{d}/r.tsv", "--out-rules", f"{d}/br.tsv",
+                                "--primary-rule", "8mer", "--out-primary-edges", f"{d}/p.tsv.gz",
+                                "--working-mirnas", f"{d}/ids.txt", "--null-rules-working", f"{d}/rw.tsv",
+                                "--working-description", "test set",
+                                "--out-working-edges", f"{d}/w.tsv.gz", "--out-working-summary", f"{d}/ws.tsv"])
+            p, w = read_tsv(f"{d}/p.tsv.gz"), read_tsv(f"{d}/w.tsv.gz")
+            self.assertEqual(w, [r for r in p if r["mirna"] == "c"])
+            self.assertTrue(0 < len(w) < len(p))
+            ws = {(r["section"], r["metric"]): r["value"] for r in read_tsv(f"{d}/ws.tsv")}
+            rw = {r["rule"]: r for r in read_tsv(f"{d}/rw.tsv")}
+            self.assertEqual(ws["counts", "edges"], str(len(w)))
+            self.assertEqual(rw["8mer"]["real_edges"], str(len(w)))
+            self.assertEqual(ws["null", "null_edges_mean"], rw["8mer"]["null_edges_mean"])
+            self.assertEqual(ws["null", "null_method"], "seedperm")
+            self.assertEqual(ws["params", "working_mirnas"], "1")
+            self.assertEqual(ws["params", "working_set"], "test set")
+            br = read_tsv(f"{d}/br.tsv")
+            self.assertEqual(br[0]["null_method"], "seedperm")
+            with self.assertRaises(SystemExit):  # working set needs the primary network
+                build_network.main(["--sites", f"{d}/s.tsv.gz", "--out-edges", f"{d}/e3.tsv.gz",
+                                    "--out-summary", f"{d}/s3.tsv", "--working-mirnas", f"{d}/ids.txt",
+                                    "--out-working-edges", f"{d}/w3.tsv.gz"])
+
+
+class ClassTable(unittest.TestCase):
+    def test_pooled_ratio_interval_and_share(self):
+        counts = [{"mirna": "a", "real_targets_8mer": "30", "p_targets_8mer": "0.01", "null_method": "seedperm"},
+                  {"mirna": "b", "real_targets_8mer": "10", "p_targets_8mer": "0.5", "null_method": "seedperm"},
+                  {"mirna": "s", "real_targets_8mer": "60", "p_targets_8mer": "0.2", "null_method": "seedperm"},
+                  {"mirna": "z", "real_targets_8mer": "0", "p_targets_8mer": "NA", "null_method": "seedperm"},
+                  {"mirna": "ALL", "real_targets_8mer": "100", "p_targets_8mer": "NA", "null_method": "seedperm"}]
+        controls = []
+        for k in range(1, 5):
+            controls.append({"mirna": "a", "control": str(k), "targets_8mer": str(10 * k)})   # 10..40
+            controls.append({"mirna": "s", "control": str(k), "targets_8mer": "60"})
+        controls += [{"mirna": "b", "control": "2", "targets_8mer": "20"},
+                     {"mirna": "b", "control": "1", "targets_8mer": "0"}]                       # n=2, recycled
+        C = lambda m, arm, cons, e, w: {"mirna": m, "arm_type": arm, "conservation": cons,  # noqa: E731
+                                        "expressed": e, "working": w}
+        classes = [C("a", "mature", "conserved", "1", "1"), C("b", "mature", "conserved", "1", "1"),
+                   C("s", "star", "novel", "0", "0"), C("z", "star", "novel", "0", "0")]
+        rows = enrichment_by_class.class_table(counts, controls, classes, 4, 10)
+        R = {r[1]: dict(zip(enrichment_by_class.COLS, r)) for r in rows}
+        mc = R["mature, conserved, CPM ≥ 10"]
+        # null_k: a = 10,20,30,40; b = 0,20,0,20 -> 10,40,30,60, mean 35; real 40
+        self.assertEqual((mc["n_mirnas"], mc["edges"], mc["edge_share"]), (2, 40, 0.4))
+        self.assertEqual(mc["null_edges_mean"], 35)
+        self.assertAlmostEqual(mc["ratio"], round(40 / 35, 4))
+        rk = sorted([40 / 10, 40 / 40, 40 / 30, 40 / 60])
+        self.assertAlmostEqual(mc["ratio_lo95"], round(rk[0] + (rk[1] - rk[0]) * 0.075, 4))
+        self.assertEqual((mc["n_p05"], mc["share_p05"]), (1, 0.5))
+        sn = R["star, novel, CPM < 10"]   # z has no controls: out of the ratio, in the share
+        self.assertEqual((sn["n_mirnas"], sn["n_mirnas_with_controls"], sn["edges"], sn["ratio"]), (2, 1, 60, 1.0))
+        self.assertEqual(R["all miRNAs"]["edges"], 100)
+        self.assertEqual(R["all miRNAs"]["edge_share"], 1.0)
+        self.assertEqual(R["working: mature, CPM ≥ 10"]["edges"], 40)
+        self.assertEqual(R["mature, novel, CPM ≥ 10"]["n_mirnas"], 0)
+        self.assertEqual(R["mature, novel, CPM ≥ 10"]["ratio"], "NA")
+        self.assertEqual(len(rows), 11)
+        self.assertEqual({r[16] for r in rows}, {"seedperm"})
 
 
 if __name__ == "__main__":

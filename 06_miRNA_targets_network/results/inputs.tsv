@@ -11,4 +11,10 @@ include_6mer	0
 miranda	v3.3a sc=140 en=-15 extra=''
 miranda_register_tol	1
 null_n	100
+null_method	seedperm
+mirna_info_md5	9ade3d4383ac2986ef3ad9681598cd4b
+mirna_counts_md5	4e3f13656ed93f4afa03bac31b16304e
+working_min_cpm	10
+working_n_mirnas	250
+working_mirnas_md5	24e316f044523c8dd0bb909098fbcb8b
 primary_rule	8mer

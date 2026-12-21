@@ -29,6 +29,9 @@ Outputs
   --out-rules     rule, edges, mirnas, genes for several edge rules, with the shuffled-seed
                   null's expected counts (--null-rules from null_shuffled_seeds.py) and ratios
   --out-other-edges  same edge schema plus 'region' for 5'UTR/CDS sites (not the network)
+  --out-working-edges/--out-working-summary  the working network: the rows of the primary
+                  network whose miRNA is in --working-mirnas (strict row subset, same columns
+                  and order), its summary, and its real/null row from --null-rules-working
 """
 import argparse
 import gzip
@@ -214,7 +217,7 @@ def summarise(edge_rows, n_mirnas=None, n_genes=None, src_counts=None):
 
 RULE_COLS = ["rule", "description", "edges", "mirnas", "genes", "null_edges_mean", "null_edges_sd",
              "null_mirnas_mean", "null_genes_mean", "null_networks", "edges_signal_to_background",
-             "genes_signal_to_background"]
+             "genes_signal_to_background", "null_method"]
 
 
 def rule_summary(edge_rows, null_rules=None):
@@ -233,8 +236,31 @@ def rule_summary(edge_rows, null_rules=None):
         ratio = lambda a, b: round(a / float(b), 3) if b not in ("NA", "") and float(b) > 0 else "NA"  # noqa: E731
         out.append([name, desc, e, len(m), len(g), ne, nr.get("null_edges_sd", "NA"),
                     nr.get("null_mirnas_mean", "NA"), ng, nr.get("null_networks", "NA"),
-                    ratio(e, ne), ratio(len(g), ng)])
+                    ratio(e, ne), ratio(len(g), ng), nr.get("null_method", "NA")])
     return out
+
+
+def working_rows(prows, keep_ids):
+    """Rows of the primary network whose miRNA is in keep_ids (order and columns unchanged)."""
+    return [r for r in prows if r[0] in keep_ids]
+
+
+def working_summary(wrows, keep_ids, n_genes, src, rule, rule_desc, description, null_row):
+    """summarise() of the working network + its real/null row (null_row: one row of the
+    null's --out-rules-subset table for the primary rule, or None)."""
+    s = summarise(wrows, len(keep_ids), n_genes, src)
+    nr = null_row or {}
+    ne, ng = nr.get("null_edges_mean", "NA"), nr.get("null_genes_mean", "NA")
+    ratio = lambda a, b: round(a / float(b), 4) if b not in ("NA", "") and float(b) > 0 else "NA"  # noqa: E731
+    genes = len({r[1] for r in wrows})
+    s += [("null", "null_method", nr.get("null_method", "NA")),
+          ("null", "null_networks", nr.get("null_networks", "NA")),
+          ("null", "null_edges_mean", ne), ("null", "null_edges_sd", nr.get("null_edges_sd", "NA")),
+          ("null", "null_genes_mean", ng), ("null", "edges_signal_to_background", ratio(len(wrows), ne)),
+          ("null", "genes_signal_to_background", ratio(genes, ng)),
+          ("params", "primary_rule", rule), ("params", "primary_rule_description", rule_desc),
+          ("params", "working_set", description), ("params", "working_mirnas", len(keep_ids))]
+    return s
 
 
 def main(argv=None):
@@ -256,9 +282,16 @@ def main(argv=None):
                     help="edge rule of the primary network (written to --out-primary-edges)")
     ap.add_argument("--out-primary-edges", help="edges of --out-edges that pass --primary-rule (.tsv.gz)")
     ap.add_argument("--out-primary-summary", help="network summary of the primary network")
+    ap.add_argument("--working-mirnas", help="miRNA ids of the working network, one per line (mirna_classes.py)")
+    ap.add_argument("--working-description", default="", help="recorded in the working summary")
+    ap.add_argument("--null-rules-working", help="null_shuffled_seeds.py --out-rules-subset table for the same ids")
+    ap.add_argument("--out-working-edges", help="primary-network rows of the working miRNAs (.tsv.gz)")
+    ap.add_argument("--out-working-summary", help="summary of the working network, with its real/null row")
     a = ap.parse_args(argv)
     if bool(a.primary_rule) != bool(a.out_primary_edges):
         ap.error("--primary-rule and --out-primary-edges go together")
+    if (a.working_mirnas or a.out_working_edges) and not (a.working_mirnas and a.out_working_edges and a.primary_rule):
+        ap.error("--working-mirnas and --out-working-edges go together and need --primary-rule")
 
     utr_len, n_genes, src = None, None, None
     if a.utr3:
@@ -315,6 +348,18 @@ def main(argv=None):
             write_table(a.out_primary_summary, ["section", "metric", "value"], psum)
         print(f"[network] primary rule {a.primary_rule}: {len(prows)} edges -> {a.out_primary_edges}",
               file=sys.stderr)
+        if a.working_mirnas:
+            with open(a.working_mirnas) as wf:
+                keep_ids = {x.strip() for x in wf if x.strip()}
+            wrows = working_rows(prows, keep_ids)
+            write_table(a.out_working_edges, EDGE_COLS, wrows)
+            if a.out_working_summary:
+                null_w = {r["rule"]: r for r in read_tsv(a.null_rules_working)} if a.null_rules_working else {}
+                write_table(a.out_working_summary, ["section", "metric", "value"],
+                            working_summary(wrows, keep_ids, n_genes, src, a.primary_rule, desc,
+                                            a.working_description, null_w.get(a.primary_rule)))
+            print(f"[network] working network: {len(keep_ids)} miRNAs, {len(wrows)} edges -> "
+                  f"{a.out_working_edges}", file=sys.stderr)
 
     if a.sites_other and a.out_other_edges:
         oe = build_edges(read_tsv(a.sites_other), {}, a.register_tol)

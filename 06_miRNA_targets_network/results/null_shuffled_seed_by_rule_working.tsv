@@ -1,0 +1,5 @@
+rule	real_edges	real_mirnas	real_genes	null_edges_mean	null_edges_sd	null_mirnas_mean	null_genes_mean	null_networks	edges_ratio	null_method
+all_canonical	715729	250	21713	647439.75	12757.016	250	22162.7	100	1.1055	seedperm
+8mer	140059	250	16783	115384.37	3280.383	250	19462.69	100	1.2138	seedperm
+ge2_sites	144775	250	12719	113996.94	4755.005	250	15128.67	100	1.27	seedperm
+evidence_utr	704871	250	20787	637085.68	12622.051	250	21217.06	100	1.1064	seedperm

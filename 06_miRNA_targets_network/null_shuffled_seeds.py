@@ -1,12 +1,27 @@
 #!/usr/bin/env python3
-"""Shuffled-seed null for canonical 3'UTR site and target counts.
+"""Control-seed null for canonical 3'UTR site and target counts.
 
-For each curated miRNA, N controls (default 100) are made by shuffling the whole mature
-sequence while preserving its dinucleotide composition (Altschul-Erickson Euler-path
-shuffle; first and last nucleotide kept). A control is rejected if its seed (nt 2-8)
-equals the seed of ANY real curated miRNA; after --max-tries rejections the control
-falls back to a mononucleotide shuffle (same rejection rule), and is dropped if that also
-fails. The RNG is seeded per miRNA from (--seed, miRNA id), so results do not depend on
+Two methods (--null-method; the method is written into every output):
+
+seedperm (default, primary since 2026-12-21): composition-matched seed null. Each control
+  seed is a distinct permutation of the real seed (nt 2-8), so it has exactly the real seed's
+  base composition; it also keeps the real seed's number of CpG dinucleotides whenever at
+  least N such permutations exist. Otherwise every CpG-matched permutation is used and the
+  rest are filled with the permutations closest in CpG count ('cpg_relaxed' = 1). A
+  permutation equal to the seed of ANY real curated miRNA (the real seed included) is never
+  used. Low-complexity seeds have few distinct permutations: all usable ones are taken, up to
+  N, and never duplicated, so such a miRNA has fewer than N controls (recorded as null_n,
+  with the number possible in null_n_possible). Only nt 2-8 change: a site's type depends on
+  the target base opposite nt 1 (A1) and on nt 2-8 only, so nothing else needs shuffling and
+  counting is the real scan's. The control sequence is the real mature with nt 2-8 replaced.
+dinuc (the earlier method): N shuffles of the whole mature sequence preserving its
+  dinucleotide composition (Altschul-Erickson Euler-path shuffle; first and last nucleotide
+  kept). A control is rejected if its seed equals the seed of any real curated miRNA; after
+  --max-tries rejections it falls back to a mononucleotide shuffle (same rule), and is dropped
+  if that also fails. Control seeds then differ in composition from the real seed, and the
+  control target counts are very spread out (sd about half the mean).
+
+The RNG is seeded per miRNA from (--seed, method, miRNA id), so results do not depend on
 miRNA order or on the number of miRNAs.
 
 Counting is exact and identical to scan_seed_sites.py, from one positional index built once:
@@ -25,10 +40,16 @@ Outputs
                   rebuild control target sets.
   --out-rules     network-level null per rule: null network k = control k of every miRNA;
                   mean/sd over k of edges, mean miRNAs with >=1 target and mean genes (union),
-                  next to the real network's numbers.
+                  next to the real network's numbers. A miRNA with n < N controls (n >= 1)
+                  takes control ((k-1) mod n) + 1 in network k, so every null network holds
+                  every miRNA that has controls (its expected contribution is unbiased).
+  --subset/--out-rules-subset  the same network-level table restricted to the miRNA ids
+                  in --subset (one per line), e.g. the expressed mature-arm working network.
 """
 import argparse
+import functools
 import gzip
+import itertools
 import os
 import random
 import statistics
@@ -107,6 +128,50 @@ def make_controls(mid, seq, n, real_seeds, base_seed, max_tries=50):
         if got:
             out.append(got)
     return out
+
+
+def cpg(s):
+    return s.count("CG")
+
+
+@functools.lru_cache(maxsize=None)
+def _perms_sorted(letters):
+    return tuple(sorted(set("".join(p) for p in itertools.permutations(letters))))
+
+
+def seed_permutations(s):
+    """All distinct permutations of s, sorted (deterministic)."""
+    return _perms_sorted("".join(sorted(s)))
+
+
+def make_seedperm_controls(mid, seq, n, real_seeds, base_seed):
+    """Composition-matched controls: (controls, info).
+
+    controls: list of (method, control mature sequence), method 'seedperm' (same CpG count as
+    the real seed) or 'seedperm_cpg_relaxed'. info: n_possible (usable distinct permutations),
+    n_cpg_possible (of those, CpG-matched), cpg_relaxed (0/1). Never contains duplicates, the
+    real seed or any real curated seed."""
+    rs = seedlib.seed(seq)
+    pool = [p for p in seed_permutations(rs) if p != rs and p not in real_seeds]
+    target = cpg(rs)
+    matched = [p for p in pool if cpg(p) == target]
+    rng = random.Random(f"{base_seed}:seedperm:{mid}")
+    if len(matched) >= n:
+        chosen = rng.sample(matched, n)
+    else:
+        rest = [p for p in pool if cpg(p) != target]
+        rng.shuffle(rest)
+        rest.sort(key=lambda p: abs(cpg(p) - target))  # stable: random order within a CpG distance
+        chosen = matched + rest[:n - len(matched)]
+        rng.shuffle(chosen)
+    ctl = [("seedperm" if cpg(p) == target else "seedperm_cpg_relaxed", seq[0] + p + seq[8:])
+           for p in chosen]
+    info = {"n_possible": len(pool), "n_cpg_possible": len(matched),
+            "cpg_relaxed": int(any(m != "seedperm" for m, _ in ctl))}
+    return ctl, info
+
+
+METHODS = ("seedperm", "dinuc")
 
 
 # ---------------------------------------------------------------- indexes
@@ -196,56 +261,102 @@ def _r(x, k=3):
     return "NA" if x is None else round(x, k)
 
 
-def run(mirnas, targets, n_controls, base_seed, max_tries=50):
-    """Returns (per-miRNA rows + ALL row, control rows, rule rows, index).
+def p_upper(real, null):
+    """Empirical one-sided p: (1 + #controls >= real) / (1 + n)."""
+    return round((1 + sum(1 for x in null if x >= real)) / (1 + len(null)), 4) if null else "NA"
+
+
+class _Net:
+    """Real network and N null networks (per rule) for one set of miRNAs."""
+
+    def __init__(self, n):
+        self.null = {r: [[0, 0, set()] for _ in range(n)] for r in RULES}  # edges, mirnas, genes
+        self.real = {r: [0, 0, set()] for r in RULES}
+
+    def add(self, sets, csets):
+        """sets: real target sets per rule; csets: per-control sets (may be shorter than N)."""
+        for r in RULES:
+            if sets[r]:
+                x = self.real[r]
+                x[0] += len(sets[r])
+                x[1] += 1
+                x[2] |= sets[r]
+        if not csets:
+            return
+        for r in RULES:
+            for k, nk in enumerate(self.null[r]):
+                s = csets[k % len(csets)][r]
+                if s:
+                    nk[0] += len(s)
+                    nk[1] += 1
+                    nk[2] |= s
+
+    def rows(self, method):
+        out = []
+        for r in RULES:
+            ks = self.null[r]
+            e = [x[0] for x in ks]
+            out.append([r, self.real[r][0], self.real[r][1], len(self.real[r][2]), _r(_mean(e)), _r(_sd(e)),
+                        _r(_mean([x[1] for x in ks])), _r(_mean([len(x[2]) for x in ks])), len(ks),
+                        ratio(self.real[r][0], _mean(e)), method])
+        return out
+
+
+def run(mirnas, targets, n_controls, base_seed, max_tries=50, method="seedperm", subset=None):
+    """Returns (per-miRNA rows + ALL row, control rows, rule rows, index[, subset rule rows]).
 
     Null network k = control k of every miRNA; its edges, miRNAs with >=1 target and genes
-    (union) are computed per rule and averaged over k. A miRNA with fewer than k controls
-    contributes nothing to network k (rare: only when every shuffle hits a real seed)."""
+    (union) are computed per rule and averaged over k. A miRNA with 1 <= n < N controls takes
+    control ((k-1) mod n)+1 in network k; one with no controls (every candidate is a real seed)
+    is left out of the null networks but stays in the real network numbers (the count of such
+    miRNAs is printed). With subset (set of ids) a second rule table for those miRNAs only is
+    returned as a fifth element."""
+    if method not in METHODS:
+        raise ValueError(f"unknown null method {method}")
     idx = UTRIndex(targets)
     real_seeds = {seedlib.seed(s) for _, s in mirnas}
     per, controls = [], []
-    net = {r: [[0, 0, set()] for _ in range(n_controls)] for r in RULES}  # edges, mirnas, genes
-    real_net = {r: [0, 0, set()] for r in RULES}
+    net = _Net(n_controls)
+    sub = _Net(n_controls) if subset is not None else None
     tot = Counter()
     for mid, seq in mirnas:
         c, sets = idx.profile(seq)
         rs = sum(c[t] for t in seedlib.CANONICAL)
         rt = {r: len(sets[r]) for r in RULES}
-        for r in RULES:
-            if rt[r]:
-                real_net[r][0] += rt[r]
-                real_net[r][1] += 1
-                real_net[r][2] |= sets[r]
-        ctl = make_controls(mid, seq, n_controls, real_seeds, base_seed, max_tries)
+        if method == "seedperm":
+            ctl, info = make_seedperm_controls(mid, seq, n_controls, real_seeds, base_seed)
+        else:
+            ctl = make_controls(mid, seq, n_controls, real_seeds, base_seed, max_tries)
+            info = {"n_possible": "NA", "n_cpg_possible": "NA", "cpg_relaxed": "NA"}
         ns, nt = [], {r: [] for r in RULES}
         ntype = {t: [] for t in seedlib.CANONICAL}
-        for k, (method, cs) in enumerate(ctl, 1):
+        csets = []
+        for k, (cmethod, cs) in enumerate(ctl, 1):
             cc, cset = idx.profile(cs)
+            csets.append(cset)
             s_ = sum(cc[t] for t in seedlib.CANONICAL)
             ns.append(s_)
             for t in seedlib.CANONICAL:
                 ntype[t].append(cc[t])
             for r in RULES:
-                n_r = len(cset[r])
-                nt[r].append(n_r)
-                if n_r:
-                    nk = net[r][k - 1]
-                    nk[0] += n_r
-                    nk[1] += 1
-                    nk[2] |= cset[r]
-            controls.append([mid, k, method, cs, seedlib.seed(cs), s_, len(cset["all_canonical"]),
+                nt[r].append(len(cset[r]))
+            controls.append([mid, k, cmethod, cs, seedlib.seed(cs), s_, len(cset["all_canonical"]),
                              cc["8mer"], cc["7mer-m8"], cc["7mer-A1"],
                              len(cset["8mer"]), len(cset["ge2_sites"]), len(cset["evidence_utr"])])
+        net.add(sets, csets)
+        if sub is not None and mid in subset:
+            sub.add(sets, csets)
         n = len(ctl)
         ms, mt = _mean(ns), _mean(nt["all_canonical"])
-        p_t = round((1 + sum(1 for x in nt["all_canonical"] if x >= rt["all_canonical"])) / (1 + n), 4) if n else "NA"
         row = [mid, seedlib.seed(seq), c["8mer"], c["7mer-m8"], c["7mer-A1"], rs, rt["all_canonical"], n,
                sum(1 for m, _ in ctl if m == "dinuc"), _r(ms), _r(_sd(ns)),
-               _r(mt), _r(_sd(nt["all_canonical"])), ratio(rs, ms), ratio(rt["all_canonical"], mt), p_t]
+               _r(mt), _r(_sd(nt["all_canonical"])), ratio(rs, ms), ratio(rt["all_canonical"], mt),
+               p_upper(rt["all_canonical"], nt["all_canonical"])]
         row += [_r(_mean(ntype[t])) for t in seedlib.CANONICAL]
         for r in RULES[1:]:
             row += [rt[r], _r(_mean(nt[r]))]
+        row += [_r(_sd(nt["8mer"])), p_upper(rt["8mer"], nt["8mer"]), method, cpg(seedlib.seed(seq)),
+                info["n_possible"], info["n_cpg_possible"], info["cpg_relaxed"]]
         per.append(row)
         if n:  # ALL sums only over miRNAs that have controls, for every column
             tot.update({"8mer": c["8mer"], "7mer-m8": c["7mer-m8"], "7mer-A1": c["7mer-A1"],
@@ -255,6 +366,8 @@ def run(mirnas, targets, n_controls, base_seed, max_tries=50):
                 tot["null_t:" + r] += _mean(nt[r])
             for t in seedlib.CANONICAL:
                 tot["null_type:" + t] += _mean(ntype[t])
+        else:
+            tot["no_controls"] += 1
     allrow = ["ALL", "NA", tot["8mer"], tot["7mer-m8"], tot["7mer-A1"], int(tot["real_s"]),
               int(tot["real_t:all_canonical"]), tot["n"], tot["dinuc"], _r(tot["null_s"]), "NA",
               _r(tot["null_t:all_canonical"]), "NA", ratio(tot["real_s"], tot["null_s"]),
@@ -262,15 +375,12 @@ def run(mirnas, targets, n_controls, base_seed, max_tries=50):
     allrow += [_r(tot["null_type:" + t]) for t in seedlib.CANONICAL]
     for r in RULES[1:]:
         allrow += [int(tot["real_t:" + r]), _r(tot["null_t:" + r])]
+    allrow += ["NA", "NA", method, "NA", "NA", "NA", sum(1 for x in per if x[-1] == 1)]
     per.append(allrow)
-    rules = []
-    for r in RULES:
-        ks = net[r]
-        e = [x[0] for x in ks]
-        rules.append([r, real_net[r][0], real_net[r][1], len(real_net[r][2]), _r(_mean(e)), _r(_sd(e)),
-                      _r(_mean([x[1] for x in ks])), _r(_mean([len(x[2]) for x in ks])), len(ks),
-                      ratio(real_net[r][0], _mean(e))])
-    return per, controls, rules, idx
+    if tot["no_controls"]:
+        print(f"[null] {tot['no_controls']} miRNAs have no usable control", file=sys.stderr)
+    out = (per, controls, net.rows(method), idx)
+    return out + (sub.rows(method),) if sub is not None else out
 
 
 def ratio(a, b):
@@ -282,11 +392,13 @@ COLS = ["mirna", "seed", "real_8mer", "real_7mer_m8", "real_7mer_A1", "real_site
         "null_sd_targets", "sites_ratio", "targets_ratio", "p_targets",
         "null_mean_8mer", "null_mean_7mer_m8", "null_mean_7mer_A1",
         "real_targets_8mer", "null_mean_targets_8mer", "real_targets_ge2_sites", "null_mean_targets_ge2_sites",
-        "real_targets_evidence_utr", "null_mean_targets_evidence_utr"]
+        "real_targets_evidence_utr", "null_mean_targets_evidence_utr",
+        "null_sd_targets_8mer", "p_targets_8mer", "null_method", "seed_cpg",
+        "null_n_possible", "null_n_cpg_possible", "cpg_relaxed"]
 CTL_COLS = ["mirna", "control", "method", "sequence", "seed", "sites", "targets",
             "n_8mer", "n_7mer_m8", "n_7mer_A1", "targets_8mer", "targets_ge2_sites", "targets_evidence_utr"]
 RULE_COLS = ["rule", "real_edges", "real_mirnas", "real_genes", "null_edges_mean", "null_edges_sd",
-             "null_mirnas_mean", "null_genes_mean", "null_networks", "edges_ratio"]
+             "null_mirnas_mean", "null_genes_mean", "null_networks", "edges_ratio", "null_method"]
 
 
 def write(path, header, rows):
@@ -304,26 +416,45 @@ def main(argv=None):
     ap.add_argument("--utr3", required=True)
     ap.add_argument("--n", type=int, default=100)
     ap.add_argument("--seed", type=int, default=20261221)
-    ap.add_argument("--max-tries", type=int, default=50)
+    ap.add_argument("--null-method", choices=METHODS, default="seedperm",
+                    help="seedperm: permutations of the real seed (composition- and, where possible, "
+                         "CpG-matched; default). dinuc: dinucleotide shuffle of the whole mature (earlier method)")
+    ap.add_argument("--max-tries", type=int, default=50, help="dinuc method only")
     ap.add_argument("--utr3-source", choices=["all", "evidence"], default="all",
                     help="restrict UTRs by utr3_source (match the network you compare with)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--out-controls")
     ap.add_argument("--out-rules", help="network-level null per edge rule (for build_network --null-rules)")
+    ap.add_argument("--subset", help="miRNA ids, one per line: also write the network-level null for them")
+    ap.add_argument("--out-rules-subset", help="network-level null per rule for --subset")
     a = ap.parse_args(argv)
+    if bool(a.subset) != bool(a.out_rules_subset):
+        ap.error("--subset and --out-rules-subset go together")
     targets = seedlib.load_targets(a.utr3)
     if a.utr3_source == "evidence":
         targets = [t for t in targets if t[1] == "evidence"]
     mirnas = seedlib.load_mirnas(a.mirnas)
-    per, controls, rules, _ = run(mirnas, targets, a.n, a.seed, a.max_tries)
+    subset = None
+    if a.subset:
+        with open(a.subset) as fh:
+            subset = {x.strip() for x in fh if x.strip()}
+        unknown = subset - {m for m, _ in mirnas}
+        if unknown:
+            raise SystemExit(f"--subset has {len(unknown)} ids not in --mirnas, e.g. {sorted(unknown)[:3]}")
+    res = run(mirnas, targets, a.n, a.seed, a.max_tries, a.null_method, subset)
+    per, controls, rules = res[:3]
     write(a.out, COLS, per)
     if a.out_rules:
         write(a.out_rules, RULE_COLS, rules)
+    if a.out_rules_subset:
+        write(a.out_rules_subset, RULE_COLS, res[4])
     if a.out_controls:
         write(a.out_controls, CTL_COLS, controls)
     allrow = per[-1]
-    print(f"[null] {len(mirnas)} miRNAs x {a.n} controls; signal/background sites={allrow[13]} "
-          f"targets={allrow[14]}", file=sys.stderr)
+    short = sum(1 for r in per[:-1] if r[7] < a.n)
+    print(f"[null] method {a.null_method}: {len(mirnas)} miRNAs x {a.n} controls ({short} with fewer, "
+          f"{allrow[-1]} CpG-relaxed); signal/background sites={allrow[13]} targets={allrow[14]}",
+          file=sys.stderr)
 
 
 if __name__ == "__main__":
