@@ -15,12 +15,12 @@ then the highest identity.
 Collapsing: loci with an identical mature sequence form one group (one miRNA, list of
 loci kept); the representative locus is the highest score, then most reads.
 
-Naming (IDs always start 'Agr-'):
-  conserved   Agr-<MirGeneDB family>-<arm>, e.g. Agr-Mir-10-5p, Agr-Let-7-5p,
-              Agr-Bantam-3p; several distinct groups in one family get -P1, -P2 ...
-              by pooled read count: Agr-Mir-2-P1-3p. miRBase-only families are
+Naming (IDs always start 'Agra-'):
+  conserved   Agra-<MirGeneDB family>-<arm>, e.g. Agra-Mir-10-5p, Agra-Let-7-5p,
+              Agra-Bantam-3p; several distinct groups in one family get -P1, -P2 ...
+              by pooled read count: Agra-Mir-2-P1-3p. miRBase-only families are
               normalised to the same style (miR-2a -> Mir-2).
-  novel       Agr-miR-N<k>-<arm>, k by score then reads.
+  novel       Agra-miR-N<k>-<arm>, k by score then reads.
 Arms: the mature (dominant) arm is always emitted. The star arm is emitted when the
 representative locus has >= --min-star-reads star reads. 5p/3p comes from the position
 in the precursor. Identical sequences are emitted once (matures take precedence); the
@@ -296,10 +296,10 @@ def curate(cands, refs, a, base1=1):
         gs.sort(key=lambda g: (-g["reads"], -g["rep"]["score"], g["mature"]))
         safe = re.sub(r"[^A-Za-z0-9.-]", "_", fam)
         for k, g in enumerate(gs, 1):
-            g["base"] = f"Agr-{safe}" + (f"-P{k}" if len(gs) > 1 else "")
+            g["base"] = f"Agra-{safe}" + (f"-P{k}" if len(gs) > 1 else "")
     novel.sort(key=lambda g: (-g["rep"]["score"], -g["reads"], g["mature"]))
     for k, g in enumerate(novel, 1):
-        g["base"] = f"Agr-miR-N{k}"
+        g["base"] = f"Agra-miR-N{k}"
     order = sorted([g for g in G if g["family"]], key=lambda g: g["base"]) + novel
     summ += [("conserved_groups", sum(1 for g in G if g["family"])), ("novel_groups", len(novel))]
 

@@ -7,7 +7,7 @@
 #     pdu Platynereis dumerilii, plus the other annelids snu Sipunculus nudus and
 #     dgr Dimorphilus gyrociliatus; ALL = every species.
 #     NOTE: MirGeneDB 'Agr' is the chiton Acanthopleura granulata, not Amynthas gracilis.
-#     Our own IDs also start 'Agr-' (INTERFACES); the chiton entries stay in the 'all'
+#     Our own IDs also start 'Agra-' (INTERFACES); the chiton entries stay in the 'all'
 #     reference set under their MirGeneDB names and only matter as family evidence.
 #   miRBase: https://www.mirbase.org/download/mature.fa and hairpin.fa (U alphabet).
 #     The organisms.txt taxonomy file is no longer served, so metazoan prefixes are parsed

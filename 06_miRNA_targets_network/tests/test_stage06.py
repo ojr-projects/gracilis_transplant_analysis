@@ -168,10 +168,10 @@ class NullIndexMatchesScanner(unittest.TestCase):
 
 class Miranda(unittest.TestCase):
     def test_parse(self):
-        line = ">Agr-miR-N1-5p\tAgraG000001\t152.00\t-18.40\t2 20\t101 123\t20\t75.00%\t80.00%\n"
+        line = ">Agra-miR-N1-5p\tAgraG000001\t152.00\t-18.40\t2 20\t101 123\t20\t75.00%\t80.00%\n"
         self.assertEqual(parse_miranda.parse_line(line),
-                         ["Agr-miR-N1-5p", "AgraG000001", 152.0, -18.4, 2, 20, 101, 123, 20])
-        self.assertIsNone(parse_miranda.parse_line(">>Agr-miR-N1-5p\tAgraG000001\t152.00\t-18.40\t152\t-18.4\t1\t22\t500\t 101"))
+                         ["Agra-miR-N1-5p", "AgraG000001", 152.0, -18.4, 2, 20, 101, 123, 20])
+        self.assertIsNone(parse_miranda.parse_line(">>Agra-miR-N1-5p\tAgraG000001\t152.00\t-18.40\t152\t-18.4\t1\t22\t500\t 101"))
         self.assertIsNone(parse_miranda.parse_line("   Query:    3' ggUAUGAAG 5'"))
 
 

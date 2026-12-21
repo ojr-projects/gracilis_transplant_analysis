@@ -29,7 +29,7 @@ Every stage script follows this contract so stages can be built independently an
 | 02 | `$GRAC_WORK/02/annotation/{provisional,final}/` and symlink `current` | Annotation directory, layout below |
 | 04 | `04_RNAseq_counts_isoforms/results/rna_counts.tsv` | `gene_id` + one integer column per RNA library |
 | 04 | `.../results/isoform_fractions.tsv`, `isoform_summary.tsv` | Per-transcript TPM/fraction per library; per-gene isoform count and dominant isoform |
-| 05 | `05_miRNA_prediction/results/mirnas.fa`, `mirna_info.tsv` | Curated mature miRNAs (`Agr-miR-N-5p/3p` or family name where conserved); info: id, sequence, seed (nt 2–8), locus, strand, score, family |
+| 05 | `05_miRNA_prediction/results/mirnas.fa`, `mirna_info.tsv` | Curated mature miRNAs (`Agra-miR-N-5p/3p` or family name where conserved); info: id, sequence, seed (nt 2–8), locus, strand, score, family |
 | 06 | `06_miRNA_targets_network/results/network_edges.tsv` | `mirna, gene_id, n_sites, site_types, best_miranda_score, best_energy, utr3_source` |
 | 06 | `.../results/sites.tsv.gz`, `null_shuffled_seed_counts.tsv` | Every site; null site counts |
 | 07 | `07_miRNA_counts/results/mirna_counts.tsv` | `mirna` + one integer column per miRNA library |

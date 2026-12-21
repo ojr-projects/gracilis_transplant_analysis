@@ -127,23 +127,23 @@ class Curate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out, info = self.run_curate(d)
             self.assertEqual(sorted(info), sorted([
-                "Agr-Let-7-5p", "Agr-Let-7-3p", "Agr-Mir-1-3p", "Agr-Mir-2-P1-3p", "Agr-Mir-2-P2-3p",
-                "Agr-miR-N1-5p", "Agr-miR-N2-5p"]))
+                "Agra-Let-7-5p", "Agra-Let-7-3p", "Agra-Mir-1-3p", "Agra-Mir-2-P1-3p", "Agra-Mir-2-P2-3p",
+                "Agra-miR-N1-5p", "Agra-miR-N2-5p"]))
             # N1 (score 6) beats N2 (score 4.2); N2's star == N1 mature -> alias, not duplicated
-            self.assertEqual(info["Agr-miR-N1-5p"]["sequence"], NOVEL)
-            self.assertEqual(info["Agr-miR-N1-5p"]["n_loci"], "2")
-            self.assertEqual(info["Agr-miR-N1-5p"]["aliases"], "Agr-miR-N2-3p")
-            self.assertNotIn("Agr-miR-N2-3p", info)
+            self.assertEqual(info["Agra-miR-N1-5p"]["sequence"], NOVEL)
+            self.assertEqual(info["Agra-miR-N1-5p"]["n_loci"], "2")
+            self.assertEqual(info["Agra-miR-N1-5p"]["aliases"], "Agra-miR-N2-3p")
+            self.assertNotIn("Agra-miR-N2-3p", info)
             seqs = [r["sequence"] for r in info.values()]
             self.assertEqual(len(seqs), len(set(seqs)))
-            self.assertEqual(info["Agr-Mir-1-3p"]["selection"], "conserved_rescue")
+            self.assertEqual(info["Agra-Mir-1-3p"]["selection"], "conserved_rescue")
             # paralogues numbered by pooled reads: MIR2B (900) is P1; it matches the annelid
             # Mir-2 at 0.83 identity, and the annelid tier beats the identical miRBase entry
-            self.assertEqual(info["Agr-Mir-2-P1-3p"]["sequence"], MIR2B)
-            self.assertEqual(info["Agr-Mir-2-P1-3p"]["family_source"], "mirgenedb_annelid")
-            self.assertEqual(info["Agr-Mir-2-P1-3p"]["selection"], "conserved_rescue")
-            self.assertEqual(info["Agr-Let-7-5p"]["seed"], LET7[1:8])
-            self.assertEqual(info["Agr-Let-7-3p"]["arm_type"], "star")
+            self.assertEqual(info["Agra-Mir-2-P1-3p"]["sequence"], MIR2B)
+            self.assertEqual(info["Agra-Mir-2-P1-3p"]["family_source"], "mirgenedb_annelid")
+            self.assertEqual(info["Agra-Mir-2-P1-3p"]["selection"], "conserved_rescue")
+            self.assertEqual(info["Agra-Let-7-5p"]["seed"], LET7[1:8])
+            self.assertEqual(info["Agra-Let-7-3p"]["arm_type"], "star")
 
     def test_counts_and_tp(self):
         with tempfile.TemporaryDirectory() as d:
@@ -164,7 +164,7 @@ class Curate(unittest.TestCase):
                 out, info = self.run_curate(d, zero)
                 chrom, start, end = self.loc_let7
                 # mature on 5' arm after the 4-nt 'AAGC' flank
-                self.assertEqual(info["Agr-Let-7-5p"]["locus"], f"{chrom}:{start + 4}-{start + 4 + len(LET7) - 1}")
+                self.assertEqual(info["Agra-Let-7-5p"]["locus"], f"{chrom}:{start + 4}-{start + 4 + len(LET7) - 1}")
                 g = curate.Fasta(f"{d}/genome.fa")
                 for r in info.values():
                     for loc in r["loci"].split(";"):
@@ -178,14 +178,14 @@ class Curate(unittest.TestCase):
                     seq = info[mid]["sequence"] if mid in info else None
                     self.assertEqual(precs[pid][int(s) - 1:int(e)], seq)
                 # N1 mature mapped in both of its loci and in N2's precursor (as N2's star)
-                self.assertEqual(sorted(p for m, p, _, _ in rows if m == "Agr-miR-N1-5p"),
-                                 ["Agr-miR-N1.L1", "Agr-miR-N1.L2", "Agr-miR-N2.L1"])
+                self.assertEqual(sorted(p for m, p, _, _ in rows if m == "Agra-miR-N1-5p"),
+                                 ["Agra-miR-N1.L1", "Agra-miR-N1.L2", "Agra-miR-N2.L1"])
 
     def test_thresholds(self):
         with tempfile.TemporaryDirectory() as d:
             _, info = self.run_curate(d, extra=["--min-star-reads", "50", "--no-require-randfold"])
-            self.assertNotIn("Agr-Let-7-3p", info)
-            self.assertEqual(sum(1 for k in info if k.startswith("Agr-miR-N")), 3)
+            self.assertNotIn("Agra-Let-7-3p", info)
+            self.assertEqual(sum(1 for k in info if k.startswith("Agra-miR-N")), 3)
 
 
 class Family(unittest.TestCase):
