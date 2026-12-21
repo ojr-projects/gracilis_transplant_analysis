@@ -1,0 +1,11 @@
+# 01_RNAseq_mapping run metadata, written 2026-12-21 09:35:26
+STAR 2.7.11b
+samtools 1.24
+THREADS 4
+JOBS 4
+threads_per_job 1
+SA_NBASES 13
+pass1_junction_filter canonical (col5>0), >=3 unique reads in >=2 libraries
+pass2_params --sjdbOverhang 100 --outSAMstrandField intronMotif --outFilterIntronMotifs RemoveNoncanonicalUnannotated --outSAMattributes NH HI AS nM NM XS --outSAMunmapped None --limitBAMsortRAM 12000000000 (STAR defaults otherwise, incl. --genomeChrBinNbits 18, --alignIntronMax 0)
+index_genomeParameters versionGenome 2.7.4a genomeSAindexNbases 13 genomeChrBinNbits 18 
+libraries RNA_VV_1F RNA_VV_3F RNA_VV_6F RNA_VM_8F RNA_VM_10F RNA_VM_12F RNA_MV_1M RNA_MV_3M RNA_MV_6M RNA_MM_8M RNA_MM_10M RNA_MM_12M

@@ -44,3 +44,4 @@ bioconductor-deseq2 1.46.0
 bioconductor-tximport 1.34.0
 python 3.15.3
 r-base 4.4.3
+braker3_image teambraker/braker3:latest teambraker/braker3@sha256:eb35ff7563f01f6b18f327253c7aa3c03f00ed16b6948e74f464d5e60a104cbb

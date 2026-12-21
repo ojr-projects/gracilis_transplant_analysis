@@ -12,8 +12,9 @@ emitted_mature_arms	542
 emitted_star_arms	288
 final_mirnas	830
 precursor_coordinate_base	verified_0based
-mirdeep2_novel_reported_at_score_4	NA
-mirdeep2_est_true_positives_at_score_4	NA
-mirdeep2_est_true_positive_percent_at_score_4	NA
+mirdeep2_novel_reported_at_score_4	734
+mirdeep2_novel_reported_source	survey
+mirdeep2_est_true_positives_at_score_4	611 +/- 11 (83 +/- 2%)
+mirdeep2_est_true_positive_percent_at_score_4	83
 mirdeep2_signal_to_noise_at_score_4	5.9
 params	min_score=4;rescue_min_score=1;min_identity=0.75;min_star_reads=5;require_randfold=True;keep_rfam=False

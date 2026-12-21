@@ -2,7 +2,7 @@ assay	contrast	fit	element	labelling	rows_after_prefilter	tested	p05	hit_rule	hi
 mirna	SvC	origin+destination+change	NA	NA	750	750	19	padj<0.05	0	0	0	NA
 mirna	OvO	origin+destination+change	NA	NA	750	750	88	padj<0.05	16	8	8	NA
 mirna	DvD	origin+destination+change	NA	NA	750	750	194	padj<0.05	110	53	57	NA
-mirna	VMvVV	group (12 libraries)	NA	NA	750	750	135	padj<0.05	61	28	33	NA
-mirna	MVvMM	group (12 libraries)	NA	NA	750	750	111	padj<0.05	44	25	19	NA
-mirna	VMvVV	group (6-library subset)	NA	NA	633	633	95	padj<0.05	16	9	7	NA
-mirna	MVvMM	group (6-library subset)	NA	NA	654	654	112	padj<0.05	66	41	25	NA
+mirna	VMvVV	group_12lib	NA	NA	750	750	135	padj<0.05	61	28	33	NA
+mirna	MVvMM	group_12lib	NA	NA	750	750	111	padj<0.05	44	25	19	NA
+mirna	VMvVV	group_6lib_subset	NA	NA	633	633	95	padj<0.05	16	9	7	NA
+mirna	MVvMM	group_6lib_subset	NA	NA	654	654	112	padj<0.05	66	41	25	NA

@@ -1,11 +1,11 @@
-# 08_MeDIP_mapping run metadata, written 2026-12-21 09:21:53
+# 08_MeDIP_mapping run metadata, written 2026-12-21 09:32:42
 /home/ubuntu/mamba/envs/map/bin/bowtie2-align-s-v256 version 2.5.5
 samtools 1.24
 bamCoverage 4.0.0
 python 3.12.16 numpy 2.5.5 pysam 0.24.1
-THREADS 24
+THREADS 16
 JOBS 5
-threads_per_job 4
+threads_per_job 3
 mapping bowtie2 --end-to-end (default sensitivity); samtools view -q 10 -F 0x904; samtools markdup -s (mark only); no read groups
 fraglen max_shift 1500 MIN_FRAG 80 SEARCH_MAX 600 BG_FROM 1000 MIN_NSC 1.02 MIN_PROM 0.10 MIN_PROM_Z 8 MIN_Z 5 MIN_MAPQ 10
 FRAGLEN unset
