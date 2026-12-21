@@ -11,7 +11,11 @@ THREADS=48 bash 09_methylome_models/run.sh          # env: annot (python, numpy,
 python 09_methylome_models/tests/test_renoo2.py /tmp/renoo2_test   # synthetic tests (~10 s)
 ```
 
-Inputs: `$GRAC_WORK/08/bw/{library}.cpm.bw` for every MeDIP library in the sample sheet (4 IP + input), `$ANNOT/features/*.bed`, `$GRAC_DATA/genome/genome.fa`, `04_RNAseq_counts_isoforms/results/rna_counts.tsv` (expression deciles are skipped if it is missing). Profiles are recomputed when the annotation tag (`$ANNOT` symlink target) changes or with `FORCE=1`. Extra model options go through `RENOO_ARGS`.
+Inputs: `$GRAC_WORK/08/bw/{library}.cpm.bw` (primary, duplicates excluded) and `$GRAC_WORK/08/bw_dupkept/{library}.cpm.bw` (sensitivity variant, duplicates kept) for every MeDIP library in the sample sheet (4 IP + input), each with its `.ext` sidecar; `$ANNOT/features/*.bed`, `$GRAC_DATA/genome/genome.fa`, `04_RNAseq_counts_isoforms/results/rna_counts.tsv` (expression deciles are skipped if it is missing; the run stops if stage 04's `annotation_tag.txt` is not the current annotation tag, `NO_DECILES=1` runs without the decile model). Extra model options go through `RENOO_ARGS`.
+
+**Variants** (`VARIANTS`, default `primary dupkept`): `primary` writes to `results/`, `dupkept` (from `bw_dupkept`, requested because 63-71% of IP reads are flagged duplicates) writes the same profiles, models and figures with identical file names under `results/dupkept/`. CpG is genome-only and is computed once in `results/`.
+
+**Stale-output guards**: profiles are recomputed when `profile_inputs.txt` (variant, annotation tag, md5 of the feature BEDs, and each bigWig's `.ext` content, size and mtime) differs from the current inputs, when any profile file is missing, or with `FORCE=1`; CpG likewise with `cpg_inputs.txt` (tag, feature md5, genome size/mtime). Model and figure directories are written to `.tmp` and swapped in, so no output of an earlier run survives. `models` stops if libraries' profile tables cover different gene sets, if `rna_counts.tsv` lacks any RNA library of the sheet, or if fewer than 90% of genes have an expression value (counts from another annotation).
 
 ## What it does
 
@@ -28,7 +32,9 @@ Inputs: `$GRAC_WORK/08/bw/{library}.cpm.bw` for every MeDIP library in the sampl
 - `odds_ratios_{ncbi,thesis}.tsv` (Supp S12): pooled odds of a non-zero bin per group, `(nz+0.5)/(z+0.5)`, as in `R3_revision/occurrence_sensitivity.py`. Contrasts in Table 1 orientation (A over B): SvC (VM,MV / VV,MM), OvO (VV,VM / MV,MM), DvD (VV,MV / VM,MM). The interaction is log2[(VV/VM)/(MV/MM)]. Bins with no signal in any library are NA.
 - `intron3p_occurrence_{ncbi,thesis}.tsv` (Supp S10).
 - `expr_decile_{depth,prob,n,meanexpr}_{rankaligned,bygene}.tsv` (Fig 3a): `rankaligned` reproduces `Meth_profile/meth_exp_profile.R` step by step (see the comments in `decile_model`). Each library's per-feature table is sorted by that library's own whole-feature rank and summed across libraries by row position, which is intentional. Expression is then attached through the first library's gene IDs, the rows are sorted by expression, and floor(n/10) rows go into each decile. `bygene` is the plain per-gene sum, kept for comparison. The settings used are in `expr_decile_settings.txt`.
-- `cpg_oe_profile.tsv`.
+- `cpg_oe_profile.tsv`: CpG o/e per bin pooled over genes as a ratio of sums, `sum(N_CpG) × sum(bin length) / (sum(N_C) × sum(N_G))` (from `cpg_bin_sums.tsv`, written by `cpg`), plus the per-gene median and the sums. A mean of per-gene ratios is not used: on short bins (1.7 bp promoter34 bins, short UTRs) most CpG-free bins have N_C × N_G = 0, are undefined and drop out, which inflated the mean (1.6 instead of 1.0 on random sequence in the tests).
+- `library_depth_summary.tsv` (per library; low-depth QC): fraction of genes with any signal in the gene-body features (5'UTR to 3'UTR), mean number of non-zero gene-body bins per gene, mean non-zero bins of 180, overall occurrence rate. In `results/models/` it holds both variants.
+- `variant_comparison.tsv` (`results/models/` only, from `renoo2.py compare`): per library and feature (and `all` = 180 bins), Pearson r between the primary and dupkept mean-depth profiles and between their occurrence profiles over the bins, and the occurrence rate in each.
 
 Model options (defaults first):
 
@@ -50,4 +56,8 @@ Model options (defaults first):
 - The fractional 34 bp promoter bins, NaN for short or missing features, and a scaffold absent from the bigWig.
 - An end-to-end run on 400 random genes, with these invariants: rank-aligned equals by-gene when all libraries are identical; the odds ratios match a recomputation from the counts; and under the VM/MV swap SvC is unchanged while OvO and DvD exchange.
 
-Result: all pass. 10k genes × 5 libraries take about 12 s on 4 cores, most of it writing tables.
+- CpG o/e pooled as a ratio of sums stays at 1.0 on uniform random sequence in every bin set, including the 1.7 bp promoter34 bins (old per-gene mean: 1.6); bin lengths in `cpg_bin_sums.tsv` are exact.
+- `models` refuses RNA counts whose gene IDs come from another annotation; `library_depth_summary.tsv` is written.
+- `run.sh` end to end (part 3): both variants with identical file names, `variant_comparison.tsv` and the two-variant depth summary; the dupkept models equal a direct run on the dupkept bigWigs; unchanged inputs reuse profiles, a bigWig remade with another extension (`.ext`) forces recomputation of that variant; RNA counts with another `annotation_tag.txt` stop the run.
+
+Result: all pass (2026-12-21, after the audit fixes). 10k genes × 5 libraries take about 12 s on 4 cores, most of it writing tables.

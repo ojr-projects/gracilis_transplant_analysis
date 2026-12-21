@@ -131,6 +131,24 @@ bw_one() {   # remade when missing or made with another extension / bin size (.e
 export -f bw_one
 printf '%s\n' "${LIBS[@]}" | xargs -r -P "$JOBS" -I{} bash -c 'set -euo pipefail; bw_one "$1"' _ {}
 
+# 4b. sensitivity variant (stage 09/10 "dupkept"): identical CPM bigWigs with duplicates KEPT
+#     (no --samFlagExclude 1024), same MAPQ, extension and bin size, same .ext regeneration rule
+#        $GRAC_WORK/08/bw_dupkept/{library}.cpm.bw (+ .cpm.bw.ext)
+mkdir -p "$W/bw_dupkept"
+bw_dk_one() {
+  local l=$1 o="$W/bw_dupkept/$1.cpm.bw"
+  [ -s "$o" ] && [ "$(cat "$o.ext" 2>/dev/null)" = "$EXT $BW_BINSIZE" ] && return 0
+  rm -f "$o.ext"
+  bamCoverage -b "$W/bam/$l.bam" -o "$o.tmp.bw" -p "$TPJ" --binSize "$BW_BINSIZE" \
+    --normalizeUsing CPM --extendReads "$EXT" --minMappingQuality 10 \
+    > "$W/logs/$l.bamCoverage_dupkept.log" 2>&1
+  mv "$o.tmp.bw" "$o"
+  echo "$EXT $BW_BINSIZE" > "$o.ext"
+  log "bigwig (duplicates kept) $l (extend $EXT, bin $BW_BINSIZE)"
+}
+export -f bw_dk_one
+printf '%s\n' "${LIBS[@]}" | xargs -r -P "$JOBS" -I{} bash -c 'set -euo pipefail; bw_dk_one "$1"' _ {}
+
 # 5. summary
 {
   printf 'library\tinput_reads\toverall_alignment_pct\tmapq10_reads\tduplicates\tdup_pct\tnondup_reads\n'

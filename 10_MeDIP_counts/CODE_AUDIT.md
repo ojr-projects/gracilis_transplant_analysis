@@ -24,3 +24,22 @@ Stage 10 configures `featureCounts` accurately for single-end MeDIP-seq (`-F SAF
 ## Could not assess
 
 - Live execution of `tests/test_counts.sh` and actual assignment rates on real MeDIP BAMs (`featureCounts` and `samtools` are in the `map` env on the box, not installed in local WSL).
+
+## Response to audit — 2026-12-21
+
+Every finding was checked against the code before acting; all are correct as described.
+
+| # | Finding (short) | Disposition | What was changed (file) | Why |
+|---|---|---|---|---|
+| 1 | major: missing `fragment_length.tsv` or library silently gives `FRAG_DEFAULT=0` (unextended counts) | fixed | `run.sh`: `FRAG_DEFAULT` removed. `fragment_length.tsv` must exist; `library` and `extend_used` are read by header name (the fallback to "first column containing frag", which could pick `fraglen_est`, is gone); a missing column, missing library or non-positive/non-integer value stops the run. | Unextended counts would not match the stage-08 coverage tracks and would have been reused on later runs. |
+| 2 | major: settings rewritten every run while existing counts are reused without checking their extension | fixed | `run.sh`: each featureCounts output has a `.params` sidecar (variant, annotation tag, SAF md5, BAM size/mtime, extension); counts are reused only if it matches and both `.txt` and `.summary` exist, otherwise recomputed. `.params` is written last, after both files are moved in. `featurecounts_settings.tsv` is written after counting, via `.tmp` + `mv`, and now records variant and duplicate handling. `annotation_tag.txt` is removed at the start and written last. | No count made with another extension, SAF, annotation or BAM can be reused, and the settings table always describes the tables next to it. |
+| 3 | minor: fixed `--readExtension3` = fragment − avg read length, so trimmed reads are extended to less than the fragment length | declined | none (documented in README already: extension = fragment length − read length) | Inherent to featureCounts (no "extend to total length" option); affects only adapter-trimmed reads shorter than 49 bp, a boundary shift of a few bp on 200 bp fragments; counts per kb-scale element are essentially unchanged. |
+| 4 | minor: note on `-O` (elements overlap, never sum tables) | not applicable | none | Confirms the existing design; the header comment and README already warn that element tables are not exclusive. |
+| 5 | minor: `reshape_counts.py` (a) BAM column not checked against library, (b) GeneIDs without `|` silently dropped, (c) summary not atomic | fixed | `reshape_counts.py`: (a) stops unless the count column's BAM basename is `{lib}.bam`; (b) stops if any GeneID lacks `|`; (c) summary written via `.tmp` + `os.replace`. | (a)/(b) would silently mislabel or drop data; cheap guards. |
+| 6 | minor: bare `micromamba`, `NJ > 0` unchecked, `-T` not capped at 64 | fixed | `run.sh`: sources `00_setup/lib.sh` (`$MICROMAMBA`, `sheet_rows`, `die`; `RUN_MAP=""` still uses tools on PATH); stops on an empty MeDIP library list; per-job threads capped at 64. | Avoids an obscure failure path; no effect on counts. |
+
+Also added at the project owner's request (not an audit finding): a duplicates-kept sensitivity variant. One `run.sh` invocation (`VARIANTS`, default `primary dupkept`) produces the primary tables unchanged in `results/` (`--ignoreDup`) and `results/dupkept/medip_counts_{promoter,exon,intron,genebody}.tsv` + `medip_counts_assignment_summary.tsv` (same command without `--ignoreDup`; raw output in `$GRAC_WORK/10/<tag>/fc_dupkept/`).
+
+Tests (`tests/test_counts.sh`, PASS, featureCounts 2.x): all previous count checks (with the real stage-08 header of `fragment_length.tsv`), plus: a library missing from `fragment_length.tsv` stops the run; the dupkept tables count the duplicate read; changing `extend_used` and re-running without `FORCE` recomputes both variants and updates the settings; an unchanged re-run reuses all four count files. `bash -n` passes.
+
+**Effect on results.** Stage 10 has not been run on real data, so no result changes. For the same inputs the primary count tables are numerically identical to before (when `extend_used` exists for every library, which it does: all libraries currently `extend_used = 200`, `fallback_no_ok_estimate`). The only behavioural changes are failures instead of silent fallbacks, recomputation instead of stale reuse, and the new dupkept tables.

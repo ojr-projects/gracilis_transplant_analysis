@@ -10,8 +10,10 @@ Subcommands
   models   aggregate: occurrence / mean-depth profiles (Fig 3b), expression-decile depth model
            (Fig 3a, rank-aligned as in the original, plus a by-gene-ID comparison), per-bin
            odds ratios for the contrasts (Supp S12), intron 3'-terminal occurrence (Supp S10),
-           CpG o/e profile.
+           CpG o/e profile (pooled ratio of sums per bin), per-library depth QC.
   plot     matplotlib PDFs of every model.
+  compare  primary (duplicates excluded) vs duplicates-kept profiles: per library and feature,
+           Pearson r of mean-depth and occurrence profiles and occurrence rates.
 
 Signal is read straight from the per-library CPM bigWig of fragment-extended reads, so a read
 counts wherever it falls (the original only saw reads overlapping the gene body, which emptied
@@ -26,6 +28,7 @@ import argparse
 import gzip
 import os
 import sys
+import warnings
 from multiprocessing import Pool
 
 import numpy as np
@@ -72,8 +75,9 @@ def read_features(feature_dir):
             if e <= s:
                 continue
             rec = genes.setdefault(g, {'chrom': chrom, 'strand': st})
-            if rec['chrom'] != chrom:
-                log(f'WARNING: gene {g} feature {f} on {chrom}, gene on {rec["chrom"]}; skipped')
+            if rec['chrom'] != chrom or rec['strand'] != st:
+                log(f'WARNING: gene {g} feature {f} on {chrom}{st}, gene on '
+                    f'{rec["chrom"]}{rec["strand"]}; skipped')
                 continue
             rec.setdefault(f, []).append((int(s), int(e)))
     for rec in genes.values():
@@ -246,6 +250,8 @@ def cpg_worker(task):
     fa = _FA[fasta]
     ng, nf = len(glist), len(ALLFEAT)
     oe = np.full((ng, nf, NB), np.nan, dtype=np.float32)
+    # per feature x bin sums over genes of N_C, N_G, N_CpG, bin length, n genes (pooled o/e)
+    sums = np.zeros((nf, NB, 5))
     lo, hi = region_of(glist)
     clen = fa.get_reference_length(chrom)
     hi = min(hi, clen)
@@ -269,9 +275,28 @@ def cpg_worker(task):
             integ, w = bin_integrals(v)
             with np.errstate(divide='ignore', invalid='ignore'):
                 r = integ[2] * w / (integ[0] * integ[1])
-            r[(integ[0] * integ[1]) <= 0] = np.nan
+            r[(integ[0] * integ[1]) <= 0] = np.nan      # per-gene o/e undefined in this bin
             oe[gi, fi] = r
-    return [g for g, _ in glist], oe
+            sums[fi, :, :3] += integ.T
+            sums[fi, :, 3] += w
+            sums[fi, :, 4] += 1
+    return [g for g, _ in glist], oe, sums
+
+
+CPG_SUM_COLS = ['n_genes', 'sum_C', 'sum_G', 'sum_CpG', 'sum_len']
+
+
+def pooled_cpg_oe(t):
+    """Ratio of sums over genes: sum(N_CpG) * sum(len) / (sum(N_C) * sum(N_G)).
+
+    The mean of per-gene ratios is biased upwards on short bins (1.7 bp promoter34 bins,
+    short UTRs): most bins without a CpG have N_C * N_G = 0, are undefined and drop out of
+    the mean, while every bin with a CpG is defined."""
+    den = t['sum_C'].values * t['sum_G'].values
+    with np.errstate(divide='ignore', invalid='ignore'):
+        r = t['sum_CpG'].values * t['sum_len'].values / den
+    r[den <= 0] = np.nan
+    return r
 
 
 def cmd_cpg(a):
@@ -279,16 +304,31 @@ def cmd_cpg(a):
     genes = read_features(a.features)
     tasks = [(c, gl, a.genome) for c, gl in chrom_tasks(genes)]
     gorder, R = [], []
+    sums = np.zeros((len(ALLFEAT), NB, 5))
     with Pool(a.threads) as pool:
-        for gl, oe in pool.imap_unordered(cpg_worker, tasks, chunksize=4):
+        for gl, oe, sm in pool.imap_unordered(cpg_worker, tasks, chunksize=4):
             gorder += gl
             R.append(oe)
+            sums += sm
     R = np.concatenate(R, axis=0)
     srt = np.argsort(np.array(gorder))
     gorder = list(np.array(gorder)[srt])
     m, p = split_layer(R[srt], gorder)
     write_table(m, os.path.join(a.outdir, 'cpg_oe.tsv.gz'), '%.4g')
     write_table(p, os.path.join(a.outdir, 'cpg_oe.promoter34.tsv.gz'), '%.4g')
+    # pooled per-bin sums: the 180 template bins (1 kb promoter) then the 20 promoter34 bins
+    main_idx = [ALLFEAT.index('promoter1k')] + [ALLFEAT.index(f) for f in TEMPLATE[1:]]
+    rows = []
+    for setname, idx in (('main', main_idx), ('promoter34', [ALLFEAT.index('promoter34')])):
+        bf = bin_frame() if setname == 'main' else bin_frame().iloc[:NB].copy()
+        bf.insert(0, 'set', setname)
+        s = sums[idx].reshape(-1, 5)
+        for k, col in enumerate(['sum_C', 'sum_G', 'sum_CpG', 'sum_len', 'n_genes']):
+            bf[col] = s[:, k]
+        rows.append(bf)
+    t = pd.concat(rows, ignore_index=True)[['set', 'bin', 'feature', 'bin_in_feature'] + CPG_SUM_COLS]
+    t['n_genes'] = t['n_genes'].astype(np.int64)
+    write_table(t.set_index('set'), os.path.join(a.outdir, 'cpg_bin_sums.tsv'), '%.10g')
     log('cpg done')
 
 
@@ -305,7 +345,10 @@ def medip_libs(sheet):
     return ip, inp
 
 
-def load_profile(resdir, lib, promoter):
+def load_profile(resdir, lib, promoter, genes=None):
+    """Depth/occurrence tables and per-feature rank metrics, all aligned to `genes` (default:
+    this library's own row order). Libraries must cover the same gene set: a mismatch means
+    tables from different runs or annotations were mixed, which is an error."""
     out = {}
     for layer in ('depth', 'occurrence'):
         df = pd.read_csv(os.path.join(resdir, f'profile_{lib}.{layer}.tsv.gz'), sep='\t',
@@ -314,9 +357,17 @@ def load_profile(resdir, lib, promoter):
             p = pd.read_csv(os.path.join(resdir, f'profile_{lib}.promoter34.{layer}.tsv.gz'),
                             sep='\t', index_col=0).reindex(df.index)
             df[P34COLS] = p[P34COLS].values
+        if genes is not None:
+            if len(df.index) != len(genes) or set(df.index) != set(genes):
+                sys.exit(f'ERROR: profile_{lib}.{layer} gene set differs from the first library '
+                         f'(tables from different runs/annotations mixed in {resdir})')
+            df = df.reindex(genes)
         out[layer] = df
     st = pd.read_csv(os.path.join(resdir, f'profile_{lib}.feature_stats.tsv.gz'), sep='\t',
-                     index_col=0).reindex(out['depth'].index)
+                     index_col=0)
+    if set(st.index) != set(out['depth'].index):
+        sys.exit(f'ERROR: profile_{lib}.feature_stats gene set differs from its depth table')
+    st = st.reindex(out['depth'].index)
     pf = promoter
     out['rank'] = {}
     for f in TEMPLATE:
@@ -328,12 +379,18 @@ def load_profile(resdir, lib, promoter):
 def expression_means(path, sheet, norm):
     """Mean normalised expression per gene over the RNA libraries present (12 now; 14 in 2018)."""
     cnt = pd.read_csv(path, sep='\t', index_col=0)
-    rlibs = [l for l in sheet.loc[sheet['assay'] == 'RNA', 'library'] if l in cnt.columns]
+    want = sheet.loc[sheet['assay'] == 'RNA', 'library'].tolist()
+    miss = [l for l in want if l not in cnt.columns]
+    if miss or not want:
+        sys.exit(f'ERROR: {path} lacks RNA libraries of the sample sheet: {miss or "none in sheet"}')
+    rlibs = want
     cnt = cnt[rlibs].astype(float)
     if norm == 'cpm':
         nrm = cnt / cnt.sum() * 1e6
     else:  # DESeq2 median-of-ratios
         pos = (cnt > 0).all(axis=1)
+        if not pos.any():
+            sys.exit(f'ERROR: {path}: no gene with counts > 0 in every RNA library (median-of-ratios)')
         lg = np.log(cnt[pos])
         sf = np.exp((lg.sub(lg.mean(axis=1), axis=0)).median())
         nrm = cnt / sf
@@ -392,6 +449,10 @@ def decile_model(P, libs, genes, expr, mode, rank_metric, rescale, prob_source):
         #      whose gene has no expression value are dropped; merge sorts by V1)
         e = expr.reindex(anchor).values
         keep = ~np.isnan(e)
+        # expression must come from the same annotation: (near-)complete gene ID overlap
+        if keep.mean() < 0.9:
+            sys.exit(f'ERROR: expression available for only {keep.sum()}/{len(keep)} genes with '
+                     f'feature {f}; RNA counts and MeDIP profiles from different annotations?')
         df = pd.DataFrame({'g': anchor[keep], 'e': e[keep], 'i': np.where(keep)[0]})
         df = df.sort_values('g', kind='stable')
         # R l.67: tx[[j]] <- tx[[j]][order(tx[[j]][,ncol(tx[[j]])]),]   (by expression, stable)
@@ -407,6 +468,9 @@ def decile_model(P, libs, genes, expr, mode, rank_metric, rescale, prob_source):
         # R l.92-97: wid <- floor(nrow/10); decile i = rows (1+wid*(i-1)):(wid*i);
         #   colMeans per decile (remainder rows at the top are dropped)
         wid = len(ii) // 10
+        if wid == 0:
+            log(f'WARNING: feature {f}: {len(ii)} genes with expression, fewer than 10; skipped')
+            continue
         for i in range(10):
             sl = slice(wid * i, wid * (i + 1))
             out_d[i, cols] = sdk[sl].mean(axis=0)
@@ -428,7 +492,9 @@ def bin_frame():
 
 
 def wtsv(df, path):
-    df.to_csv(path, sep='\t', index=False, na_rep='NA', float_format='%.6g')
+    tmp = path + '.tmp'
+    df.to_csv(tmp, sep='\t', index=False, na_rep='NA', float_format='%.6g')
+    os.replace(tmp, path)
 
 
 def cmd_models(a):
@@ -437,11 +503,10 @@ def cmd_models(a):
     sheet = read_sheet(a.sample_sheet)
     ip, inp = medip_libs(sheet)
     alllibs = ip['library'].tolist() + inp
-    P = {l: load_profile(a.profiles, l, a.promoter) for l in alllibs}
+    P = {alllibs[0]: load_profile(a.profiles, alllibs[0], a.promoter)}
     genes = P[alllibs[0]]['depth'].index.tolist()
-    for l in alllibs:
-        for k in ('depth', 'occurrence'):
-            P[l][k] = P[l][k].reindex(genes)
+    for l in alllibs[1:]:
+        P[l] = load_profile(a.profiles, l, a.promoter, genes)
     log(f'models: {len(genes)} genes, libraries {alllibs}, promoter={a.promoter}')
 
     # ---- occurrence and mean-depth profiles (Fig 3b; plot_meth_profile.R l.47-50)
@@ -502,12 +567,14 @@ def cmd_models(a):
         rows = None
         for g in GROUPS + (['Input'] if inp else []):
             ls = g2l.get(g, inp if g == 'Input' else [])
-            for l in ls:
+            s = n = 0
+            for l in ls:      # pooled over the libraries of the group
                 t = pd.read_csv(os.path.join(a.profiles, f'profile_{l}.intron3p.tsv'), sep='\t')
                 if rows is None:
                     rows = t[['pos', 'dist_to_3ss']].copy()
-                s = t['intron1_n_signal'] + t['intron2_n_signal']
-                n = t['intron1_n_introns'] + t['intron2_n_introns']
+                s = s + t['intron1_n_signal'] + t['intron2_n_signal']
+                n = n + t['intron1_n_introns'] + t['intron2_n_introns']
+            if ls:
                 rows[g] = s / n.replace(0, np.nan)
         if rows is not None:
             wtsv(rows, f'{out}/intron3p_occurrence_{lab}.tsv')
@@ -537,20 +604,97 @@ def cmd_models(a):
     else:
         log('no RNA counts: expression-decile model skipped')
 
-    # ---- CpG o/e
-    cp = os.path.join(a.profiles, 'cpg_oe.tsv.gz')
-    if os.path.exists(cp):
-        c = pd.read_csv(cp, sep='\t', index_col=0)
+    # ---- per-library depth QC (low-depth libraries)
+    wtsv(depth_summary(P, alllibs, a.variant), f'{out}/library_depth_summary.tsv')
+
+    # ---- CpG o/e: pooled ratio of sums per bin (cpg_bin_sums.tsv); per-gene median alongside
+    cdir = a.cpg_dir or a.profiles
+    cs = os.path.join(cdir, 'cpg_bin_sums.tsv')
+    if os.path.exists(cs):
+        t = pd.read_csv(cs, sep='\t')
+        tm = t[t['set'] == 'main'].reset_index(drop=True)
         if a.promoter == 'promoter34':
-            p = pd.read_csv(os.path.join(a.profiles, 'cpg_oe.promoter34.tsv.gz'), sep='\t',
+            t34 = t[t['set'] == 'promoter34'].reset_index(drop=True)
+            tm.loc[:NB - 1, CPG_SUM_COLS] = t34[CPG_SUM_COLS].values
+        bf = bin_frame()
+        bf['cpg_oe'] = pooled_cpg_oe(tm)
+        c = pd.read_csv(os.path.join(cdir, 'cpg_oe.tsv.gz'), sep='\t', index_col=0)
+        if a.promoter == 'promoter34':
+            p = pd.read_csv(os.path.join(cdir, 'cpg_oe.promoter34.tsv.gz'), sep='\t',
                             index_col=0).reindex(c.index)
             c[P34COLS] = p[P34COLS].values
-        bf = bin_frame()
-        bf['cpg_oe_mean'] = np.nanmean(c.values, axis=0)
-        bf['cpg_oe_median'] = np.nanmedian(c.values, axis=0)
-        bf['n_genes'] = (~np.isnan(c.values)).sum(axis=0)
+        with warnings.catch_warnings():       # all-NaN bins -> NaN without a warning
+            warnings.simplefilter('ignore', RuntimeWarning)
+            bf['cpg_oe_median_pergene'] = np.nanmedian(c.values, axis=0)
+        bf['n_genes_defined_pergene'] = (~np.isnan(c.values)).sum(axis=0)
+        bf['n_genes'] = tm['n_genes'].values
+        for k in ('sum_C', 'sum_G', 'sum_CpG', 'sum_len'):
+            bf[k] = tm[k].values
         wtsv(bf, f'{out}/cpg_oe_profile.tsv')
+    else:
+        log(f'WARNING: {cs} missing; CpG o/e profile skipped')
     log('models done')
+
+
+GENEBODY = ['utr5', 'cds1', 'intron1', 'cds2', 'intron2', 'cds3', 'utr3']
+
+
+def depth_summary(P, libs, variant):
+    """Per library: how much of the gene body carries any signal (low-depth QC)."""
+    gb = np.concatenate([np.arange(TEMPLATE.index(f) * NB, (TEMPLATE.index(f) + 1) * NB)
+                         for f in GENEBODY])
+    rows = []
+    for l in libs:
+        o = P[l]['occurrence'].values
+        og = o[:, gb]
+        has = ~np.isnan(og).all(axis=1)              # gene has >= 1 gene-body feature
+        nzg = np.nansum(og, axis=1)
+        rows.append({'variant': variant, 'library': l, 'n_genes': int(has.sum()),
+                     'frac_genes_any_signal_genebody': float((nzg[has] > 0).mean()) if has.any() else np.nan,
+                     'mean_nonzero_bins_genebody': float(nzg[has].mean()) if has.any() else np.nan,
+                     'mean_genebody_bins_represented': float((~np.isnan(og[has])).sum(axis=1).mean()) if has.any() else np.nan,
+                     'mean_nonzero_bins_all180': float(np.nansum(o, axis=1).mean()),
+                     'occurrence_rate_all180': float(np.nansum(o) / (~np.isnan(o)).sum())})
+    return pd.DataFrame(rows)
+
+
+def cmd_compare(a):
+    """Primary vs duplicates-kept profiles: per library and feature, Pearson r of the
+    mean-depth and occurrence profiles over bins, and the occurrence rate in each."""
+    sheet = read_sheet(a.sample_sheet)
+    ip, inp = medip_libs(sheet)
+    libs = ip['library'].tolist() + inp
+    out = []
+    for l in libs:
+        X = {}
+        for v, d in (('primary', a.primary), ('dupkept', a.dupkept)):
+            X[v] = load_profile(d, l, 'promoter1k')
+        genes = X['primary']['depth'].index
+        if set(genes) != set(X['dupkept']['depth'].index):
+            sys.exit(f'ERROR: {l}: primary and dupkept profiles cover different genes')
+        for v in X:
+            for k in ('depth', 'occurrence'):
+                X[v][k] = X[v][k].reindex(genes)
+        prof = {v: {k: np.nanmean(X[v][k].values, axis=0) for k in ('depth', 'occurrence')}
+                for v in X}
+        rate = {v: X[v]['occurrence'].values for v in X}
+        for f in TEMPLATE + ['all']:
+            cols = slice(0, 180) if f == 'all' else slice(TEMPLATE.index(f) * NB,
+                                                           (TEMPLATE.index(f) + 1) * NB)
+            r = {}
+            for k in ('depth', 'occurrence'):
+                x, y = prof['primary'][k][cols], prof['dupkept'][k][cols]
+                ok = np.isfinite(x) & np.isfinite(y)
+                r[k] = (np.corrcoef(x[ok], y[ok])[0, 1]
+                        if ok.sum() > 2 and x[ok].std() > 0 and y[ok].std() > 0 else np.nan)
+            rp, rd = rate['primary'][:, cols], rate['dupkept'][:, cols]
+            out.append({'library': l, 'feature': f, 'n_bins': int(np.arange(180)[cols].size),
+                        'pearson_mean_depth': r['depth'], 'pearson_occurrence': r['occurrence'],
+                        'occurrence_rate_primary': np.nansum(rp) / (~np.isnan(rp)).sum(),
+                        'occurrence_rate_dupkept': np.nansum(rd) / (~np.isnan(rd)).sum()})
+    os.makedirs(a.outdir, exist_ok=True)
+    wtsv(pd.DataFrame(out), f'{a.outdir}/variant_comparison.tsv')
+    log(f'variant comparison written to {a.outdir}/variant_comparison.tsv')
 
 
 # --------------------------------------------------------------------------- plot
@@ -626,8 +770,8 @@ def cmd_plot(a):
     if os.path.exists(p):
         c = rd(p)
         fig, ax = plt.subplots(figsize=(10, 3.5))
-        ax.plot(x, c['cpg_oe_mean'], color='k', lw=1)
-        _axes_template(ax, 'CpG o/e (mean over genes)')
+        ax.plot(x, c['cpg_oe'], color='k', lw=1)
+        _axes_template(ax, 'CpG o/e (pooled over genes)')
         fig.tight_layout(); fig.savefig(f'{fd}/cpg_oe.pdf'); plt.close(fig)
     log(f'figures in {fd}')
 
@@ -665,11 +809,20 @@ def main(argv=None):
     p.add_argument('--no-rescale', action='store_true',
                    help='skip the original max(total)/total per-sample rescaling')
     p.add_argument('--expr-norm', choices=['mor', 'cpm'], default='mor')
+    p.add_argument('--cpg-dir', default=None,
+                   help='dir with cpg_oe*.tsv.gz and cpg_bin_sums.tsv (default: --profiles)')
+    p.add_argument('--variant', default='primary', help='label written into QC tables')
+    p = sp.add_parser('compare')
+    p.add_argument('--primary', required=True, help='profile dir, duplicates excluded')
+    p.add_argument('--dupkept', required=True, help='profile dir, duplicates kept')
+    p.add_argument('--sample-sheet', required=True)
+    p.add_argument('--outdir', required=True)
     p = sp.add_parser('plot')
     p.add_argument('--models', required=True)
     p.add_argument('--figdir', required=True)
     a = ap.parse_args(argv)
-    {'profile': cmd_profile, 'cpg': cmd_cpg, 'models': cmd_models, 'plot': cmd_plot}[a.cmd](a)
+    {'profile': cmd_profile, 'cpg': cmd_cpg, 'models': cmd_models, 'plot': cmd_plot,
+     'compare': cmd_compare}[a.cmd](a)
 
 
 if __name__ == '__main__':

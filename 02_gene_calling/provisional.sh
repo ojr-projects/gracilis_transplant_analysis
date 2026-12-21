@@ -31,7 +31,7 @@ mkdir -p "$ST/lib" "$TD" "$ANN" "$RES" "$GRAC_WORK/logs"
 wait_env annot
 use_env annot
 [ -s "$GENOME_FA.fai" ] || samtools faidx "$GENOME_FA"
-log "versions: $(stringtie --version 2>&1 | head -1) stringtie; $(gffread --version 2>&1 | head -1) gffread; $(TransDecoder.LongOrfs --version 2>&1 | grep -o 'v[0-9.]*' | head -1) TransDecoder"
+log "versions: $(stringtie --version 2>&1 | head -1) stringtie; $(gffread --version 2>&1 | head -1) gffread; $((TransDecoder.LongOrfs --version 2>&1 || TransDecoder --version 2>&1) | grep -o 'v[0-9.]*' | head -1) TransDecoder"
 
 # ---- 1. StringTie per library ---------------------------------------------------------
 mapfile -t LIBS < <(sheet_rows RNA library)
@@ -77,10 +77,14 @@ td_one() {  # td_one <set> [LongOrfs extra args]
   local d="$TD/$1"; shift
   [ -s "$d/result.gff3" ] && return 0
   cd "$d"
-  [ -s td/longest_orfs.pep ] || { rm -rf td; TransDecoder.LongOrfs -t tx.fa -m 100 --output_dir td "$@" > longorfs.log 2>&1; }
-  TransDecoder.Predict -t tx.fa --output_dir td --single_best_only --no_refine_starts > predict.log 2>&1
+  if command -v TransDecoder.LongOrfs > /dev/null; then   # TransDecoder <= 5: two commands
+    [ -s td/longest_orfs.pep ] || { rm -rf td; TransDecoder.LongOrfs -t tx.fa -m 100 --output_dir td "$@" > longorfs.log 2>&1; }
+    TransDecoder.Predict -t tx.fa --output_dir td --single_best_only --no_refine_starts > predict.log 2>&1
+  else                                                     # TransDecoder >= 6: one wrapper, single best ORF is the default
+    rm -rf td; TransDecoder -t tx.fa -m 100 -O td --no_refine_starts "$@" > predict.log 2>&1
+  fi
   local f
-  for f in tx.fa.transdecoder.gff3 td/tx.fa.transdecoder.gff3; do
+  for f in tx.fa.transdecoder.gff3 td/tx.fa.transdecoder.gff3 $(ls td/*.transdecoder.gff3 2>/dev/null); do
     [ -s "$f" ] && { cp "$f" result.gff3; return 0; }
   done
   echo "TransDecoder produced no gff3 in $d (see predict.log)" >&2; return 1

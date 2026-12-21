@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STAGE = os.path.dirname(HERE)
 REPO = os.path.dirname(STAGE)
 SCRIPT = os.path.join(STAGE, 'renoo2.py')
+TEMPLATE_F = ['promoter', 'utr5', 'cds1', 'intron1', 'cds2', 'intron2', 'cds3', 'utr3', 'flank3']
 FEATS = ['promoter1k', 'promoter34', 'utr5', 'cds1', 'intron1', 'cds2', 'intron2', 'cds3',
          'utr3', 'flank3']
 
@@ -249,11 +250,107 @@ def part2(w, n_genes=400):
     assert np.allclose(a['log2OR_OvO'], b['log2OR_DvD'], equal_nan=True)
     figs = sorted(os.listdir(f'{w}/figs'))
     assert len(figs) == 9, figs
+    # CpG o/e pooled as a ratio of sums: the genome is uniform random ACGT (true o/e = 1).
+    # The mean of per-gene ratios was ~1.5 on the 1.7 bp promoter34 bins (undefined zero-CpG
+    # bins dropped); the pooled value must stay near 1 there and everywhere else.
+    for d, tol in ((f'{w}/models_diff', 0.12), (f'{w}/models_diff_p34', 0.12)):
+        c = pd.read_csv(f'{d}/cpg_oe_profile.tsv', sep='\t')
+        assert abs(c['cpg_oe'].mean() - 1) < 0.05, c['cpg_oe'].mean()
+        p20 = c['cpg_oe'].values[:20]
+        assert abs(p20.mean() - 1) < tol, (d, p20)
+        assert np.allclose(c['cpg_oe'], c['sum_CpG'] * c['sum_len'] / (c['sum_C'] * c['sum_G']))
+    t = pd.read_csv(f'{w}/prof_diff/cpg_bin_sums.tsv', sep='\t')
+    p1k = t[(t['set'] == 'main') & (t['feature'] == 'promoter')]
+    assert np.allclose(p1k['sum_len'], p1k['n_genes'] * 50)           # 1000 bp / 20 bins
+    p34 = t[t['set'] == 'promoter34']
+    assert np.allclose(p34['sum_len'], p34['n_genes'] * 1.7)
+    per = pd.read_csv(f'{w}/prof_diff/cpg_oe.promoter34.tsv.gz', sep='\t', index_col=0)
+    old = np.nanmean(per.values, axis=0).mean()
+    print(f'  CpG o/e promoter34: pooled {p20.mean():.3f}, old mean of per-gene ratios {old:.3f}')
+    # expression from another annotation (no shared gene IDs) is refused, not silently NaN
+    cnt.index = [g.replace('AgraP', 'AgraG') for g in cnt.index]
+    cnt.to_csv(f'{w}/rna_counts_other.tsv', sep='\t')
+    r = subprocess.run([sys.executable, SCRIPT, 'models', '--profiles', f'{w}/prof_diff',
+                        '--sample-sheet', sh, '--rna-counts', f'{w}/rna_counts_other.tsv',
+                        '--outdir', f'{w}/models_other'], capture_output=True, text=True)
+    assert r.returncode != 0 and 'different annotations' in r.stderr, r.stderr[-500:]
+    # depth QC table
+    q = pd.read_csv(f'{md}/library_depth_summary.tsv', sep='\t')
+    assert len(q) == 5 and (q['variant'] == 'primary').all()
+    assert q['frac_genes_any_signal_genebody'].between(0, 1).all()
     print('part 2 (smoke + invariants): PASS;', len(figs), 'figures')
+
+
+def part3(w, p2):
+    """run.sh end to end on the part-2 data: both variants, comparison table, stale-input
+    detection and refusal of RNA counts from another annotation tag."""
+    import shutil
+    shutil.rmtree(w, ignore_errors=True)
+    repo, work, data = f'{w}/repo', f'{w}/work', f'{w}/data'
+    os.makedirs(f'{repo}/00_setup'); os.makedirs(f'{repo}/04_RNAseq_counts_isoforms/results')
+    os.makedirs(f'{data}/genome'); os.makedirs(f'{work}/02/annotation')
+    for f in ('lib.sh', 'sample_sheet.tsv'):
+        shutil.copy(os.path.join(REPO, '00_setup', f), f'{repo}/00_setup/')
+    shutil.copytree(STAGE, f'{repo}/09_methylome_models',
+                    ignore=shutil.ignore_patterns('results', '__pycache__'))
+    for x in ('genome.fa', 'genome.fa.fai'):
+        os.symlink(f'{p2}/{x}', f'{data}/genome/{x}')
+    os.makedirs(f'{work}/02/annotation/provisional')
+    os.symlink(f'{p2}/features', f'{work}/02/annotation/provisional/features')
+    os.symlink('provisional', f'{work}/02/annotation/current')
+    shutil.copy(f'{p2}/rna_counts.tsv', f'{repo}/04_RNAseq_counts_isoforms/results/')
+    with open(f'{repo}/04_RNAseq_counts_isoforms/results/annotation_tag.txt', 'w') as fh:
+        fh.write('provisional\n')
+    sheet = pd.read_csv(os.path.join(REPO, '00_setup', 'sample_sheet.tsv'), sep='\t', dtype=str)
+    for v, mode in (('bw', 'diff'), ('bw_dupkept', 'same')):
+        os.makedirs(f'{work}/08/{v}')
+        for lib in sheet[sheet['assay'] == 'MeDIP']['library']:
+            shutil.copy(f'{p2}/{lib}.{mode}.bw', f'{work}/08/{v}/{lib}.cpm.bw')
+            with open(f'{work}/08/{v}/{lib}.cpm.bw.ext', 'w') as fh:
+                fh.write('200 1\n')
+    env = dict(os.environ, GRAC_REPO=repo, GRAC_WORK=work, GRAC_DATA=data, THREADS='4',
+               PY=sys.executable, ANNOT=f'{work}/02/annotation/current')
+    run_sh = lambda: subprocess.run(['bash', f'{repo}/09_methylome_models/run.sh'], env=env,
+                                    capture_output=True, text=True)
+    r = run_sh()
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-3000:]
+    R = f'{repo}/09_methylome_models/results'
+    for sub in ('', 'dupkept/'):
+        for x in ('models/occurrence_profile_ncbi.tsv', 'models/expr_decile_depth_rankaligned.tsv',
+                  'models_promoter34/odds_ratios_thesis.tsv', 'figures/occurrence_profile_ncbi.pdf',
+                  'figures/promoter34/odds_ratios_ncbi.pdf', 'profile_inputs.txt',
+                  'annotation_tag.txt', 'models/cpg_oe_profile.tsv'):
+            assert os.path.getsize(f'{R}/{sub}{x}') > 0, sub + x
+    assert not os.path.exists(f'{R}/dupkept/cpg_oe.tsv.gz')       # CpG computed once
+    vc = pd.read_csv(f'{R}/models/variant_comparison.tsv', sep='\t')
+    assert len(vc) == 5 * 10 and set(vc['feature']) == set(TEMPLATE_F + ['all'])
+    assert vc['pearson_mean_depth'].between(-1, 1).all()
+    q = pd.read_csv(f'{R}/models/library_depth_summary.tsv', sep='\t')
+    assert sorted(q['variant'].unique()) == ['dupkept', 'primary'] and len(q) == 10
+    # dupkept results differ from primary (different bigWigs) and match a direct models run
+    a = pd.read_csv(f'{R}/models/mean_depth_profile_by_library.tsv', sep='\t')
+    b = pd.read_csv(f'{R}/dupkept/models/mean_depth_profile_by_library.tsv', sep='\t')
+    c = pd.read_csv(f'{p2}/models_same/mean_depth_profile_by_library.tsv', sep='\t')
+    assert not np.allclose(a.iloc[:, 3:], b.iloc[:, 3:], equal_nan=True)
+    assert np.allclose(b.iloc[:, 3:], c.iloc[:, 3:], equal_nan=True)
+    # unchanged inputs: profiles reused; bigWig remade with another extension: recomputed
+    r = run_sh(); assert r.returncode == 0 and r.stderr.count('skipping') == 2, r.stderr[-2000:]
+    lib0 = sheet[sheet['assay'] == 'MeDIP']['library'].iloc[0]
+    with open(f'{work}/08/bw_dupkept/{lib0}.cpm.bw.ext', 'w') as fh:
+        fh.write('180 1\n')
+    r = run_sh(); assert r.returncode == 0 and r.stderr.count('skipping') == 1, r.stderr[-2000:]
+    assert '180 1' in open(f'{R}/dupkept/profile_inputs.txt').read()
+    # RNA counts from another annotation tag: refused
+    with open(f'{repo}/04_RNAseq_counts_isoforms/results/annotation_tag.txt', 'w') as fh:
+        fh.write('final\n')
+    r = run_sh()
+    assert r.returncode != 0 and "annotation 'final'" in r.stderr, r.stderr[-2000:]
+    print('part 3 (run.sh, variants, stale inputs, tag check): PASS')
 
 
 if __name__ == '__main__':
     w = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get('TMPDIR', '/tmp'), 'renoo2_test')
     part1(os.path.join(w, 'p1'))
     part2(os.path.join(w, 'p2'), int(os.environ.get('RENOO2_TEST_GENES', 400)))
+    part3(os.path.join(w, 'p3'), os.path.join(w, 'p2'))
     print('ALL PASS')
