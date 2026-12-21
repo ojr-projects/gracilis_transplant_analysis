@@ -1,0 +1,13 @@
+key	value
+annotation_path	/home/ubuntu/work/02/annotation/provisional
+annotation_tag	provisional
+mirnas_fa_md5	4b679d847124b588aefa1dc3733cbe92
+n_mirnas	885
+utr3_fa_md5	8bf45ecb9aa29542a987ade743912ac3
+utr3_n	24774
+other_regions_md5	cds:17356f3286eb040c3715239707a5d4fc;
+work_dir	/home/ubuntu/work/06/provisional__mir4b679d8471_utr8bf45ecb9a_oth8d2ef7defb
+include_6mer	0
+miranda	v3.3a sc=140 en=-15 extra=''
+miranda_register_tol	1
+null_n	100
