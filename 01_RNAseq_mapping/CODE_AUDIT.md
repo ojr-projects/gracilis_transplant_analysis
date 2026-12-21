@@ -1,5 +1,51 @@
 # Code Audit: 01_RNAseq_mapping
 
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
+
+_Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major: pass-1 junctions pooled by glob; empty `sj_pass1.tab` not caught | confirmed fixed | `01_RNAseq_mapping/run.sh:74-83` iterates strictly over `"${LIBS[@]}"`, dies if any `${l}_SJ.out.tab` is missing (propagated from the pipeline under `set -euo pipefail`), and checks `[ -s "$W/sj_pass1.tab.tmp" ]` before moving into place. Committed `01_RNAseq_mapping/results/sj_pass1_count.txt` confirms 204,690 junctions. |
+| 2 | minor: `LIBS` may be empty; only `_R2` checked | confirmed fixed | `01_RNAseq_mapping/run.sh:32` dies if `${#LIBS[@]} == 0`; lines 35–40 check both `R1` and `R2` for libraries not yet aligned (`lib_done`). |
+| 3 | minor: `--genomeChrBinNbits` left at 18; index stderr not captured | confirmed fixed (log); decline accepted (bin bits) | `01_RNAseq_mapping/run.sh:49` redirects both stdout and stderr to `$W/index.log` (`> "$W/index.log" 2>&1`). Leaving `--genomeChrBinNbits` at 18 is justified: it affects index RAM padding only, not alignments, and the index already fits in RAM on the box. |
+| 4 | minor: `--alignIntronMax` unbounded, no intron-length filter on pooled junctions | decline accepted | Measured pass-1 counts (`150 > 100 kb`, `12 > 300 kb` out of `204,690` junctions, i.e. `< 0.07%` above 200 kb) do not warrant re-mapping; inspecting stage 02 gene models for rare ultra-long introns is faster and sufficient. |
+| 5 | minor: skip guards check only `.bai` (`merged.bam` likewise) | confirmed fixed | `01_RNAseq_mapping/run.sh:33, 65, 89, 110, 122-127` require both `.bam` and `.bai` for per-library and merged BAMs, skip pass 1 once `sj_pass1.tab` exists, and fall back to `results/logs/${l}.Log.final.out` in `final_log()` if `$W/star/` was cleaned. |
+| 6 | minor: no mismatch-unmapped column; summary not atomic; `column -t` unguarded | confirmed fixed | `01_RNAseq_mapping/run.sh:129-141, 157` adds `unmapped_mismatches_pct` (`% of reads unmapped: too many mismatches`), writes `mapping_summary.tsv` via `.tmp` + `mv`, and guards `column -t ... >&2 \|\| true`. |
+| 7 | minor: no tool versions or parameters recorded | confirmed fixed | `01_RNAseq_mapping/run.sh:145-156` atomically writes `results/run_metadata.txt` with STAR and samtools versions (using SIGPIPE-safe `{ samtools --version \|\| true; } \| head -1`), thread/job settings, `SA_NBASES`, junction filter, pass-2 options, index `genomeParameters.txt` lines, and library list. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. `01_RNAseq_mapping/run.sh` passes `bash -n`, no STAR or samtools alignment/merging parameter changed, and re-running the fixed script after completion skips index generation, pass 1, junction pooling, pass 2, and merging, refreshing only `results/mapping_summary.tsv`, `results/logs/`, `results/sj_pass1_count.txt`, and `results/run_metadata.txt`.
+
+## Response to audit — 2026-12-21
+
+Fixes applied by the builder to `01_RNAseq_mapping/run.sh`; each finding was checked against the code first. STAR mapping is running on the box with the pre-audit script and will not be re-run, so no STAR parameter was changed: the fixes are robustness and reporting only.
+
+| # | Finding (short) | Disposition | What was changed (file) | Why |
+|---|---|---|---|---|
+| 1 | major: pass-1 junctions pooled by glob; empty `sj_pass1.tab` not caught | fixed | `run.sh` step 3: concatenates `$W/pass1/${l}_SJ.out.tab` for each sample-sheet library only (dies if one is missing); dies if the filtered list is empty, before it is moved into place. | Confirmed. On the box `pass1/` holds only the 12 sheet libraries, and the pooled list has 204,690 junctions, so the completed run is unaffected. |
+| 2 | minor: `LIBS` may be empty; only `_R2` checked | fixed | `run.sh`: dies if no RNA libraries; both `_R1` and `_R2` checked (only for libraries not yet aligned, so the summary-only re-run does not need the reads). | Confirmed. |
+| 3 | minor: `--genomeChrBinNbits` left at 18 (STAR suggests 16 for 4,846 scaffolds); index stderr not captured | declined (bin bits); fixed (log) | `run.sh`: `genomeGenerate` stderr also goes to `$W/index.log`. No parameter change. | The index is built and the pass-2 run that uses it is in progress; it fits in RAM on the box. Changing it would mean re-indexing and re-mapping for a memory saving only (alignments do not depend on it). |
+| 4 | minor: `--alignIntronMax` unbounded, no intron-length filter on pooled junctions | declined | none (STAR defaults recorded in `results/run_metadata.txt`) | Measured on the box: 204,690 pass-1 junctions; 1,869 > 20 kb, 150 > 100 kb, 12 > 300 kb. A 200 kb cap would touch about 0.07% of junctions, not worth re-mapping. Stage 02 gene models can be checked for the few very long introns instead. |
+| 5 | minor: skip guards check only `.bai` (`merged.bam` likewise) | fixed | `run.sh`: a library is done only when its `.bam` and `.bai` exist (`lib_done`); same for `merged.bam(.bai)`. Pass 1 is skipped once `sj_pass1.tab` exists. If `$W/star/` was cleaned, the summary reads `Log.final.out` from the copy in `results/logs/`. | Confirmed. The box outputs have both files, so a re-run skips all alignment work (tested with STAR/samtools stubs that fail if called). |
+| 6 | minor: no mismatch-unmapped column; summary not atomic; `column -t` unguarded | fixed | `run.sh`: `unmapped_mismatches_pct` (`% of reads unmapped: too many mismatches`) added after `too_many_loci_pct`; summary written to `.tmp` then renamed; `column -t ... \|\| true`. | Confirmed. No other script reads `mapping_summary.tsv`. |
+| 7 | minor: no tool versions or parameters recorded | fixed | `run.sh`: `results/run_metadata.txt` (temp + rename): `STAR --version`, `samtools --version`, `THREADS`, `JOBS`, threads per job, `SA_NBASES`, junction filter, pass-2 parameters, index `genomeParameters` lines, library list. | Confirmed. Written on every run, including the summary-only re-run. |
+
+**Effect on results.** The STAR index, pass-1 junctions, `sj_pass1.tab` and the per-library and merged BAMs come from the pre-audit script and are unaffected: no STAR or samtools parameter changed (finding 3's bin size and finding 4's intron cap were declined with the data above). Once the current run finishes, the fixed script is re-run once: every guard skips, and it only rewrites `results/mapping_summary.tsv` (now with the mismatch-unmapped column), `results/logs/`, `results/sj_pass1_count.txt` and the new `results/run_metadata.txt`.
+
+## First audit — 2026-12-21
+
 ## Verdict
 
 `01_RNAseq_mapping/run.sh` is scientifically sound for 2×99 bp unstranded poly-A RNA-seq on this 589 Mb genome and conforms cleanly to `docs/INTERFACES.md`: two-pass pooled junction discovery, canonical intron-motif `XS` tagging for StringTie, unique per-library `@RG` tags, `--genomeSAindexNbases 13`, and atomic moves for index, junction list, BAMs, and BAIs are all properly implemented. No critical bugs were found; there is one major issue (step 3 pools pass-1 junctions using a filesystem glob instead of `"${LIBS[@]}"` and does not guard against an empty `sj_pass1.tab`) plus several minor issues (default `--genomeChrBinNbits 18` doubling index RAM across 4,846 scaffolds, unbounded `--alignIntronMax`, unchecked empty `LIBS` / missing `_R1`, omitted mismatch-unmapped column in `mapping_summary.tsv`, unguarded `column -t`, and no per-stage version logging).
@@ -27,43 +73,3 @@
 ## Could not assess
 
 - Actual alignment rates, junction counts, intron length distribution, and RAM usage under `JOBS=4` with `--limitBAMsortRAM 12000000000` (STAR, genome, and reads are on the EC2 box, not in this local workspace).
-
-## Response to audit — 2026-12-21
-
-Fixes applied by the builder to `01_RNAseq_mapping/run.sh`; each finding was checked against the code first. STAR mapping is running on the box with the pre-audit script and will not be re-run, so no STAR parameter was changed: the fixes are robustness and reporting only.
-
-| # | Finding (short) | Disposition | What was changed (file) | Why |
-|---|---|---|---|---|
-| 1 | major: pass-1 junctions pooled by glob; empty `sj_pass1.tab` not caught | fixed | `run.sh` step 3: concatenates `$W/pass1/${l}_SJ.out.tab` for each sample-sheet library only (dies if one is missing); dies if the filtered list is empty, before it is moved into place. | Confirmed. On the box `pass1/` holds only the 12 sheet libraries, and the pooled list has 204,690 junctions, so the completed run is unaffected. |
-| 2 | minor: `LIBS` may be empty; only `_R2` checked | fixed | `run.sh`: dies if no RNA libraries; both `_R1` and `_R2` checked (only for libraries not yet aligned, so the summary-only re-run does not need the reads). | Confirmed. |
-| 3 | minor: `--genomeChrBinNbits` left at 18 (STAR suggests 16 for 4,846 scaffolds); index stderr not captured | declined (bin bits); fixed (log) | `run.sh`: `genomeGenerate` stderr also goes to `$W/index.log`. No parameter change. | The index is built and the pass-2 run that uses it is in progress; it fits in RAM on the box. Changing it would mean re-indexing and re-mapping for a memory saving only (alignments do not depend on it). |
-| 4 | minor: `--alignIntronMax` unbounded, no intron-length filter on pooled junctions | declined | none (STAR defaults recorded in `results/run_metadata.txt`) | Measured on the box: 204,690 pass-1 junctions; 1,869 > 20 kb, 150 > 100 kb, 12 > 300 kb. A 200 kb cap would touch about 0.07% of junctions, not worth re-mapping. Stage 02 gene models can be checked for the few very long introns instead. |
-| 5 | minor: skip guards check only `.bai` (`merged.bam` likewise) | fixed | `run.sh`: a library is done only when its `.bam` and `.bai` exist (`lib_done`); same for `merged.bam(.bai)`. Pass 1 is skipped once `sj_pass1.tab` exists. If `$W/star/` was cleaned, the summary reads `Log.final.out` from the copy in `results/logs/`. | Confirmed. The box outputs have both files, so a re-run skips all alignment work (tested with STAR/samtools stubs that fail if called). |
-| 6 | minor: no mismatch-unmapped column; summary not atomic; `column -t` unguarded | fixed | `run.sh`: `unmapped_mismatches_pct` (`% of reads unmapped: too many mismatches`) added after `too_many_loci_pct`; summary written to `.tmp` then renamed; `column -t ... \|\| true`. | Confirmed. No other script reads `mapping_summary.tsv`. |
-| 7 | minor: no tool versions or parameters recorded | fixed | `run.sh`: `results/run_metadata.txt` (temp + rename): `STAR --version`, `samtools --version`, `THREADS`, `JOBS`, threads per job, `SA_NBASES`, junction filter, pass-2 parameters, index `genomeParameters` lines, library list. | Confirmed. Written on every run, including the summary-only re-run. |
-
-**Effect on results.** The STAR index, pass-1 junctions, `sj_pass1.tab` and the per-library and merged BAMs come from the pre-audit script and are unaffected: no STAR or samtools parameter changed (finding 3's bin size and finding 4's intron cap were declined with the data above). Once the current run finishes, the fixed script is re-run once: every guard skips, and it only rewrites `results/mapping_summary.tsv` (now with the mismatch-unmapped column), `results/logs/`, `results/sj_pass1_count.txt` and the new `results/run_metadata.txt`.
-
-## Confirmation - 2026-12-21 - round 1
-
-VERDICT: ALL CLEAR
-
-### Judgement of earlier findings
-
-| # | Earlier finding (short) | Judgement | Reason |
-|---|---|---|---|
-| 1 | major: pass-1 junctions pooled by glob; empty `sj_pass1.tab` not caught | confirmed fixed | `01_RNAseq_mapping/run.sh:74-83` iterates strictly over `"${LIBS[@]}"`, dies if any `${l}_SJ.out.tab` is missing (propagated from the pipeline under `set -euo pipefail`), and checks `[ -s "$W/sj_pass1.tab.tmp" ]` before moving into place. Committed `01_RNAseq_mapping/results/sj_pass1_count.txt` confirms 204,690 junctions. |
-| 2 | minor: `LIBS` may be empty; only `_R2` checked | confirmed fixed | `01_RNAseq_mapping/run.sh:32` dies if `${#LIBS[@]} == 0`; lines 35–40 check both `R1` and `R2` for libraries not yet aligned (`lib_done`). |
-| 3 | minor: `--genomeChrBinNbits` left at 18; index stderr not captured | confirmed fixed (log); decline accepted (bin bits) | `01_RNAseq_mapping/run.sh:49` redirects both stdout and stderr to `$W/index.log` (`> "$W/index.log" 2>&1`). Leaving `--genomeChrBinNbits` at 18 is justified: it affects index RAM padding only, not alignments, and the index already fits in RAM on the box. |
-| 4 | minor: `--alignIntronMax` unbounded, no intron-length filter on pooled junctions | decline accepted | Measured pass-1 counts (`150 > 100 kb`, `12 > 300 kb` out of `204,690` junctions, i.e. `< 0.07%` above 200 kb) do not warrant re-mapping; inspecting stage 02 gene models for rare ultra-long introns is faster and sufficient. |
-| 5 | minor: skip guards check only `.bai` (`merged.bam` likewise) | confirmed fixed | `01_RNAseq_mapping/run.sh:33, 65, 89, 110, 122-127` require both `.bam` and `.bai` for per-library and merged BAMs, skip pass 1 once `sj_pass1.tab` exists, and fall back to `results/logs/${l}.Log.final.out` in `final_log()` if `$W/star/` was cleaned. |
-| 6 | minor: no mismatch-unmapped column; summary not atomic; `column -t` unguarded | confirmed fixed | `01_RNAseq_mapping/run.sh:129-141, 157` adds `unmapped_mismatches_pct` (`% of reads unmapped: too many mismatches`), writes `mapping_summary.tsv` via `.tmp` + `mv`, and guards `column -t ... >&2 \|\| true`. |
-| 7 | minor: no tool versions or parameters recorded | confirmed fixed | `01_RNAseq_mapping/run.sh:145-156` atomically writes `results/run_metadata.txt` with STAR and samtools versions (using SIGPIPE-safe `{ samtools --version \|\| true; } \| head -1`), thread/job settings, `SA_NBASES`, junction filter, pass-2 options, index `genomeParameters.txt` lines, and library list. |
-
-### New findings
-
-None.
-
-### Verification of "Effect on results"
-
-Accurate. `01_RNAseq_mapping/run.sh` passes `bash -n`, no STAR or samtools alignment/merging parameter changed, and re-running the fixed script after completion skips index generation, pass 1, junction pooling, pass 2, and merging, refreshing only `results/mapping_summary.tsv`, `results/logs/`, `results/sj_pass1_count.txt`, and `results/run_metadata.txt`.

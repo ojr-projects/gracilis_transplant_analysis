@@ -11,7 +11,11 @@ Re-analysis of the *Amynthas gracilis* Azores transplant experiment from raw rea
 - Stage directories are numbered in pipeline order (`00_setup` … `12_functional_enrichment`). Each has a README recording the commands, versions and parameters actually run.
 - Library labels come only from `00_setup/sample_sheet.tsv`.
 - Contrast orientation is Table 1 everywhere: log2FC = group A over group B.
-- External code audit: as soon as a stage starts being run, give Oliver a prompt for an external model to audit that stage's code. The prompt asks the auditor to write its log to `<stage>/CODE_AUDIT.md` and not to change code. Never wait for an audit before proceeding; act on its findings when the log appears. After acting, append a dated `## Response to audit` entry to the same `CODE_AUDIT.md` (auditor's text left untouched): one row per finding with disposition (fixed / declined / not applicable), what was changed, and why, plus the effect on results already produced. Then tell Oliver the stage is ready for confirmation: a fresh external model verifies the fixes and appends a top-level `## Confirmation` entry to the same file, either ALL CLEAR or a list of further fixes (which start another round). A stage's results are final only once its log ends in ALL CLEAR. Every stage gets this treatment.
+- External code audit, every stage. Log is `<stage>/CODE_AUDIT.md`, **newest entry at the top** so a reader sees the current verdict first. Layout: title, a `**Status: ...**` line, then entries newest first, with the first audit at the bottom under `## First audit`. Never edit the text of an existing entry; update only the Status line.
+  1. As soon as a stage starts being run, give Oliver a prompt for an external model to audit it. Never wait for an audit before proceeding.
+  2. When the audit is back, act on it and insert a dated `## Response to audit` entry at the top: one row per finding with disposition (fixed / declined / not applicable), what was changed, and why, plus the effect on results already produced. Any later code change to a stage gets a `## Change after response` entry.
+  3. Tell Oliver the stage is ready for confirmation. A fresh external model verifies and inserts a `## Confirmation` entry at the top: ALL CLEAR, or further fixes (another round).
+  4. A stage's results are final only once its Status is ALL CLEAR.
 - Bulk outputs (reads, BAMs, indexes) stay on the box. Commit scripts, environment specs, small result tables, logs and figures.
 
 ## Compute

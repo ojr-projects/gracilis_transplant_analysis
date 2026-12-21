@@ -1,5 +1,31 @@
 # Code Audit: 07_miRNA_counts
 
+**Status: fixes applied, awaiting confirmation audit**
+
+_Entries are newest first. The first audit is at the bottom._
+
+## Response to audit — 2026-12-21
+
+Every finding was first checked against the code. All were confirmed.
+
+| # | Finding (short) | Disposition | What was changed (file) | Why |
+|---|---|---|---|---|
+| 1 | major: map rows not validated against `mirnas.fa` (extra ids absorb reads, missing ids give silent zeros); duplicate ids unchecked | fixed | `count_mirnas.py`: new `check_arms()` exits with an error if `mirnas.fa` has duplicate ids, or if the map has ids not in `mirnas.fa`, curated miRNAs not in the map, or precursors not in `precursors.fa`. The old warning-only path was removed. Unit test `Validation.test_map_must_match_mirnas`. | Confirmed. A silent mismatch would distort counts without any error. |
+| 2 | major: `Pool()` relies on the default `fork` start method to share `EXACT`/`MM`; spawn/forkserver would give silent all-zero counts | fixed | `count_mirnas.py`: `multiprocessing.get_context("fork").Pool(...)`; `count_library` raises if `EXACT` is empty. Unit test `test_worker_refuses_empty_keys`. | Confirmed. Python 3.14 changes the Linux default to forkserver, which would produce silent zeros with exit 0. |
+| 3 | minor: `docs/INTERFACES.md` does not declare `precursors.fa` / `mature_precursor_map.tsv` as stage-05 outputs | declined here, forwarded | none in this stage. `docs/INTERFACES.md` is maintained by the lead and is outside this stage's write scope; flagged to the lead. | The finding is valid, but it is documentation only: both files exist and are used. |
+| 4 | minor: `build_keys` clamps bad coordinates silently; no check for an empty library list; no U→T on FASTQ reads | fixed (first two) / declined (third) | `count_mirnas.py`: `build_keys` raises `ValueError` unless `1 ≤ start ≤ end ≤ len(precursor)`; `main` exits if the sample sheet has no miRNA libraries. Unit test `test_bad_coordinates`. | Silent clamping could hide a 0-based or reversed map. U→T was declined: Illumina FASTQ is DNA, and a read with any non-ACGT base is already excluded by the `^[ACGT]+$` check, so it cannot be miscounted. |
+| 5 | minor: `run.sh` has no skip guard, calls bare `micromamba`, and does not record parameters in a structured file | fixed (env, provenance) / declined (skip guard) | `run.sh` sources `00_setup/lib.sh`, calls `wait_env mirna` and uses `mrun`. New `--out-inputs results/inputs.tsv` records the md5 of `mirnas.fa`, `precursors.fa`, `mature_precursor_map.tsv` and the sample sheet, `n_mirnas`, the library list and `up`/`down`/`min_len`/`mismatches`. No skip guard, on purpose (comment in `run.sh`). | The run takes minutes. Always recomputing means counts can never be stale against a regenerated miRNA set, which a skip guard would risk. `inputs.tsv` ties the counts to the exact miRNA set they came from. |
+
+**Effect on results.** Re-running stage 07 with the fixed code should give byte-identical `mirna_counts.tsv` and `assignment_summary.tsv` (40–52 % of trimmed reads assigned to the 830 curated miRNAs), as long as the stage-05 inputs are unchanged. This was checked locally on the committed `05_miRNA_prediction/results/{mirnas.fa,precursors.fa,mature_precursor_map.tsv}`:
+- The map covers exactly the 830 miRNAs (993 arm–locus rows, no extra or missing ids, all precursors present).
+- All coordinates pass the new bounds check.
+- `build_keys` reproduces the 21,139 exact keys (401 shared) and 1,348,610 1-mismatch keys reported in `results/run.log`.
+- The completed run used fork (its counts are non-zero).
+
+So none of the fixes changes the lookup. The only new output is `results/inputs.tsv`. The pending stage-05 re-merge and re-curation (survey columns) does not change `mirnas.fa`: the miRDeep2 probability column is reported but never used for selection. If `mirnas.fa` does change, `inputs.tsv` will show it.
+
+## First audit — 2026-12-21
+
 ## Verdict
 
 `count_mirnas.py` is a clean, deterministic, well-tested replacement for `quantifier.pl`: collapsing each library to unique sequences and looking up `EXACT` before `MM` guarantees that a read can never be counted twice, identical mature sequences from multiple precursor loci map to a single miRNA ID and are counted once, ambiguous reads at either level are consistently excluded and tallied, output columns are tied directly to library IDs in `sample_sheet.tsv` order, and all 5 unit tests pass. There are **two major issues** to fix before production use: `arms` loaded from `mature_precursor_map.tsv` are neither filtered to `mirnas.fa` nor required to cover every curated miRNA (so an extra row in the map silently steals reads or creates spurious ambiguity while disappearing from `mirna_counts.tsv`, and a missing curated miRNA silently gets all zeros), and `Pool(...)` relies implicitly on the `fork` start method to share module globals `EXACT`/`MM` without asserting `EXACT` is populated (which would silently emit all-zero counts on any non-fork Python runtime).
@@ -26,23 +52,3 @@
 ## Could not assess
 
 - Actual assignment rate, ambiguity rate among closely related annelid miRNA paralogs, memory footprint of `EXACT`/`MM` dictionaries on the full curated miRNA set, and agreement with `05_miRNA_prediction/results/mature_precursor_map.tsv` (stage 05 outputs and trimmed miRNA FASTQs are not present locally).
-
-## Response to audit — 2026-12-21
-
-Every finding was first checked against the code. All were confirmed.
-
-| # | Finding (short) | Disposition | What was changed (file) | Why |
-|---|---|---|---|---|
-| 1 | major: map rows not validated against `mirnas.fa` (extra ids absorb reads, missing ids give silent zeros); duplicate ids unchecked | fixed | `count_mirnas.py`: new `check_arms()` exits with an error if `mirnas.fa` has duplicate ids, or if the map has ids not in `mirnas.fa`, curated miRNAs not in the map, or precursors not in `precursors.fa`. The old warning-only path was removed. Unit test `Validation.test_map_must_match_mirnas`. | Confirmed. A silent mismatch would distort counts without any error. |
-| 2 | major: `Pool()` relies on the default `fork` start method to share `EXACT`/`MM`; spawn/forkserver would give silent all-zero counts | fixed | `count_mirnas.py`: `multiprocessing.get_context("fork").Pool(...)`; `count_library` raises if `EXACT` is empty. Unit test `test_worker_refuses_empty_keys`. | Confirmed. Python 3.14 changes the Linux default to forkserver, which would produce silent zeros with exit 0. |
-| 3 | minor: `docs/INTERFACES.md` does not declare `precursors.fa` / `mature_precursor_map.tsv` as stage-05 outputs | declined here, forwarded | none in this stage. `docs/INTERFACES.md` is maintained by the lead and is outside this stage's write scope; flagged to the lead. | The finding is valid, but it is documentation only: both files exist and are used. |
-| 4 | minor: `build_keys` clamps bad coordinates silently; no check for an empty library list; no U→T on FASTQ reads | fixed (first two) / declined (third) | `count_mirnas.py`: `build_keys` raises `ValueError` unless `1 ≤ start ≤ end ≤ len(precursor)`; `main` exits if the sample sheet has no miRNA libraries. Unit test `test_bad_coordinates`. | Silent clamping could hide a 0-based or reversed map. U→T was declined: Illumina FASTQ is DNA, and a read with any non-ACGT base is already excluded by the `^[ACGT]+$` check, so it cannot be miscounted. |
-| 5 | minor: `run.sh` has no skip guard, calls bare `micromamba`, and does not record parameters in a structured file | fixed (env, provenance) / declined (skip guard) | `run.sh` sources `00_setup/lib.sh`, calls `wait_env mirna` and uses `mrun`. New `--out-inputs results/inputs.tsv` records the md5 of `mirnas.fa`, `precursors.fa`, `mature_precursor_map.tsv` and the sample sheet, `n_mirnas`, the library list and `up`/`down`/`min_len`/`mismatches`. No skip guard, on purpose (comment in `run.sh`). | The run takes minutes. Always recomputing means counts can never be stale against a regenerated miRNA set, which a skip guard would risk. `inputs.tsv` ties the counts to the exact miRNA set they came from. |
-
-**Effect on results.** Re-running stage 07 with the fixed code should give byte-identical `mirna_counts.tsv` and `assignment_summary.tsv` (40–52 % of trimmed reads assigned to the 830 curated miRNAs), as long as the stage-05 inputs are unchanged. This was checked locally on the committed `05_miRNA_prediction/results/{mirnas.fa,precursors.fa,mature_precursor_map.tsv}`:
-- The map covers exactly the 830 miRNAs (993 arm–locus rows, no extra or missing ids, all precursors present).
-- All coordinates pass the new bounds check.
-- `build_keys` reproduces the 21,139 exact keys (401 shared) and 1,348,610 1-mismatch keys reported in `results/run.log`.
-- The completed run used fork (its counts are non-zero).
-
-So none of the fixes changes the lookup. The only new output is `results/inputs.tsv`. The pending stage-05 re-merge and re-curation (survey columns) does not change `mirnas.fa`: the miRDeep2 probability column is reported but never used for selection. If `mirnas.fa` does change, `inputs.tsv` will show it.
