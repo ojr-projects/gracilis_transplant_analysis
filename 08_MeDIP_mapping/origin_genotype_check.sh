@@ -56,7 +56,7 @@ rna_chunk() {
 export -f rna_chunk
 if [ ! -s "$W/sites_alleles.tsv" ]; then
   log "RNA SNP calling on $(ls "$W"/chunks/*.bed | wc -l) chunks"
-  ls "$W"/chunks/*.bed | xargs -P "$THREADS" -I{} bash -c 'rna_chunk "$1"' _ {}
+  ls "$W"/chunks/*.bed | xargs -r -P "$THREADS" -I{} bash -c 'set -euo pipefail; rna_chunk "$1"' _ {}
   cat "$W"/rna/*.tsv > "$W/rna_calls.tsv"
   python -I "$HERE/genotype_check.py" select "$W/rna_calls.tsv" "$SHEET" "$W" | tee "$W/select.log"
 fi
@@ -74,7 +74,7 @@ medip_chunk() {
 export -f medip_chunk
 if [ ! -s "$W/medip_calls.tsv" ]; then
   log "MeDIP allele counts at $(wc -l < "$W/sites.tsv") sites"
-  ls "$W"/chunks/*.bed | xargs -P "$THREADS" -I{} bash -c 'medip_chunk "$1"' _ {}
+  ls "$W"/chunks/*.bed | xargs -r -P "$THREADS" -I{} bash -c 'set -euo pipefail; medip_chunk "$1"' _ {}
   cat "$W"/medip/*.tsv > "$W/medip_calls.tsv.tmp" && mv "$W/medip_calls.tsv.tmp" "$W/medip_calls.tsv"
 fi
 

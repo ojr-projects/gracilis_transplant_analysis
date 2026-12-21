@@ -37,7 +37,7 @@ if [ ! -s "$IDX/SA" ] || [ ! -s "$IDX/genomeParameters.txt" ]; then
   rm -rf "$IDX" "$IDX.tmp"; mkdir -p "$IDX.tmp"
   # genomeSAindexNbases = min(14, log2(589e6)/2 - 1) = 13; 14 risks a segfault
   STAR --runMode genomeGenerate --runThreadN "$THREADS" --genomeDir "$IDX.tmp" \
-       --genomeFastaFiles "$GENOME" --genomeSAindexNbases 13 \
+       --genomeFastaFiles "$GENOME" --genomeSAindexNbases "${SA_NBASES:-13}" \
        --outFileNamePrefix "$W/index_" > "$W/index.log"
   mv "$IDX.tmp" "$IDX"
 fi
@@ -55,7 +55,7 @@ pass1() {
 }
 export -f pass1
 log "pass 1: ${#LIBS[@]} libraries, $JOBS x $TPJ threads"
-printf '%s\n' "${LIBS[@]}" | xargs -P "$JOBS" -I{} bash -c 'pass1 "$1"' _ {}
+printf '%s\n' "${LIBS[@]}" | xargs -r -P "$JOBS" -I{} bash -c 'set -euo pipefail; pass1 "$1"' _ {}
 
 # 3. pooled junctions --------------------------------------------------------------------
 # no annotation, so: canonical/semi-canonical motif, >= 3 uniquely mapped reads in >= 2
@@ -89,7 +89,7 @@ pass2() {
 }
 export -f pass2
 log "pass 2: ${#LIBS[@]} libraries, $JOBS x $TPJ threads"
-printf '%s\n' "${LIBS[@]}" | xargs -P "$JOBS" -I{} bash -c 'pass2 "$1"' _ {}
+printf '%s\n' "${LIBS[@]}" | xargs -r -P "$JOBS" -I{} bash -c 'set -euo pipefail; pass2 "$1"' _ {}
 
 # 5. merged BAM for gene calling ----------------------------------------------------------
 if [ ! -s "$W/merged.bam.bai" ]; then

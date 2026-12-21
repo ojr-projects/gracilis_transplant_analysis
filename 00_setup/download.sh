@@ -69,7 +69,7 @@ if [ "$n" -gt 0 ]; then
   log "downloading $n read files, $JOBS at a time"
   # shellcheck disable=SC2016
   tr '\t' '\n' < "$GRAC_WORK/logs/download_jobs.tsv" \
-    | xargs -d '\n' -n 3 -P "$JOBS" bash -c 'fetch "$1" "$2" "$3"' _ \
+    | xargs -r -d '\n' -n 3 -P "$JOBS" bash -c 'set -euo pipefail; fetch "$1" "$2" "$3"' _ \
     || die "some downloads failed; re-run to resume"
 fi
 

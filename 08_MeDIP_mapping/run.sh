@@ -54,13 +54,13 @@ map_one() {
 }
 export -f map_one
 log "mapping ${#LIBS[@]} libraries, $JOBS x $TPJ threads"
-printf '%s\n' "${LIBS[@]}" | xargs -P "$JOBS" -I{} bash -c 'map_one "$1"' _ {}
+printf '%s\n' "${LIBS[@]}" | xargs -r -P "$JOBS" -I{} bash -c 'set -euo pipefail; map_one "$1"' _ {}
 
 # 3. fragment length
 FL="$W/fragment_length.tsv"
 if [ ! -s "$FL" ]; then
   log "strand cross-correlation"
-  printf '%s\n' "${LIBS[@]}" | xargs -P "$JOBS" -I{} bash -c \
+  printf '%s\n' "${LIBS[@]}" | xargs -r -P "$JOBS" -I{} bash -c \
     'CC_CURVE="$W/logs/$1.cc.tsv" python -I "$HERE/fraglen.py" "$W/bam/$1.bam" > "$W/logs/$1.fraglen"' _ {}
   med=$(for l in "${LIBS[@]}"; do [ "$l" = MeDIP_Input ] || cat "$W/logs/$l.fraglen"; done \
         | awk '$10 == "ok" {print $2}' | sort -n | awk '{a[NR] = $1} END {if (NR) print a[int((NR + 1) / 2)]; else print 200}')
@@ -80,13 +80,13 @@ bw_one() {
   local l=$1 o="$W/bw/$1.cpm.bw"
   [ -s "$o" ] && return 0
   bamCoverage -b "$W/bam/$l.bam" -o "$o.tmp.bw" -p "$TPJ" --binSize "$BW_BINSIZE" \
-    --normalizeUsing CPM --extendReads "$EXT" --ignoreDuplicates --samFlagExclude 1024 --minMappingQuality 10 \
+    --normalizeUsing CPM --extendReads "$EXT" --samFlagExclude 1024 --minMappingQuality 10 \
     > "$W/logs/$l.bamCoverage.log" 2>&1
   mv "$o.tmp.bw" "$o"
   log "bigwig $l"
 }
 export -f bw_one
-printf '%s\n' "${LIBS[@]}" | xargs -P "$JOBS" -I{} bash -c 'bw_one "$1"' _ {}
+printf '%s\n' "${LIBS[@]}" | xargs -r -P "$JOBS" -I{} bash -c 'set -euo pipefail; bw_one "$1"' _ {}
 
 # 5. summary
 {

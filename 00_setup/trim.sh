@@ -80,7 +80,7 @@ fi
 
 log "trimming $(wc -l < "$jobs_file") libraries, $JOBS at a time x $PER_JOB threads"
 # shellcheck disable=SC2016
-tr '\t' '\n' < "$jobs_file" | xargs -d '\n' -n 3 -P "$JOBS" bash -c 'trim_one "$1" "$2" "$3"' _
+tr '\t' '\n' < "$jobs_file" | xargs -r -d '\n' -n 3 -P "$JOBS" bash -c 'set -euo pipefail; trim_one "$1" "$2" "$3"' _
 
 # summary table over every report present
 mrun map python -I - "$REP" "$RES/trim_summary.tsv" <<'EOF'
