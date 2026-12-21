@@ -1,8 +1,28 @@
 # Code Audit: 08_MeDIP_mapping
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 2
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response change
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| Change after response (2026-12-21) | New step 4b (`bw_dk_one`) in `08_MeDIP_mapping/run.sh:134-150` writing duplicates-kept sensitivity bigWigs `$GRAC_WORK/08/bw_dupkept/{library}.cpm.bw` | confirmed sound | `bw_dk_one` uses the exact step-4 `bamCoverage` invocation without `--samFlagExclude 1024` (retaining `--binSize "$BW_BINSIZE" --normalizeUsing CPM --extendReads "$EXT" --minMappingQuality 10`), writes into isolated `$W/bw_dupkept/` with atomic `.tmp.bw` + `mv`, separate log `$W/logs/$l.bamCoverage_dupkept.log`, and matching `.cpm.bw.ext` sidecar regeneration guard; all referenced variables (`W`, `TPJ`, `BW_BINSIZE`, `EXT`) are exported; primary `$W/bw/` tracks are untouched; matches stage 09's expected paths (`09_methylome_models/run.sh:53, 88-93`); `bash -n` passes. |
+
+### New findings
+
+| Severity | File & line | What is wrong | Concrete consequence | Suggested fix |
+|---|---|---|---|---|
+| minor | `08_MeDIP_mapping/run.sh:165-179` | `results/run_metadata.txt` logs only the step-4 primary `bamCoverage` command and does not note step 4b (`bw_dupkept`). | Provenance omission only; cannot affect results (`README.md` documents step 4b). | Append a `bamCoverage_dupkept` line to `results/run_metadata.txt` if `run.sh` is touched again. |
+
+### Verification of "Effect on results"
+
+Accurate. Primary BAMs, `fragment_length.tsv`, and `$GRAC_WORK/08/bw/*.cpm.bw` are unaffected; step 4b adds only the separate `$GRAC_WORK/08/bw_dupkept/*.cpm.bw` sensitivity tracks for stage 09.
 
 ## Confirmation - 2026-12-21 - round 1
 

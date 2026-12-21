@@ -1,8 +1,30 @@
 # Code Audit: 07_miRNA_counts
 
-**Status: fixes applied, awaiting confirmation audit**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major: map rows not validated against `mirnas.fa`; duplicate IDs unchecked | confirmed fixed | `07_miRNA_counts/count_mirnas.py:131-141, 176` (`check_arms`) exits with an error on duplicate `mirnas.fa` IDs, extra map IDs, unmapped curated miRNAs, or unknown precursors; verified by `Validation.test_map_must_match_mirnas`. |
+| 2 | major: `Pool()` relies implicitly on `fork` start method | confirmed fixed | `07_miRNA_counts/count_mirnas.py:92-93, 190-191` explicitly uses `multiprocessing.get_context("fork").Pool(...)` and raises `RuntimeError` in `count_library` if `EXACT` is empty; verified by `Validation.test_worker_refuses_empty_keys`. |
+| 3 | minor: `docs/INTERFACES.md` omits `precursors.fa` / `mature_precursor_map.tsv` | decline accepted | Documentation-only item outside stage 07's directory; both files exist in `05_miRNA_prediction/results/` and are verified by checksum in `07_miRNA_counts/results/inputs.tsv`. |
+| 4 | minor: `build_keys` clamps bad coordinates silently; empty library list unchecked; no U→T on FASTQ reads | confirmed fixed (first two); decline accepted (third) | `07_miRNA_counts/count_mirnas.py:61-62, 183-184` raises `ValueError` unless `1 <= s1 <= e1 <= len(p)` (verified by `test_bad_coordinates`) and exits if no miRNA libraries exist in the sheet. Declining U→T on Illumina DNA FASTQs is acceptable because `^[ACGT]+$` already skips non-ACGT reads rather than miscounting them. |
+| 5 | minor: no skip guard, bare `micromamba`, parameters not in structured file | confirmed fixed (env, provenance); decline accepted (skip guard) | `07_miRNA_counts/run.sh:12, 21-27` sources `00_setup/lib.sh`, calls `wait_env mirna`, uses `mrun`, and writes `results/inputs.tsv` (MD5s of `mirnas.fa`, `precursors.fa`, `mature_precursor_map.tsv`, `sample_sheet.tsv`, `n_mirnas`, libraries, parameters). Always recomputing (~2–4 min) avoids stale counts if stage 05 regenerates `mirnas.fa`. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. All 8 unit tests in `07_miRNA_counts/tests/test_count.py` pass locally and `run.sh` passes `bash -n`. Committed `results/inputs.tsv` confirms stage 07 has already been run with the fixed code: all four input MD5s match `05_miRNA_prediction/results/{mirnas.fa,precursors.fa,mature_precursor_map.tsv}` and `00_setup/sample_sheet.tsv`, every library's `reads_in` matches `00_setup/results/trim_summary.tsv` `reads_out`, and column sums in `results/mirna_counts.tsv` (830 miRNAs) equal `assigned` in `results/assignment_summary.tsv` across all 12 libraries.
 
 ## Response to audit — 2026-12-21
 

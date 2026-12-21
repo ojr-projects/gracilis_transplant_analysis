@@ -1,8 +1,36 @@
 # Code Audit: 04_RNAseq_counts_isoforms
 
-**Status: fixes applied, awaiting confirmation audit**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major: `quant_one` under `xargs bash -c` without `set -e`; partial `$o` not cleared | confirmed fixed | `04_RNAseq_counts_isoforms/run.sh:139-153` sets `set -euo pipefail` inside `quant_one` and its `xargs bash -c` wrapper, clears both `$o` and `$o.tmp` after the skip guard, asserts `[ -s "$o.tmp/quant.sf" ]` before `mv`, and exports all variables/helpers used in the subshell (`mrun`, `IDX`, `QD`, `W`, `GRAC_DATA`, `QT`). |
+| 2 | major: `annotation_tag.txt` written before salmon; `SKIP_SALMON=1` leaves stale provisional isoform tables | confirmed fixed | `04_RNAseq_counts_isoforms/run.sh:38-44, 105-114, 161` deletes `annotation_tag.txt` at start, removes all six stage outputs in `results/` whenever `OLDTAG != TAG`, and writes `annotation_tag.txt` atomically last via `finish()` only after verifying every requested output exists. |
+| 3 | major: salmon index path does not distinguish `SALMON_DECOY=0/1` | confirmed fixed | `04_RNAseq_counts_isoforms/run.sh:118-119, 155` keys both `IDX=$W/salmon/index_decoy$SALMON_DECOY` and `QD=$W/salmon/quant_decoy$SALMON_DECOY` on `SALMON_DECOY` and records the setting in `results/versions.txt`. |
+| 4 | minor: bare `micromamba`, no `lib.sh`/`wait_env`; reshape runs in `annot` | confirmed fixed | `04_RNAseq_counts_isoforms/run.sh:22, 35, 57, 78, 144` sources `00_setup/lib.sh`, uses `mrun` and `wait_env map` (plus `annot` only when `SKIP_SALMON != 1`), and runs the featureCounts reshape in `map`. |
+| 5a | minor: `featureCounts -T` > 64 fails | confirmed fixed | `04_RNAseq_counts_isoforms/run.sh:71` clamps `-T "$(( THREADS > 64 ? 64 : THREADS ))"`. |
+| 5b | minor: `[:-4]` instead of `removesuffix(".bam")` | decline accepted | Every BAM path is constructed by `run.sh:65` as `$GRAC_WORK/01/bam/$l.bam` and line 84 immediately asserts `got == libs`, so silent mislabelling is impossible. |
+| 5c | minor: summary columns renamed without checking order | confirmed fixed | `04_RNAseq_counts_isoforms/run.sh:91-92` asserts `sgot == libs` before renaming `.summary` columns. |
+| 5d | minor: `rna_counts.summary.tsv` written non-atomically | confirmed fixed | `04_RNAseq_counts_isoforms/run.sh:98-99` writes via `.tmp` + `os.replace`. |
+| 6a | minor: overall dominant uses mean fraction, per-group dominant uses summed TPM | decline accepted | Documented clearly in `04_RNAseq_counts_isoforms/isoform_tables.py:14-17` and `README.md:36`; `dominant_differs_between_groups` compares only per-group calls under a single consistent rule. |
+| 6b | minor: non-atomic writes; sort by `gene_id` only | confirmed fixed | `04_RNAseq_counts_isoforms/isoform_tables.py:36-39, 74, 98-101` writes all three tables via `.tmp` + `os.replace`, sorts `isoform_fractions.tsv` by `["gene_id", "transcript_id"]`, and asserts `len(rates) == len(libs)` so missing `meta_info.json` cannot produce a silently short table. |
+| 7 | minor: trimmed FASTQs not checked upfront; tool versions not saved | confirmed fixed | `04_RNAseq_counts_isoforms/run.sh:52-56, 103, 154-155` checks all 24 trimmed FASTQs before index build unless `SKIP_SALMON=1` and writes `featureCounts` and `salmon` versions + decoy setting to `results/versions.txt`. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. Stage 04 has not been run yet (no `results/` directory exists in the repo), `run.sh` passes `bash -n`, `isoform_tables.py` parses cleanly with LF line endings, and no `featureCounts` or `salmon` quantification parameters changed.
 
 ## Response to audit — 2026-12-21
 

@@ -1,8 +1,36 @@
 # Code Audit: 09_methylome_models
 
-**Status: fixes applied, awaiting confirmation audit**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major: `rna_counts.tsv` used without checking stage 04's `annotation_tag.txt`; mismatched IDs give silent all-NaN deciles (`wid == 0`) | confirmed fixed | `09_methylome_models/run.sh:58-67` requires stage 04's `annotation_tag.txt` to equal `$TAG` before passing `--rna-counts` (unless `NO_DECILES=1`); `renoo2.py:453-455, 470-473` exits if `< 90%` of feature genes match `expr` and skips with a warning if `wid == 0`. Covered by `tests/test_renoo2.py:271-276, 344-347`. |
+| 2 | major: `cpg_oe_profile.tsv` averages per-gene ratios with `N_C*N_G = 0` dropped, inflating short-bin o/e | confirmed fixed | `09_methylome_models/renoo2.py:254, 280-282, 289-300, 320-331, 611-635, 773` accumulates per-bin `sum_C`, `sum_G`, `sum_CpG`, `sum_len`, and `n_genes` across all feature-bearing genes into `cpg_bin_sums.tsv`, computes pooled `sum(N_CpG) * sum(len) / (sum(N_C) * sum(N_G))` as `cpg_oe` (handling `promoter34` via label-inclusive `.loc[:NB - 1]`), drops the biased per-gene mean, keeps per-gene median alongside, and plots `cpg_oe`. Verified unbiased (`~1.0` on random sequence including `promoter34`) in `tests/test_renoo2.py:256-269`. |
+| 3 | minor: CpG weight on C base (1 bp shift between strands) and straddling 3′ end | decline accepted | At most a 1-bp shift / 1 boundary dinucleotide on a descriptive covariate that is not applied in any model. |
+| 4 | minor: `rank` arrays from `feature_stats` not reindexed to common gene order | confirmed fixed | `09_methylome_models/renoo2.py:348-376, 506-509` verifies identical gene sets across libraries and between `feature_stats` and `depth`, reindexing all three to the first library's gene order before extracting `rank`. |
+| 5 | minor: BED strand mismatch ignored; missing RNA libraries / `pos.any()` unguarded; `intron3p` overwritten per library | confirmed fixed | `09_methylome_models/renoo2.py:78-81` skips strand-mismatched BED pieces with a warning; lines 382–393 require all sample-sheet RNA libraries and `pos.any()`; lines 570–578 pool numerator and denominator across libraries in a group for `intron3p_occurrence`. |
+| 6 | minor: bare `micromamba`, no `LIBS` check, incomplete completeness check; non-atomic `wtsv`; no versions | confirmed fixed | `09_methylome_models/run.sh:31, 49-50, 97-102, 123-129, 146-147` sources `lib.sh`, checks `${#LIBS[@]} > 0`, verifies all six profile files per library, builds models/figures in `.tmp` dirs and swaps them in (without `promoter1k`/`promoter34` figure collisions), and writes `results/versions.txt`; `renoo2.py:494-497` writes `wtsv` via `.tmp` + `os.replace`. |
+
+### Additional changes checked
+
+- **Stale-input stamps (`profile_inputs.txt`, `cpg_inputs.txt`)**: `run.sh:70-112` fingerprints annotation tag, feature BED MD5, genome size/mtime, and each bigWig's `.ext` content, size, and mtime (dying if `.ext` is missing), guaranteeing recomputation whenever stage 08 remakes bigWigs.
+- **`dupkept` sensitivity variant, `depth_summary`, and `cmd_compare`**: `run.sh:53-55, 85-143` and `renoo2.py:642-698` cleanly separate `results/` (`primary`) and `results/dupkept/`, compute exact gene-body depth QC metrics, compare mean-depth/occurrence profiles per library and feature (`cmd_compare`), and combine `library_depth_summary.tsv` cleanly on each fresh `models` swap (verified by `test_renoo2.py` part 3).
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. Stage 09 has not been run on real data yet, `run.sh` passes `bash -n`, `renoo2.py` and `tests/test_renoo2.py` parse cleanly, and the only numerical change is the unbiased pooled `cpg_oe` in `cpg_oe_profile.tsv` (plus multi-library pooling in `intron3p`, identical for single-library groups).
 
 ## Response to audit — 2026-12-21
 

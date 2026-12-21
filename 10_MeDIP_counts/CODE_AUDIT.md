@@ -1,8 +1,37 @@
 # Code Audit: 10_MeDIP_counts
 
-**Status: fixes applied, awaiting confirmation audit**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major: missing `fragment_length.tsv` or library silently gives `FRAG_DEFAULT=0` | confirmed fixed | `10_MeDIP_counts/run.sh:45, 55-60, 75-77` removes `FRAG_DEFAULT`, requires `$FRAGTSV`, looks up `library` and `extend_used` strictly by header name, and dies on missing column, missing library, or non-positive/non-integer value. Verified by `tests/test_counts.sh:46-47`. |
+| 2 | major: settings rewritten while existing counts reused without checking extension | confirmed fixed | `10_MeDIP_counts/run.sh:82-92, 98, 104-108` writes a `.params` sidecar (`variant`, `annotation`, `saf_md5`, BAM `size_mtime`, `ext`) last after moving `.summary` and `.txt`, reuses counts only when `.txt`, `.summary`, and `.params` all match, writes `featurecounts_settings.tsv` atomically after counting, and removes `annotation_tag.txt` before reshaping and writes it last. Verified by `tests/test_counts.sh:68-75`. |
+| 3 | minor: fixed `--readExtension3 = fl - avg_spot_len` | decline accepted | Inherent to `featureCounts`; `00_setup/results/trim_summary.tsv` shows mean trimmed MeDIP read length is 49–50 bp, so any boundary shift on shorter adapter-trimmed reads is negligible on 200 bp fragments over kb-scale elements. |
+| 4 | minor: scientific note on `-O` | decline accepted | Not applicable (confirms the required `-O` design, clearly documented in `run.sh` and `README.md`). |
+| 5 | minor: `reshape_counts.py` BAM header unchecked, GeneIDs without `\|` dropped, non-atomic summary | confirmed fixed | `10_MeDIP_counts/reshape_counts.py:24-26, 32-34, 54-56` asserts `os.path.basename(fc.columns[1]) == f'{lib}.bam'`, exits if any `GeneID` lacks `\|`, and writes `medip_counts_assignment_summary.tsv` via `.tmp` + `os.replace`. |
+| 6 | minor: bare `micromamba`, `NJ > 0` unchecked, `-T` uncapped at 64 | confirmed fixed | `10_MeDIP_counts/run.sh:30, 35, 50-51, 62-63` sources `00_setup/lib.sh`, asserts `(( NL > 0 ))`, and caps `(( T > 64 )) && T=64`. |
+
+### Additional change checked
+
+- **`dupkept` sensitivity variant**: `run.sh:34, 66-92, 99-108` runs `primary` (`--ignoreDup` -> `results/`) and `dupkept` (no `--ignoreDup` -> `results/dupkept/`) cleanly in parallel with separate work dirs (`fc`, `fc_dupkept`), separate logs, and verified duplicate counting in `tests/test_counts.sh:64-67`.
+
+### New findings
+
+| Severity | File & line | What is wrong | Concrete consequence | Suggested fix |
+|---|---|---|---|---|
+| minor | `10_MeDIP_counts/run.sh:98-108` | When `VARIANTS` is narrowed from `"primary dupkept"` to `"primary"` across an annotation switch (`provisional` → `final`), line 98 deletes `results/dupkept/annotation_tag.txt` but leaves stale `results/dupkept/medip_counts_*.tsv` on disk. | Cannot occur under the default `VARIANTS="primary dupkept"` (both variants always run together). If manually overridden to `VARIANTS=primary` after an earlier `dupkept` run on another annotation, stage 11 could pick up the stale `results/dupkept/medip_counts_*.tsv` (see also stage 11 minor finding). | Remove `$RES/dupkept` if `dupkept` is not in `$VARIANTS` when the annotation tag changes (or check `dupkept/annotation_tag.txt` in stage 11). |
+
+### Verification of "Effect on results"
+
+Accurate. Stage 10 has not been run on real data yet, `run.sh` and `tests/test_counts.sh` pass `bash -n`, `reshape_counts.py` parses cleanly, and primary counts are numerically unchanged for identical inputs.
 
 ## Response to audit — 2026-12-21
 

@@ -1,8 +1,47 @@
 # Code Audit: 11_contrasts
 
-**Status: fixes applied, awaiting confirmation audit**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major: `check_direction()` compares geometric-mean model `log2FC` against arithmetic-mean group ratio | confirmed fixed | `11_contrasts/deseq_contrasts.R:118-132` computes `lg <- log2(gm + 1)` and `ref <- rowMeans(lg[, cc$A, drop = FALSE]) - rowMeans(lg[, cc$B, drop = FALSE])` (log-scale average matching the model; also safe on 6-library subset fits because `cc$A`/`cc$B` select only the two present groups). Confirmed in `results/logs/deseq_mirna.log` (Spearman `0.999–1.000`, strong-hit sign agreement `1.000` across all 7 fits). |
+| 2a | major: `size_factors()` silently produces NaN factors / empty tables when no all-positive rows exist | confirmed fixed | `11_contrasts/medip_fold_change.py:40, 48-55, 123, 138` asserts `pos.sum() >= 50` and finite positive size factors, and records `rows_used` in `medip_size_factors.tsv`. |
+| 2b | major: independent size factors per element on sparse promoter tables | decline accepted | Matches the work plan's per-element design; reporting `rows_used` and per-element size factors in `medip_size_factors.tsv` makes any sparse promoter estimate transparent. |
+| 2c | major: no discordant-sign noise floor / depth-aware floor for `listed` | confirmed fixed (discordant); decline accepted (depth-aware floor) | `11_contrasts/medip_fold_change.py:83, 135` computes `discordant = int(((r[0].abs() >= min_lfc) & (r[1].abs() >= min_lfc) & ~same).sum())` and reports it in `summary_medip.tsv` and `summary_counts.tsv`; preserving the plan's `mean >= 10, \|consistent\| >= 1` rule while adding the empirical noise floor is sound. |
+| 2d | major: `log2FC_pooled` adds `+1` to the sum of 2 libraries | confirmed fixed | `11_contrasts/medip_fold_change.py:77` uses `np.log2((ng[A].mean(axis=1) + 1) / (ng[B].mean(axis=1) + 1))`. |
+| 3a | major: skipped assay leaves stale contrast tables | confirmed fixed | `11_contrasts/run.sh:38-60, 132` validates stage 04 and stage 10 `annotation_tag.txt` before wiping `results/`, rebuilds `results/` fresh on every run, writes `input_tags.tsv`, and writes `results/annotation_tag.txt` last. |
+| 3b | major: MeDIP failure orphans background R jobs | confirmed fixed | `11_contrasts/run.sh:63, 88` installs `trap 'jobs -p \| xargs -r kill 2>/dev/null \|\| true' EXIT` and dies with log path on MeDIP error. |
+| 3c | major: `pd.concat` crashes when all assays are absent | confirmed fixed | `11_contrasts/run.sh:103-104` exits cleanly with an explicit message before `pd.concat`. |
+| 4 | major: `compare_baselines.py` merges 12-library per-miRNA metrics onto 6-library subset rows | confirmed fixed | `11_contrasts/compare_baselines.py:47-59` computes per-miRNA metrics separately for `origin+destination+change`/`group_12lib` (`mirna_{c}.tsv`) and `group_6lib_subset` (`subset_fit/mirna_{c}.tsv`), matching `deseq_contrasts.R` fit names, and merges on `["assay", "contrast", "new_fit"]` with `validate="one_to_one"`. |
+| 5a | minor: input library excluded by name not `group` | confirmed fixed | `11_contrasts/medip_fold_change.py:102` filters `(sh.assay == "MeDIP") & (sh.group != "Input")`. |
+| 5b | minor: docs imply only OvO/DvD change under VM↔MV swap | confirmed fixed | `medip_fold_change.py:22-24` and `README.md:37` accurately state that `SvC` `log2FC_pooled` is invariant while matched pairs, `log2FC_consistent`, `listed`, and `pair_spearman` differ between `ncbi` and `thesis`. |
+| 5c | minor: non-atomic writes; missing `na_rep="NA"` | confirmed fixed | `11_contrasts/medip_fold_change.py:43-45` writes every output via `write_tsv` (`.tmp` + `os.replace`, `na_rep="NA"`). |
+| 6a | minor: bare `micromamba`, `lib.sh` not sourced | confirmed fixed | `11_contrasts/run.sh:22, 31` sources `00_setup/lib.sh` and uses `mrun`. |
+| 6b | minor: non-atomic R writes; `normal` shrinkage instead of `apeglm` | confirmed fixed (atomic); decline accepted (shrinkage) | `11_contrasts/deseq_contrasts.R:42-45` writes all TSVs atomically via `wtsv()`. Keeping `type = "normal"` affects only display column `log2FC_shrunk` and maintains baseline parity. |
+| 6c | minor: `r.yml` installs `apeglm` unnecessarily | decline accepted | Outside stage 11; harmless. |
+| 6d | minor: stage 04 and stage 10 annotation tags not cross-checked | confirmed fixed | `11_contrasts/run.sh:40-55` checks both tags exist when their tables exist and dies if they differ (unless `ALLOW_MIXED_TAGS=1`). |
+
+### Additional changes checked
+
+- **MeDIP `dupkept` variant and strict `summary_counts.tsv`**: `run.sh:80-91, 98-125` runs `medip_variant` for both `primary` and `dupkept` (`results/dupkept/`), merges both into `summary_counts.tsv` (with `Int64` integer columns and no-whitespace assertion on string columns) and `results/medip_pair_correlation.tsv` (safe from double-appending because `results/` is wiped at line 58).
+
+### New findings
+
+| Severity | File & line | What is wrong | Concrete consequence | Suggested fix |
+|---|---|---|---|---|
+| minor | `11_contrasts/run.sh:45-49, 91` | Validates `$MED/annotation_tag.txt` (primary) but does not verify `$MED/dupkept/annotation_tag.txt` matches `$MED_TAG` before running `medip_variant dupkept`. | Cannot occur under stage 10's default `VARIANTS="primary dupkept"`. Only if stage 10 is manually run with `VARIANTS=primary` on a new annotation while stale `dupkept` tables remain from an earlier annotation would `dupkept` fold changes reflect the old annotation. | Check `$MED/dupkept/annotation_tag.txt` matches `$MED_TAG` whenever `$MED/dupkept/medip_counts_*.tsv` exists. |
+
+### Verification of "Effect on results"
+
+Accurate. Committed `11_contrasts/results/summary_counts.tsv`, `results/logs/deseq_mirna.log`, `results/input_tags.tsv`, `results/annotation_tag.txt`, and `results/mirna_design.tsv` confirm stage 11 has already been re-run on `07_miRNA_counts/results/mirna_counts.tsv` with the fixed code: all 7 fits pass the log-scale direction check (`spearman = 0.999–1.000`, sign agreement `1.000`) and reproduce the exact miRNA hit counts (`SvC 0, OvO 16, DvD 110, VMvVV 61/16 subset, MVvMM 44/66 subset`), with the new strict `summary_counts.tsv` schema (`variant`, `discordant`, `group_12lib`, `group_6lib_subset`).
 
 ## Response to audit — 2026-12-21
 

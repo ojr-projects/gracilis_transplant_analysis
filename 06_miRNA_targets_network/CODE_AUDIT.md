@@ -1,8 +1,35 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: fixes applied, awaiting confirmation audit**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | critical: untagged `$GRAC_WORK/06`; skip guards reuse provisional sites, miRanda hits, and null after `$ANNOT` switches to final | confirmed fixed | `06_miRNA_targets_network/run.sh:35-98, 114-129` keys `$GRAC_WORK/06/$KEY` on annotation tag + md5 prefixes of `mirnas.fa`, `utr3.fa`, and optional `utr5.fa`/`cds.fa`; keys scan outputs on `INCLUDE_6MER`, null dir on `NULL_N`, and miRanda hits on `sc`/`en`/hash of `MIRANDA_EXTRA`; clears prior `results/` outputs at start; guards null completion on atomic `mv` of `$NULLD/by_rule.tsv`; and writes full checksums/parameters to `results/inputs.tsv`. |
+| 2 | major: miRanda hits joined by ≥ 6 nt overlap ignoring `mir_start`/`mir_end`; independent score/energy extrema | confirmed fixed | `06_miRNA_targets_network/build_network.py:66-107, 134-136, 140-144` retains `mir_start`/`mir_end`, requires seed coverage (`ms <= 2 and me >= 8`) and antiparallel nt-2 register match `abs((he - (2 - ms)) - site_nt2_pos(site_type, utr_end)) <= tol` (exact for 8mer/7mer-A1 `utr_end - 1` and 7mer-m8 `utr_end`), and selects a single coherent `(score, energy)` pair per site and per edge (`better()`). Verified by unit tests (`test_register_join`, `test_edges`, `test_cli_end_to_end`). |
+| 3 | minor: `parse_miranda.py` does not normalise target IDs like scanner | confirmed fixed | `06_miRNA_targets_network/parse_miranda.py:33` normalises target IDs with `seedlib.gene_from_header(t[1])`; tested with `g1.t1`. |
+| 4a | minor: whole-miRNA dinucleotide shuffle & with-replacement controls | decline accepted | Standard compromise for 7-nt seeds; all control sequences and seeds are preserved in `null_shuffled_seed_controls.tsv.gz` for downstream inspection. |
+| 4b | minor: `n == 0` miRNAs give `p = 1.0`, `nan`, inconsistent `ALL` sums | confirmed fixed | `06_miRNA_targets_network/null_shuffled_seeds.py:241-265` emits `"NA"` for undefined stats and restricts every `ALL` column consistently to miRNAs with `n >= 1`. |
+| 4c | minor: no evidence-only null | confirmed fixed | `06_miRNA_targets_network/null_shuffled_seeds.py:115, 170-172, 208-273` and `build_network.py:50-56, 220-237` compute per-rule targets/networks including `evidence_utr` and join them into `results/network_summary_by_rule.tsv` (verified to match `build_network.rule_summary` in `test_run_outputs`). |
+| 5 | minor: IUPAC handling mismatch between scanner and null; `N` in seed could match separators | confirmed fixed | `06_miRNA_targets_network/seedlib.py:42-52, 123-134` converts all non-ACGT target bases to `N` for both scanner and null and raises `ValueError` on non-ACGT bases in miRNA nt 2–8; `UTRIndex` indexes positional 8-mer windows over `"N" + seq + "N"`. Verified by `test_iupac_and_duplicate_gene` and `test_random`. |
+| 6 | minor: bare `micromamba`, orphaned background null, `null.log` hidden on failure, miRanda version unrecorded | confirmed fixed | `06_miRNA_targets_network/run.sh:18, 31-32, 74, 88-97, 125` and `run_miranda.sh:16` source `lib.sh`, call `wait_env mirna`, use `mrun`/`$MICROMAMBA`, trap `NULL_PID` on `EXIT`, print `$W/null.log` on wait failure, and record miRanda version in `results/inputs.tsv`. |
+
+### New findings
+
+| Severity | File & line | What is wrong | Concrete consequence | Suggested fix |
+|---|---|---|---|---|
+| minor | `06_miRNA_targets_network/run.sh:105` vs `docs/INTERFACES.md:33` | Stage 06 now writes `results/network_edges.tsv.gz` (with two extra columns `miranda_supported`, `utr3_length`), whereas `docs/INTERFACES.md:33` still lists `network_edges.tsv`. | Documentation drift only; stage 12 (the sole consumer) has not been written yet. | Update `docs/INTERFACES.md:33` to list `network_edges.tsv.gz` and the appended columns. |
+
+### Verification of "Effect on results"
+
+Accurate. Stage 06 has not been run yet; all 20 unit tests in `tests/test_stage06.py` pass locally, both shell scripts pass `bash -n`, and the Task B additions (streamed `sites.tsv.gz`, gzipped `network_edges.tsv.gz` with `miranda_supported`/`utr3_length`, and `network_summary_by_rule.tsv`) preserve the canonical edge rule while narrowing miRanda support to register-correct alignments.
 
 ## Response to audit — 2026-12-21
 
