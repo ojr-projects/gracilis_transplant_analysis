@@ -13,7 +13,10 @@ THREADS=${THREADS:-48}
 SC=${MIRANDA_SC:-140}
 EN=${MIRANDA_EN:--15}
 HERE=$(cd "$(dirname "$0")" && pwd)
-RUN="${MICROMAMBA:-micromamba} run -n mirna"   # MICROMAMBA exported by 00_setup/lib.sh via run.sh
+# miranda is called by its path in the env, not through `micromamba run`: the parallel workers
+# below would otherwise contend for micromamba's process lock and fail.
+MIRANDA_BIN="${MAMBA_ROOT_PREFIX:-$HOME/mamba}/envs/mirna/bin/miranda"
+[ -x "$MIRANDA_BIN" ] || { echo "miranda not found at $MIRANDA_BIN" >&2; exit 1; }
 
 # Safe to reuse: run.sh puts $OUT in a dir keyed on annotation tag + mirnas.fa/utr3.fa md5,
 # and its name carries the miRanda parameters.
@@ -27,7 +30,7 @@ awk -v n="$THREADS" -v d="$TMP" '
   {print > f}' "$MIR"
 
 ls "$TMP"/chunk_*.fa | xargs -P "$THREADS" -I{} bash -c \
-  "set -o pipefail; $RUN miranda {} '$UTR' -sc $SC -en $EN -quiet ${MIRANDA_EXTRA:-} \
+  "set -o pipefail; '$MIRANDA_BIN' {} '$UTR' -sc $SC -en $EN -quiet ${MIRANDA_EXTRA:-} \
      | { grep -a '^>[^>]' || [ \$? -eq 1 ]; } > {}.hits"
 
 cat "$TMP"/chunk_*.fa.hits | python3 "$HERE/parse_miranda.py" - "$OUT.tmp"

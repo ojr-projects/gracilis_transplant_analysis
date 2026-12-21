@@ -1,8 +1,14 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
+**Status: changed after ALL CLEAR, awaiting re-confirmation**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21
+
+| Change | Where | Why | Effect on results |
+|---|---|---|---|
+| miRanda is now called by its path in the `mirna` env (`$MAMBA_ROOT_PREFIX/envs/mirna/bin/miranda`, checked to exist) and no longer through `micromamba run -n mirna` | `run_miranda.sh` (the `RUN=` line and the worker command) | The first real run on the box failed: the parallel workers each started `micromamba run`, which contended for micromamba's process lock (`libmamba Could not set lock`, then a JSON parse error) and aborted the stage after the seed scan. | None on any produced result: the stage had produced no network before this change. Same binary, same arguments. |
 
 ## Confirmation - 2026-12-21 - round 1
 
