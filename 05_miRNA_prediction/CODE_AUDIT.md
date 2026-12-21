@@ -1,8 +1,31 @@
 # Code Audit: 05_miRNA_prediction
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation** (Change after response - 2026-12-21, randfold scope; last confirmation: round 2)
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 3)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 3
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response change
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | `curate.py:5-18, 357-382, 625-628, 670`: `--randfold-scope {rescue,all,none}` (default `rescue`; `--no-require-randfold` aliased to `none`), selection loop, new summary rows (`conserved_rescue_refused_randfold_no`, `selected_loci_randfold_no`), `params` line; `run.sh:4, 57` (`RANDFOLD_SCOPE`); `README.md:28-29, 86-90` | confirmed sound | Implemented exactly as described. Under default `rescue`, score ≥ `--min-score` loci are kept regardless of `randfold` while conserved-rescue loci (`1 <= score < 4`) with `randfold == "no"` are refused (`n_rescue_refused`), and `randfold` remains recorded per record in `mirna_info.tsv` (`0` `conserved_rescue` records with `randfold=no`; `96` `score`-selected records with `randfold=no`). Methodologically defensible: miRDeep2's score already includes the randfold term and its score-4 survey (`725` reported, `85 ± 1%` estimated TP) is calibrated over all reported loci, so an extra hard randfold gate at score ≥ 4 double-counted randfold and dropped `61` high-scoring loci (`49` conserved-seed), whereas keeping the randfold guard on sub-threshold conserved rescues (`2` refused) protects against low-scoring non-hairpin matches. |
+| 2 | `tests/test_curate.py:123-126, 195-213` and `tests/test_audit_fixes.py:95` | confirmed sound | Existing test cases pin `--randfold-scope all` to preserve legacy filter-count checks; new `test_randfold_scope_rescue_is_default` verifies default (`rescue`), `all`, `none`, and both new summary counts plus `randfold_scope=rescue` in `params`. All 23/23 unit tests and `bash -n run.sh` pass. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+All claims verified against the committed results (commit `18864b2`):
+1. **Stage 05 (`results/curation_summary.tsv`, `mirna_info.tsv`, `mirnas.fa`, `precursors.fa`, `mature_precursor_map.tsv`):** `970` unique miRNAs (`591` mature + `379` star), `732` selected loci (`724` score ≥ 4 + `8` rescued, `2` rescues refused for randfold, `61` selected loci with `randfold=no`), `params` records `randfold_scope=rescue`, `0` alias collisions, `0` `n_loci` mismatches, `0` precursor-map mismatches. Compared to round-2 (`e504131`, `876` miRNAs): all `876` earlier sequences retained (`0` dropped), `94` added (`51` mature, `43` star; `23` conserved), `436` of the `876` earlier sequences renamed by rank.
+2. **Stage 07 (`07_miRNA_counts/results/{inputs.tsv,assignment_summary.tsv}`):** `n_mirnas=970`, all three input MD5s (`mirnas.fa`, `precursors.fa`, `mature_precursor_map.tsv`) match stage 05; assigned `44,129,413 / 83,607,452` (`52.78%`), ambiguous `296,846`.
+3. **Stage 06 (`06_miRNA_targets_network/results/{inputs.tsv,network_summary_by_rule.tsv}`):** `n_mirnas=970`, `mirnas_fa_md5` matches current `05_miRNA_prediction/results/mirnas.fa` (resolving the round-2 sync note); `all_canonical` `2,682,550` edges (`s/b = 1.035`), `8mer` primary `525,293` edges / `21,750` genes (`s/b = 1.077`).
+4. **Stage 11 (`11_contrasts/results/{summary_mirna.tsv,summary_counts.tsv}`):** `904` tested; FDR < 0.05: `SvC 0`, `OvO 20`, `DvD 138`, `VMvVV 65`, `MVvMM 52`; subset fits `34` (`765` tested) and `69` (`790` tested), matching `summary_counts.tsv` identically.
 
 ## Change after response — 2026-12-21 (randfold no longer required at score ≥ 4)
 
