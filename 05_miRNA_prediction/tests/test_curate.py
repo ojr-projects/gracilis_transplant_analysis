@@ -131,7 +131,9 @@ class Curate(unittest.TestCase):
                 "Agra-miR-N1-5p", "Agra-miR-N2-5p"]))
             # N1 (score 6) beats N2 (score 4.2); N2's star == N1 mature -> alias, not duplicated
             self.assertEqual(info["Agra-miR-N1-5p"]["sequence"], NOVEL)
-            self.assertEqual(info["Agra-miR-N1-5p"]["n_loci"], "2")
+            # 2 loci as N1 mature + N2's locus where the same sequence is the star (alias merged)
+            self.assertEqual(info["Agra-miR-N1-5p"]["n_loci"], "3")
+            self.assertEqual(info["Agra-miR-N1-5p"]["mirdeep2_ids"], "c1_4;c2_5;c1_10")
             self.assertEqual(info["Agra-miR-N1-5p"]["aliases"], "Agra-miR-N2-3p")
             self.assertNotIn("Agra-miR-N2-3p", info)
             seqs = [r["sequence"] for r in info.values()]
@@ -173,10 +175,16 @@ class Curate(unittest.TestCase):
                         seq = g.fetch(c, s, e)
                         self.assertEqual(seq if strand == "+" else curate.revcomp(seq), r["sequence"], loc)
                 precs = {n: s for n, s in curate.read_fasta(f"{out}/precursors.fa")}
+                cores = {n: s for n, s in curate.read_fasta(f"{out}/precursors_core.fa")}
                 rows = [l.rstrip("\n").split("\t") for l in open(f"{out}/mature_precursor_map.tsv")][1:]
-                for mid, pid, s, e in rows:
+                for mid, pid, s, e, cs, ce, f5, f3 in rows:
                     seq = info[mid]["sequence"] if mid in info else None
-                    self.assertEqual(precs[pid][int(s) - 1:int(e)], seq)
+                    self.assertEqual(precs[pid][int(s) - 1:int(e)], seq)       # flanked precursor
+                    self.assertEqual(cores[pid][int(cs) - 1:int(ce)], seq)     # miRDeep2 consensus
+                    self.assertEqual((f5, f3), ("10", "10"))                    # 30-nt pads: no clipping
+                    self.assertEqual(int(s) - int(cs), 10)
+                    self.assertEqual(precs[pid][10:-10], cores[pid])
+                rows = [r[:4] for r in rows]
                 # N1 mature mapped in both of its loci and in N2's precursor (as N2's star)
                 self.assertEqual(sorted(p for m, p, _, _ in rows if m == "Agra-miR-N1-5p"),
                                  ["Agra-miR-N1.L1", "Agra-miR-N1.L2", "Agra-miR-N2.L1"])

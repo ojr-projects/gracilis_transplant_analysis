@@ -12,7 +12,8 @@
 #   miRBase: https://www.mirbase.org/download/mature.fa and hairpin.fa (U alphabet).
 #     The organisms.txt taxonomy file is no longer served, so metazoan prefixes are parsed
 #     from the Metazoa branch of https://www.mirbase.org/browse/ (organism=<prefix> links).
-#     If that parse finds < 50 prefixes the full mature.fa is used and a warning is logged.
+#     If that parse finds < 50 prefixes the script aborts (ALLOW_ALL_MIRBASE=1: use the full
+#     mature.fa with a warning instead).
 #
 # Output ($GRAC_WORK/05/refs): every FASTA is U->T, upper case, header = first word with
 # characters outside [A-Za-z0-9_.*-] replaced by '_' (miRDeep2 rejects whitespace).
@@ -86,7 +87,12 @@ if (( NPREF >= 50 )); then
       mirbase_metazoa_prefixes.txt "raw/mirbase_${kind}.fa" > "raw/mirbase_metazoa_${kind}.fa"
   done
 else
-  echo "WARNING: parsed only $NPREF metazoan prefixes from miRBase browse page; using all of miRBase" >&2
+  # the browse page layout changed: refuse to silently mix plant/viral miRNAs into the references
+  if [[ ${ALLOW_ALL_MIRBASE:-0} != 1 ]]; then
+    echo "ERROR: parsed only $NPREF metazoan prefixes from the miRBase browse page; fix the parser or set ALLOW_ALL_MIRBASE=1 to use all of miRBase" >&2
+    exit 1
+  fi
+  echo "WARNING: parsed only $NPREF metazoan prefixes from miRBase browse page; using all of miRBase (ALLOW_ALL_MIRBASE=1)" >&2
   cp raw/mirbase_mature.fa raw/mirbase_metazoa_mature.fa
   cp raw/mirbase_hairpin.fa raw/mirbase_metazoa_hairpin.fa
 fi

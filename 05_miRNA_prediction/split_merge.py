@@ -12,11 +12,14 @@ per-chunk output.mrd and output_permuted.mrd (permutation k of every chunk poole
 for the merged set). Without it the per-chunk tables are summed here (approximate: counts and
 FP means summed, SDs combined in quadrature, TP = reported - FP). The column 'estimated
 probability that the miRNA candidate is a true positive' is then recomputed from the merged
-survey the way make_html.pl does (row for min(10, floor(score))).
+survey the way make_html.pl does (row for floor(score) clamped to -10..10), also when the
+chunk left it blank (always, when miRDeep2 runs without a this-species reference); NA when the
+score or the survey row is missing.
 Provisional ids embed the scaffold name and must be unique across chunks; duplicates abort.
 """
 import argparse
 import math
+import os
 import re
 import sys
 
@@ -156,7 +159,8 @@ def main(argv=None):
     sp = prob_lookup(sh, srows)
 
     ids, dups, stats = set(), [], []
-    with open(a.out, "w") as out:
+    n_prob = 0
+    with open(a.out + ".tmp", "w") as out:
         if sh:
             out.write("\t".join(sh) + "\n")
             for r in srows:
@@ -174,11 +178,16 @@ def main(argv=None):
                     if key in ids:
                         dups.append(key)
                     ids.add(key)
-                if sp and sc is not None and pc is not None and pc < len(r) and fnum(r[sc]) is not None \
-                        and r[pc] not in ("-", ""):
-                    k = min(10, math.floor(float(r[sc])))
-                    if k in sp:
-                        r[pc] = sp[k]
+                # Fill/overwrite the probability from the pooled survey whatever the chunk wrote:
+                # with no this-species reference miRDeep2 leaves it blank (make_html.pl prints it
+                # only when its own survey has the true-positive column).
+                if sp and sc is not None and pc is not None and pc < len(r):
+                    v = fnum(r[sc])
+                    if v is None:
+                        r[pc] = "NA"
+                    else:
+                        r[pc] = sp.get(max(-10, min(10, math.floor(v))), "NA")
+                        n_prob += r[pc] != "NA"
             if title:
                 out.write(title + "\n")
             if header:
@@ -188,14 +197,18 @@ def main(argv=None):
             out.write("\n\n\n")
             stats.append((title or "(untitled)", len(rows)))
     if dups:
+        os.remove(a.out + ".tmp")
         sys.exit(f"ERROR: {len(dups)} duplicate ids across chunks, e.g. {dups[:3]}")
-    with open(a.stats, "w") as fh:
+    os.replace(a.out + ".tmp", a.out)
+    with open(a.stats + ".tmp", "w") as fh:
         fh.write("key\tvalue\n")
         fh.write(f"chunks_merged\t{len(a.chunk_csv)}\n")
         fh.write(f"survey_source\t{survey_src}\n")
         fh.write(f"probability_column_recomputed\t{bool(sp)}\n")
+        fh.write(f"probability_filled_rows\t{n_prob}\n")
         for t, n in stats:
             fh.write(f"rows:{t}\t{n}\n")
+    os.replace(a.stats + ".tmp", a.stats)
     print(f"[merge] {len(a.chunk_csv)} chunk csvs, {n_rows_in} rows -> {a.out}; survey: {survey_src}")
     return 0
 

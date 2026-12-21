@@ -75,12 +75,24 @@ fi
 [[ $STACK_MIN =~ ^[1-9][0-9]*$ ]] || { log "ERROR: bad STACK_MIN '$STACK_MIN'"; exit 1; }
 echo "$STACK_MIN" > "$S/stack_min.txt"
 
-# 2. partition (skipped when done)
+# 2. partition (skipped when done). A new partition first removes every old chunk dir, so a
+# re-partition with fewer CHUNKS cannot pick up stale higher-numbered chunks.
 if [[ ! -s $S/partition_stats.tsv ]]; then
-  log "partition into $CHUNKS chunks"
+  log "partition into $CHUNKS chunks (removing old chunk dirs)"
+  rm -rf "$S"/chunk_* "$S/partition.tsv"
   $RUN python3 "$HERE/split_partition.py" --genome "$GENOME" --arf "$ARF" --outdir "$S" \
     --chunks "$CHUNKS" 2>&1 | tee -a "$LOG"
+  [[ -s $S/partition_stats.tsv ]] || { log "ERROR: partition failed"; exit 1; }
 fi
+# the chunk list always comes from the partition table, never from a directory glob
+mapfile -t CHUNK_DIRS < <(awk -F'\t' -v s="$S" 'NR > 1 && $1 != "" {print s "/" $1}' "$S/partition_stats.tsv")
+NCH=${#CHUNK_DIRS[@]}
+(( NCH > 0 )) || { log "ERROR: no chunks in $S/partition_stats.tsv"; exit 1; }
+(( NCH == CHUNKS )) || log "note: partition has $NCH chunks (CHUNKS=$CHUNKS applies only to a new partition)"
+for d in "${CHUNK_DIRS[@]}"; do [[ -d $d ]] || { log "ERROR: $d listed in partition_stats.tsv but missing"; exit 1; }; done
+for d in "$S"/chunk_*; do
+  [[ " ${CHUNK_DIRS[*]} " == *" $d "* ]] || log "WARNING: $d is not in partition_stats.tsv; ignored"
+done
 
 # 3. per-chunk miRDeep2 (same options as the unsplit run, -g replaced by -a STACK_MIN)
 run_chunk() {
@@ -89,8 +101,9 @@ run_chunk() {
   [[ -e DONE || -e EMPTY ]] && return 0
   rm -rf mirdeep_runs result_*.csv result_*.html result_*.bed pdfs_* expression_* \
     mirna_results_* error_*.log FAILED
+  # (no '-r': miRDeep2.pl accepts but never reads it; the Rfam step always runs, see rfam_check.py)
   if $RUN miRDeep2.pl "$READS" "$d/genome.fa" "$d/reads_vs_genome.arf" none "$REL" none \
-      -P -d -a "$STACK_MIN" -r gracilis > mirdeep2.stdout 2> report.log \
+      -P -d -a "$STACK_MIN" > mirdeep2.stdout 2> report.log \
       && ls result_*.csv >/dev/null 2>&1; then
     touch DONE
   elif grep -q 'No precursors excised' report.log; then
@@ -101,22 +114,33 @@ run_chunk() {
 }
 export -f run_chunk
 export READS REL STACK_MIN RUN
-log "miRDeep2 on $(ls -d "$S"/chunk_* | wc -l) chunks, $JOBS concurrent, -a $STACK_MIN"
-ls -d "$S"/chunk_* | xargs -P "$JOBS" -I{} bash -c 'run_chunk "$1"' _ {} 2>&1 | tee -a "$LOG" || true
+log "miRDeep2 on $NCH chunks, $JOBS concurrent, -a $STACK_MIN"
+# failures are counted below from the markers, so a non-zero xargs exit is not fatal here
+printf '%s\n' "${CHUNK_DIRS[@]}" | xargs -P "$JOBS" -I{} bash -c 'run_chunk "$1"' _ {} 2>&1 | tee -a "$LOG" || true
 
-shopt -s nullglob
-cnt() { local a=("$S"/chunk_*/"$1"); echo ${#a[@]}; }
-nf=$(cnt FAILED); nd=$(cnt DONE); ne=$(cnt EMPTY)
-log "chunks: done $nd, empty $ne, failed $nf"
-if (( nf > 0 )); then
-  for f in "$S"/chunk_*/FAILED; do d=$(dirname "$f"); log "FAILED $d: $(tail -n 3 "$d/report.log" | tr '\n' ' ')"; done
-  (( ALLOW_PARTIAL == 1 )) || { log "not merging (rerun to retry failed chunks, or ALLOW_PARTIAL=1)"; exit 1; }
+# every chunk must end DONE or EMPTY; a chunk killed without a marker (e.g. OOM SIGKILL) counts
+# as missing, never silently left out of the merge
+nd=0; ne=0; BAD=()
+for d in "${CHUNK_DIRS[@]}"; do
+  if [[ -e $d/DONE ]]; then nd=$((nd + 1))
+  elif [[ -e $d/EMPTY ]]; then ne=$((ne + 1))
+  else BAD+=("$d"); fi
+done
+log "chunks: $NCH in partition, done $nd, empty $ne, failed/unfinished ${#BAD[@]}"
+if (( nd + ne != NCH )); then
+  for d in "${BAD[@]}"; do
+    log "NOT DONE $d ($([[ -e $d/FAILED ]] && echo FAILED || echo 'no marker')): $(tail -n 3 "$d/report.log" 2>/dev/null | tr '\n' ' ')"
+  done
+  (( ALLOW_PARTIAL == 1 )) || { log "not merging (rerun to retry, or ALLOW_PARTIAL=1)"; exit 1; }
+  log "WARNING: ALLOW_PARTIAL=1: merging $nd of $NCH chunks"
 fi
+(( nd > 0 )) || { log "ERROR: no chunk produced a result"; exit 1; }
 
 # 4. merged survey from pooled permuted controls, then merged result.csv
 : > "$S/merged_output.mrd"; : > "$S/merged_output_permuted.mrd"; CSVS=()
-for m in "$S"/chunk_*/DONE; do
-  d=$(dirname "$m"); r=$(ls -td "$d"/mirdeep_runs/run_* | head -1)
+for d in "${CHUNK_DIRS[@]}"; do
+  [[ -e $d/DONE ]] || continue
+  r=$(ls -td "$d"/mirdeep_runs/run_* | head -1)
   cat "$r/output.mrd" >> "$S/merged_output.mrd"
   cat "$r/tmp/output_permuted.mrd" >> "$S/merged_output_permuted.mrd"
   CSVS+=("$(ls -t "$d"/result_*.csv | head -1)")

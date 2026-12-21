@@ -2,7 +2,9 @@
 """Curate miRDeep2 candidates into the stage 05 miRNA set.
 
 Selection (per precursor locus, in this order; counts of each step go to the summary):
-  1. rfam alert must be '-' (drops rRNA/tRNA-like loci)          [--keep-rfam to skip]
+  1. rfam alert must be '-' (miRDeep2's own; see rfam_check.py)   [--keep-rfam to skip]
+     with --rfam-hits (rfam_check.py): precursor/mature/star hit to rRNA/tRNA/snRNA/snoRNA
+     -> dropped (--rfam-policy drop) or flagged; loop-only hits flagged; miRNA families kept
   2. randfold 'yes' where reported ('-'/empty = not run = pass)   [--no-require-randfold]
   3. miRDeep2 score >= --min-score (4)                            -> selection 'score'
      or score >= --rescue-min-score (1) AND the mature arm has a conserved family match
@@ -21,14 +23,21 @@ Naming (IDs always start 'Agra-'):
               by pooled read count: Agra-Mir-2-P1-3p. miRBase-only families are
               normalised to the same style (miR-2a -> Mir-2).
   novel       Agra-miR-N<k>-<arm>, k by score then reads.
-Arms: the mature (dominant) arm is always emitted. The star arm is emitted when the
-representative locus has >= --min-star-reads star reads. 5p/3p comes from the position
-in the precursor. Identical sequences are emitted once (matures take precedence); the
-other names are kept in the 'aliases' column.
+Arms: the mature (dominant) arm is always emitted. Each distinct consensus star sequence
+over the group's loci is emitted when its star reads summed over the loci carrying it are
+>= --min-star-reads; the representative's star keeps the plain name, others get .2, .3 ...
+5p/3p comes from the position in the precursor. Identical sequences are emitted once
+(matures take precedence); the other names go to 'aliases' and their loci/reads are added.
 
-Outputs in --outdir: mirnas.fa, mirna_info.tsv, precursors.fa, mature_precursor_map.tsv
-(for stage 07: mirna, precursor_id, start, end, 1-based in the precursor),
-curation_summary.tsv, score_table.tsv (miRDeep2's score-cutoff table).
+Precursors: --genome is required (--no-genome for tests only); each precursor gets --flank
+(10) genomic nt per side, clipped at scaffold ends, so stage 07's isomiR window (5' +-2,
+3' +-5) can extend past miRDeep2's minimal consensus precursor.
+
+Outputs in --outdir: mirnas.fa, mirna_info.tsv, precursors.fa (flanked),
+precursors_core.fa (consensus, no flank), mature_precursor_map.tsv (for stage 07: mirna,
+precursor_id, start, end 1-based in the flanked precursor; core_start, core_end, flank5,
+flank3), curation_summary.tsv, score_table.tsv (miRDeep2's score-cutoff table),
+rfam_hits.tsv (with --rfam-hits).
 """
 import argparse
 import os
@@ -81,10 +90,11 @@ def parse_result_csv(path):
             mature = dna(r.get("consensus mature sequence"))
             if not mature or mature == "-":
                 continue
+            prob = r.get("estimated probability that the miRNA candidate is a true positive",
+                         r.get("estimated probability that the miRNA is a true positive", "NA")).strip()
             c = {
                 "id": f[0], "section": section or "", "score": score,
-                "prob": r.get("estimated probability that the miRNA candidate is a true positive",
-                              r.get("estimated probability that the miRNA is a true positive", "NA")),
+                "prob": prob if prob not in ("", "-") else "NA",
                 "rfam": r.get("rfam alert", "-").strip(),
                 "total": _int(r.get("total read count")), "mature_reads": _int(r.get("mature read count")),
                 "loop_reads": _int(r.get("loop read count")), "star_reads": _int(r.get("star read count")),
@@ -219,6 +229,8 @@ def family_from_name(name, source):
     x = name.split("-", 1)[1] if "-" in name else name
     if source == "mirgenedb":
         x = re.sub(r"_(5p|3p)\*?$", "", x)
+        if re.match(r"Novel-", x):  # species-specific MirGeneDB family: keep the species code
+            x = name.split("-", 1)[0] + "-" + x
         prev = None
         while prev != x:
             prev = x
@@ -230,6 +242,7 @@ def family_from_name(name, source):
     if m:
         stem = {"mir": "Mir", "let": "Let", "lin": "Lin", "bantam": "Bantam"}[m.group(1).lower()]
         return stem + ("-" + m.group(2) if m.group(2) else "")
+    x = re.sub(r"^mi[rR]-", "Mir-", x)  # e.g. miR-iab-4 -> Mir-iab-4, never 'MiR-'
     return x[:1].upper() + x[1:]
 
 
@@ -250,7 +263,7 @@ class RefIndex:
         for tier, source, name, r in self.by_seed.get(seq[1:8], ()):
             L = min(len(seq), len(r))
             ident = sum(a == b for a, b in zip(seq[:L], r[:L])) / L
-            cand = (tier, source, name, round(ident, 3))
+            cand = (tier, source, name, ident)  # unrounded; rounded only when written
             if near is None or (ident, -tier) > (near[3], -near[0]):
                 near = cand
             if ident >= min_identity and (best is None or (-tier, ident) > (-best[0], best[3])):
@@ -258,11 +271,82 @@ class RefIndex:
         return best, near
 
 
+# ------------------------------------------------------------------ Rfam check
+STRUCTURAL = ("rRNA", "tRNA", "snRNA", "snoRNA")
+
+
+def read_rfam_hits(path):
+    """rfam_check.py output -> {mirdeep2_id: [(component, rfam_class, n_hits, example_ref)]}."""
+    hits = defaultdict(list)
+    with open(path) as fh:
+        header = fh.readline().rstrip("\n").split("\t")
+        for line in fh:
+            r = dict(zip(header, line.rstrip("\n").split("\t")))
+            hits[r["mirdeep2_id"]].append((r["component"], r["rfam_class"], int(r["n_hits"]), r["example_ref"]))
+    return hits
+
+
+def rfam_verdict(h):
+    """Drop when the precursor, mature or star matches a structural RNA (rRNA/tRNA/snRNA/snoRNA);
+    loop-only or other-class hits are flagged; hits to Rfam miRNA families never count."""
+    struct = {comp for comp, cl, _, _ in h if cl in STRUCTURAL}
+    if struct & {"precursor", "mature", "star"}:
+        return "drop"
+    if any(cl != "miRNA" for _, cl, _, _ in h):
+        return "flag"
+    return "none"
+
+
+# ------------------------------------------------------------------ precursors with flanks
+def flank_precursor(c, genome, base1, flank):
+    """Precursor plus up to `flank` genomic nt each side (clipped at scaffold ends), in the
+    precursor's orientation. Returns (seq, flank5, flank3, gstart1, gend1); the interior
+    seq[flank5:len-flank3] is asserted to equal miRDeep2's consensus precursor."""
+    core = c["precursor"]
+    ps1, pe = c["pstart"] + (1 - base1), c["pend"]
+    if genome is None or flank <= 0:
+        return core, 0, 0, ps1, pe
+    if c["chrom"] not in genome.idx:
+        raise ValueError(f"{c['id']}: scaffold {c['chrom']} not in genome")
+    ln = genome.idx[c["chrom"]][0]
+    fs, fe = max(1, ps1 - flank), min(ln, pe + flank)
+    g = re.sub(r"[^ACGTN]", "N", genome.fetch(c["chrom"], fs, fe))
+    if c["strand"] == "-":
+        g, lf, rf = revcomp(g), fe - pe, ps1 - fs
+    else:
+        lf, rf = ps1 - fs, fe - pe
+    if g[lf:len(g) - rf] != core:
+        raise ValueError(f"{c['id']}: genome {c['chrom']}:{ps1}-{pe}:{c['strand']} does not reproduce "
+                         f"the consensus precursor")
+    return g, lf, rf, fs, fe
+
+
 # ------------------------------------------------------------------ curation
-def curate(cands, refs, a, base1=1):
+def curate(cands, refs, a, base1=1, genome=None, rfam_hits=None):
+    flank = getattr(a, "flank", 10)
     summ = [("candidates_total", len(cands))]
     s = [c for c in cands if a.keep_rfam or c["rfam"] in ("-", "", "NA")]
-    summ.append(("after_rfam_filter", len(s)))
+    summ.append(("after_rfam_filter", len(s)))  # miRDeep2's own 'rfam alert'
+    rfam_rows = []
+    for c in cands:
+        c["rfam_check"] = "NA" if rfam_hits is None else "-"
+    if rfam_hits is not None:
+        policy = getattr(a, "rfam_policy", "drop")
+        kept = []
+        for c in s:
+            h = rfam_hits.get(c["id"], [])
+            v = rfam_verdict(h)
+            if h:
+                c["rfam_check"] = ";".join(sorted({f"{comp}:{cl}" for comp, cl, _, _ in h}))
+            action = {"drop": "dropped" if policy == "drop" else "flagged", "flag": "flagged",
+                      "none": "kept_mirna_family"}[v]
+            for comp, cl, n, ex in h:
+                rfam_rows.append((c["id"], f"{c['score']:g}", comp, cl, n, ex, action))
+            if not (v == "drop" and policy == "drop"):
+                kept.append(c)
+        summ.append(("rfam_check_candidates_with_hits", sum(1 for c in s if rfam_hits.get(c["id"]))))
+        s = kept
+        summ.append(("after_rfam_check", len(s)))
     if a.require_randfold:
         s = [c for c in s if c["randfold"].lower() not in ("no",)]
     summ.append(("after_randfold_filter", len(s)))
@@ -328,100 +412,178 @@ def curate(cands, refs, a, base1=1):
             return "5p" if i + len(seq) / 2 < len(c["precursor"]) / 2 else "3p"
         return "NA"
 
+    def star_variants(g):
+        """Distinct consensus star sequences over the group's loci, reads summed over the loci
+        carrying each; kept if >= min_star_reads and >= min_star_len. The representative
+        locus's star comes first (keeps the plain name), then by reads."""
+        by = {}
+        for c in g["loci"]:
+            st = c["star"]
+            if st and st != "-" and len(st) >= a.min_star_len:
+                e = by.setdefault(st, [0, []])
+                e[0] += c["star_reads"]
+                e[1].append(c)
+        out = [(sq, n, cs) for sq, (n, cs) in by.items() if n >= a.min_star_reads]
+        out.sort(key=lambda x: (x[0] != g["rep"]["star"], -x[1], x[0]))
+        return out
+
+    def loci_of(carriers, seq):
+        out = []
+        for c in carriers:
+            x = arm_locus(c, seq, c["pstart"] + (1 - base1))
+            if x and x not in out:
+                out.append(x)
+        return out
+
     emitted, seq2id, records = [], {}, {}
+    n_extra_star = 0
     for phase in ("mature", "star"):
         for g in order:
             rep = g["rep"]
             if phase == "mature":
-                seq, other, reads = g["mature"], rep["star"], sum(c["mature_reads"] for c in g["loci"])
+                items = [(g["mature"], sum(c["mature_reads"] for c in g["loci"]), g["loci"], rep["star"])]
             else:
-                seq, other, reads = rep["star"], g["mature"], rep["star_reads"]
-                if not seq or seq == "-" or len(seq) < a.min_star_len or rep["star_reads"] < a.min_star_reads:
+                items = [(sq, n, cs, g["mature"]) for sq, n, cs in star_variants(g)]
+            k = 0  # star sequences of this group emitted under their own id so far
+            for seq, reads, carriers, other in items:
+                arm = arm_of(carriers[0], seq, other)
+                if phase == "star" and arm == g.get("mature_arm"):
+                    arm = "3p" if arm == "5p" else "5p"
+                if phase == "mature":
+                    g["mature_arm"] = arm
+                mid = f"{g['base']}-{arm}" + (f".{k + 1}" if k > 0 else "")
+                g.setdefault("arm_ids", {})[seq] = None
+                loci = loci_of(carriers, seq)
+                if seq in seq2id:  # identical to an arm already emitted: one miRNA, merged evidence
+                    r = records[seq2id[seq]]
+                    r["aliases"].append(mid)
+                    r["read_count"] += reads
+                    for x in loci:
+                        if x not in r["_loci"]:
+                            r["_loci"].append(x)
+                    r["mirdeep2_ids"] += [c["id"] for c in carriers if c["id"] not in r["mirdeep2_ids"]]
+                    g["arm_ids"][seq] = seq2id[seq]
                     continue
-            arm = arm_of(rep, seq, other)
-            if phase == "star" and arm == g.get("mature_arm"):
-                arm = "3p" if arm == "5p" else "5p"
-            if phase == "mature":
-                g["mature_arm"] = arm
-            mid = f"{g['base']}-{arm}"
-            g.setdefault("arm_ids", {})[seq] = None
-            if seq in seq2id:
-                records[seq2id[seq]]["aliases"].append(mid)
-                g["arm_ids"][seq] = seq2id[seq]
-                continue
-            seq2id[seq] = mid
-            g["arm_ids"][seq] = mid
-            loci = [arm_locus(c, seq, c["pstart"] + (1 - base1)) for c in g["loci"]]
-            loci = [x for x in loci if x]
-            best, near = (g["fam"], g["rep"]["fam_near"]) if phase == "mature" else refs.match(seq, a.min_identity)
-            fam_here = g["family"]
-            records[mid] = {
-                "id": mid, "sequence": seq, "seed": seq[1:8],
-                "locus": f"{loci[0][0]}:{loci[0][1]}-{loci[0][2]}" if loci else "NA",
-                "strand": loci[0][3] if loci else rep["strand"], "score": rep["score"],
-                "family": fam_here or "novel", "arm": arm, "arm_type": phase,
-                "precursor_group": g["base"], "n_loci": len(g["loci"]),
-                "loci": ";".join(f"{x[0]}:{x[1]}-{x[2]}:{x[3]}" for x in loci) or "NA",
-                "read_count": reads, "selection": g["selection"],
-                "family_ref": best[2] if best else "NA", "family_ref_identity": best[3] if best else "NA",
-                "family_source": (["", "mirgenedb_annelid", "mirgenedb_all", "mirbase_metazoa"][best[0]]
-                                  if best else "NA"),
-                "nearest_ref": near[2] if near else "NA", "nearest_ref_identity": near[3] if near else "NA",
-                "mirdeep2_ids": ";".join(c["id"] for c in g["loci"]),
-                "mirdeep2_prob": rep["prob"], "randfold": rep["randfold"], "aliases": []}
-            emitted.append(mid)
+                n_extra_star += phase == "star" and k > 0
+                k += 1
+                seq2id[seq] = mid
+                g["arm_ids"][seq] = mid
+                top = carriers[0]
+                if phase == "mature":
+                    best, near, src = g["fam"], rep["fam_near"], ("this_arm" if g["fam_arm"] == "mature"
+                                                                    else "other_arm")
+                else:
+                    best, near = refs.match(seq, a.min_identity)
+                    src = "this_arm" if best else "NA"
+                rf = sorted({x for c in carriers for x in c["rfam_check"].split(";")} - {"-", "NA"})
+                records[mid] = {
+                    "id": mid, "sequence": seq, "seed": seq[1:8], "_loci": loci,
+                    "strand": loci[0][3] if loci else top["strand"], "score": top["score"],
+                    "family": g["family"] or "novel", "arm": arm, "arm_type": phase,
+                    "precursor_group": g["base"], "read_count": reads, "selection": g["selection"],
+                    "family_ref": best[2] if best else "NA",
+                    "family_ref_identity": round(best[3], 3) if best else "NA",
+                    "family_source": (["", "mirgenedb_annelid", "mirgenedb_all", "mirbase_metazoa"][best[0]]
+                                      if best else "NA"),
+                    "family_ref_from": src if best else "NA",
+                    "nearest_ref": near[2] if near else "NA",
+                    "nearest_ref_identity": round(near[3], 3) if near else "NA",
+                    "mirdeep2_ids": [c["id"] for c in carriers],
+                    "mirdeep2_prob": top["prob"], "randfold": top["randfold"],
+                    "rfam_check": ";".join(rf) if rf else carriers[0]["rfam_check"], "aliases": []}
+                emitted.append(mid)
+    for r in records.values():
+        L = r.pop("_loci")
+        r["locus"] = f"{L[0][0]}:{L[0][1]}-{L[0][2]}" if L else "NA"
+        r["n_loci"] = len(L)
+        r["loci"] = ";".join(f"{x[0]}:{x[1]}-{x[2]}:{x[3]}" for x in L) or "NA"
+        r["mirdeep2_ids"] = ";".join(r["mirdeep2_ids"])
     summ += [("emitted_mature_arms", sum(1 for m in emitted if records[m]["arm_type"] == "mature")),
              ("emitted_star_arms", sum(1 for m in emitted if records[m]["arm_type"] == "star")),
+             ("emitted_star_arms_additional_sequences", n_extra_star),
              ("final_mirnas", len(emitted))]
 
-    # precursors + map
+    # precursors (+ genomic flanks) + map
     precs, pmap = [], []
+    n_clipped = 0
     for g in order:
         for k, c in enumerate(g["loci"], 1):
             pid = f"{g['base']}.L{k}"
-            precs.append((pid, f"{c['chrom']}:{c['pstart'] + (1 - base1)}-{c['pend']}:{c['strand']} "
-                               f"mirdeep2_id={c['id']} score={c['score']:g}", c["precursor"]))
-            for seq, mid in g.get("arm_ids", {}).items():
-                i = c["precursor"].find(seq)
+            seq, lf, rf, gs, ge = flank_precursor(c, genome, base1, flank)
+            n_clipped += genome is not None and flank > 0 and (lf < flank or rf < flank)
+            L = len(c["precursor"])
+            precs.append((pid, f"{c['chrom']}:{gs}-{ge}:{c['strand']} mirdeep2_id={c['id']} score={c['score']:g} "
+                               f"flank5={lf} flank3={rf} core={lf + 1}-{lf + L}", seq, c["precursor"]))
+            for aseq, mid in g.get("arm_ids", {}).items():
+                i = c["precursor"].find(aseq)
                 if mid and i >= 0:
-                    pmap.append((mid, pid, i + 1, i + len(seq)))
+                    pmap.append((mid, pid, lf + i + 1, lf + i + len(aseq), i + 1, i + len(aseq), lf, rf))
+    summ += [("precursor_flank_nt", flank if genome is not None else 0),
+             ("precursors_flank_clipped_at_scaffold_end", n_clipped)]
     gi = {g["base"]: k for k, g in enumerate(order)}
-    emitted.sort(key=lambda m: (gi[records[m]["precursor_group"]], records[m]["arm"]))
-    return [records[m] for m in emitted], precs, pmap, summ
+    emitted.sort(key=lambda m: (gi[records[m]["precursor_group"]], records[m]["arm"], m))
+    return [records[m] for m in emitted], precs, pmap, summ, rfam_rows
 
 
 INFO_COLS = ["id", "sequence", "seed", "locus", "strand", "score", "family", "arm", "arm_type",
              "precursor_group", "n_loci", "loci", "read_count", "selection", "family_ref",
              "family_ref_identity", "family_source", "nearest_ref", "nearest_ref_identity",
-             "mirdeep2_ids", "mirdeep2_prob", "randfold", "aliases"]
+             "mirdeep2_ids", "mirdeep2_prob", "randfold", "aliases", "family_ref_from", "rfam_check"]
+MAP_COLS = ["mirna", "precursor_id", "start", "end", "core_start", "core_end", "flank5", "flank3"]
 
 
-def write_outputs(outdir, records, precs, pmap, summ, table, theader):
+class _Atomic:
+    """open(path, 'w') that only replaces path when the block finishes without error."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def __enter__(self):
+        self.fh = open(self.path + ".tmp", "w")
+        return self.fh
+
+    def __exit__(self, et, *_):
+        self.fh.close()
+        if et is None:
+            os.replace(self.path + ".tmp", self.path)
+        else:
+            os.remove(self.path + ".tmp")
+
+
+def write_outputs(outdir, records, precs, pmap, summ, table, theader, rfam_rows=None):
     os.makedirs(outdir, exist_ok=True)
-    with open(f"{outdir}/mirnas.fa", "w") as fh:
+    with _Atomic(f"{outdir}/mirnas.fa") as fh:
         for r in records:
             fh.write(f">{r['id']}\n{r['sequence']}\n")
-    with open(f"{outdir}/mirna_info.tsv", "w") as fh:
+    with _Atomic(f"{outdir}/mirna_info.tsv") as fh:
         fh.write("\t".join(INFO_COLS) + "\n")
         for r in records:
             row = dict(r, aliases=";".join(r["aliases"]) or "NA", score=f"{r['score']:g}")
             fh.write("\t".join(str(row[c]) for c in INFO_COLS) + "\n")
-    with open(f"{outdir}/precursors.fa", "w") as fh:
-        for pid, desc, seq in precs:
+    with _Atomic(f"{outdir}/precursors.fa") as fh:
+        for pid, desc, seq, _ in precs:
             fh.write(f">{pid} {desc}\n{seq}\n")
-    with open(f"{outdir}/mature_precursor_map.tsv", "w") as fh:
-        fh.write("mirna\tprecursor_id\tstart\tend\n")
+    with _Atomic(f"{outdir}/precursors_core.fa") as fh:  # miRDeep2 consensus precursors, no flanks
+        for pid, desc, _, core in precs:
+            fh.write(f">{pid} {desc.split(' flank5=')[0]}\n{core}\n")
+    with _Atomic(f"{outdir}/mature_precursor_map.tsv") as fh:
+        fh.write("\t".join(MAP_COLS) + "\n")
         for row in pmap:
             fh.write("\t".join(map(str, row)) + "\n")
-    with open(f"{outdir}/curation_summary.tsv", "w") as fh:
+    with _Atomic(f"{outdir}/curation_summary.tsv") as fh:
         fh.write("step\tvalue\n")
         for k, v in summ:
             fh.write(f"{k}\t{v}\n")
     if theader:
-        with open(f"{outdir}/score_table.tsv", "w") as fh:
+        with _Atomic(f"{outdir}/score_table.tsv") as fh:
             fh.write("\t".join(theader) + "\n")
             for row in table:
                 fh.write("\t".join(row) + "\n")
+    if rfam_rows is not None:
+        with _Atomic(f"{outdir}/rfam_hits.tsv") as fh:
+            fh.write("mirdeep2_id\tscore\tcomponent\trfam_class\tn_hits\texample_ref\taction\n")
+            for row in rfam_rows:
+                fh.write("\t".join(map(str, row)) + "\n")
 
 
 def main(argv=None):
@@ -429,16 +591,29 @@ def main(argv=None):
     ap.add_argument("--result-csv", required=True)
     ap.add_argument("--refs-dir", help="get_references.sh output dir (uses the standard file names)")
     ap.add_argument("--ref-annelid"), ap.add_argument("--ref-mirgenedb-all"), ap.add_argument("--ref-mirbase")
-    ap.add_argument("--genome", help="genome.fa with .fai: verifies/derives coordinate base")
+    ap.add_argument("--genome", help="genome.fa with .fai: verifies the coordinate base and adds precursor flanks")
+    ap.add_argument("--no-genome", action="store_true",
+                    help="test runs only: no flanks, coordinate base from --assume-coord-base")
+    ap.add_argument("--assume-coord-base", type=int, choices=[0, 1], default=1,
+                    help="with --no-genome: base of miRDeep2's precursor start (real runs: 0)")
+    ap.add_argument("--flank", type=int, default=10,
+                    help="genomic nt added to each precursor end (clipped at scaffold ends)")
     ap.add_argument("--min-score", type=float, default=4.0)
     ap.add_argument("--rescue-min-score", type=float, default=1.0)
     ap.add_argument("--min-identity", type=float, default=0.75)
     ap.add_argument("--min-star-reads", type=int, default=5)
     ap.add_argument("--min-star-len", type=int, default=18)
     ap.add_argument("--no-require-randfold", dest="require_randfold", action="store_false")
-    ap.add_argument("--keep-rfam", action="store_true")
+    ap.add_argument("--keep-rfam", action="store_true", help="ignore miRDeep2's own 'rfam alert'")
+    ap.add_argument("--rfam-hits", help="rfam_check.py output (mature/star/loop/precursor vs Rfam)")
+    ap.add_argument("--rfam-policy", choices=["drop", "flag"], default="drop",
+                    help="drop: remove loci whose precursor, mature or star matches rRNA/tRNA/snRNA/"
+                         "snoRNA (loop-only hits are flagged); flag: only annotate")
     ap.add_argument("--outdir", required=True)
     a = ap.parse_args(argv)
+    if not a.genome and not a.no_genome:
+        ap.error("--genome is required (coordinate base check and precursor flanks for stage 07); "
+                 "--no-genome only for test runs")
 
     rd = a.refs_dir
     refs = RefIndex([
@@ -446,12 +621,21 @@ def main(argv=None):
         (2, "mirgenedb", a.ref_mirgenedb_all or (rd and f"{rd}/mirgenedb_all_mature.fa")),
         (3, "mirbase", a.ref_mirbase or (rd and f"{rd}/mirbase_metazoa_mature.fa"))])
     cands, table, theader = parse_result_csv(a.result_csv)
-    base1, checked = 1, "assumed_1based"
+    genome = None
     if a.genome:
-        b = detect_coord_base(cands, Fasta(a.genome))
-        if b is not None:
-            base1, checked = b, f"verified_{'1' if b == 1 else '0'}based"
-    records, precs, pmap, summ = curate(cands, refs, a, base1)
+        genome = Fasta(a.genome)
+        b = detect_coord_base(cands, genome)
+        if b is None:
+            sys.exit("ERROR: cannot determine miRDeep2's coordinate base from the genome "
+                     "(no or tied matches of the consensus precursors)")
+        base1, checked = b, f"verified_{'1' if b == 1 else '0'}based"
+    else:
+        base1, checked = a.assume_coord_base, f"assumed_{a.assume_coord_base}based_no_genome"
+    rfam_hits = read_rfam_hits(a.rfam_hits) if a.rfam_hits else None
+    try:
+        records, precs, pmap, summ, rfam_rows = curate(cands, refs, a, base1, genome, rfam_hits)
+    except ValueError as e:
+        sys.exit(f"ERROR: {e}")
     tp = tp_at(table, theader, a.min_score, cands)
     summ += [("precursor_coordinate_base", checked),
              (f"mirdeep2_novel_reported_at_score_{a.min_score:g}", tp.get("reported", "NA")),
@@ -461,8 +645,11 @@ def main(argv=None):
              (f"mirdeep2_signal_to_noise_at_score_{a.min_score:g}", tp.get("signal_to_noise", "NA")),
              ("params", f"min_score={a.min_score:g};rescue_min_score={a.rescue_min_score:g};"
                         f"min_identity={a.min_identity};min_star_reads={a.min_star_reads};"
-                        f"require_randfold={a.require_randfold};keep_rfam={a.keep_rfam}")]
-    write_outputs(a.outdir, records, precs, pmap, summ, table, theader)
+                        f"min_star_len={a.min_star_len};require_randfold={a.require_randfold};"
+                        f"keep_rfam={a.keep_rfam};flank={a.flank if genome else 0};"
+                        f"rfam_hits={'yes' if rfam_hits is not None else 'no'};rfam_policy={a.rfam_policy}")]
+    write_outputs(a.outdir, records, precs, pmap, summ, table, theader,
+                  rfam_rows if rfam_hits is not None else None)
     for k, v in summ:
         print(f"[curate] {k}: {v}", file=sys.stderr)
 
