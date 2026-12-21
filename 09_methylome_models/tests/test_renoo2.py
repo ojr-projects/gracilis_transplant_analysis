@@ -10,6 +10,9 @@ a bigWig with signal placed
   plus a spliced minus-strand 3'UTR, a minus-strand promoter, fractional 1.7 bp bins of the
   34 bp promoter, a <20 bp feature (NaN), missing features (NaN, gene kept) and a scaffold
   absent from the bigWig.
+Part 4 (IP over Input) - IP = k x Input everywhere gives a flat log2 k enrichment in every
+  table, including where the Input (and so the raw IP profile) dips; no Input in the sheet skips
+  the variant cleanly.
 Part 2 (smoke + invariants) - 400 random genes, 4 IP + input libraries, full
   profile -> cpg -> models -> plot; checks that the rank-aligned and by-gene decile models
   coincide when every library is identical, and recomputes the odds ratios from the counts.
@@ -249,7 +252,7 @@ def part2(w, n_genes=400):
     assert np.allclose(a['log2OR_SvC'], b['log2OR_SvC'], equal_nan=True)
     assert np.allclose(a['log2OR_OvO'], b['log2OR_DvD'], equal_nan=True)
     figs = sorted(os.listdir(f'{w}/figs'))
-    assert len(figs) == 9, figs
+    assert len(figs) == 13, figs       # 9 raw + 4 IP-over-Input
     # CpG o/e pooled as a ratio of sums: the genome is uniform random ACGT (true o/e = 1).
     # The mean of per-gene ratios was ~1.5 on the 1.7 bp promoter34 bins (undefined zero-CpG
     # bins dropped); the pooled value must stay near 1 there and everywhere else.
@@ -319,7 +322,11 @@ def part3(w, p2):
         for x in ('models/occurrence_profile_ncbi.tsv', 'models/expr_decile_depth_rankaligned.tsv',
                   'models_promoter34/odds_ratios_thesis.tsv', 'figures/occurrence_profile_ncbi.pdf',
                   'figures/promoter34/odds_ratios_ncbi.pdf', 'profile_inputs.txt',
-                  'annotation_tag.txt', 'models/cpg_oe_profile.tsv'):
+                  'annotation_tag.txt', 'models/cpg_oe_profile.tsv',
+                  'models/mean_depth_profile_ncbi_over_input.tsv',
+                  'models_promoter34/expr_decile_over_input_bygene.tsv',
+                  'figures/mean_depth_over_input_thesis.pdf',
+                  'figures/promoter34/expr_deciles_rankaligned_over_input.pdf'):
             assert os.path.getsize(f'{R}/{sub}{x}') > 0, sub + x
     assert not os.path.exists(f'{R}/dupkept/cpg_oe.tsv.gz')       # CpG computed once
     vc = pd.read_csv(f'{R}/models/variant_comparison.tsv', sep='\t')
@@ -348,9 +355,84 @@ def part3(w, p2):
     print('part 3 (run.sh, variants, stale inputs, tag check): PASS')
 
 
+def part4(w, p2):
+    """IP-over-Input: IP = k x Input everywhere; Input depleted 10-fold over every intron 1."""
+    import shutil
+    shutil.rmtree(w, ignore_errors=True)
+    os.makedirs(w)
+    rng = np.random.default_rng(11)
+    fai = pd.read_csv(f'{p2}/genome.fa.fai', sep='\t', header=None)
+    chroms = dict(zip(fai[0], fai[1]))
+    iv = {c: [] for c in chroms}
+    for f in [x for x in FEATS if x != 'promoter34']:
+        bed = pd.read_csv(f'{p2}/features/{f}.bed', sep='\t', header=None)
+        for c, s0, e0 in zip(bed[0], bed[1], bed[2]):
+            v = rng.gamma(2.0, 1.0) + 0.1
+            iv[c].append((s0, e0, v * (0.1 if f == 'intron1' else 1.0)))
+    sh = os.path.join(REPO, '00_setup', 'sample_sheet.tsv')
+    sheet = pd.read_csv(sh, sep='\t', dtype=str)
+    med = sheet[sheet['assay'] == 'MeDIP']
+    kk = {'VV': 2.0, 'VM': 3.0, 'MV': 4.0, 'MM': 6.0, 'Input': 1.0}
+    bws = []
+    for lib, g in zip(med['library'], med['group']):
+        write_bw(f'{w}/{lib}.bw', chroms, {c: [(a, b, v * kk[g]) for a, b, v in x]
+                                           for c, x in iv.items()})
+        bws.append(f'{lib}={w}/{lib}.bw')
+    run('profile', '--features', f'{p2}/features', '--bigwig', *bws, '--outdir', f'{w}/prof',
+        '--threads', '4')
+    run('models', '--profiles', f'{w}/prof', '--sample-sheet', sh, '--rna-counts',
+        f'{p2}/rna_counts.tsv', '--outdir', f'{w}/m', '--cpg-dir', f'{p2}/prof_diff')
+    run('plot', '--models', f'{w}/m', '--figdir', f'{w}/figs')
+    i1 = slice(3 * 20, 4 * 20)                          # intron1 bins in template order
+    # raw profile dips 10-fold over intron 1 ...
+    raw = pd.read_csv(f'{w}/m/mean_depth_profile_ncbi.tsv', sep='\t')
+    for g in ('VV', 'MM', 'Input'):
+        r = raw[g].values
+        assert r[i1].mean() < 0.3 * np.delete(r, np.arange(60, 80)).mean(), g
+    # ... while the enrichment is flat at log2 k everywhere
+    bl = pd.read_csv(f'{w}/m/mean_depth_profile_by_library_over_input.tsv', sep='\t')
+    for lib, g in zip(med['library'], med['group']):
+        if g != 'Input':
+            assert np.allclose(bl[lib], np.log2(kk[g]), atol=1e-4), (lib, bl[lib].describe())
+    assert bl['input_thin'].sum() == 0 and (bl['input_nonzero_genebins'] > 0).all()
+    for lab, col in (('ncbi', 'group'), ('thesis', 'medip_group_per_thesis')):
+        t = pd.read_csv(f'{w}/m/mean_depth_profile_{lab}_over_input.tsv', sep='\t')
+        for lib, g, gl in zip(med['library'], med['group'], med[col]):
+            if g != 'Input':       # thesis labelling: the column of the relabelled group
+                assert np.allclose(t[gl], np.log2(kk[g]), atol=1e-4), (lab, gl)
+    kbar = np.mean([kk[g] for g in GROUPS_IP])
+    for mode in ('rankaligned', 'bygene'):
+        t = pd.read_csv(f'{w}/m/expr_decile_over_input_{mode}.tsv', sep='\t')
+        assert len(t) == 1800 and t['log2_ip_over_input'].notna().all(), mode
+        assert np.allclose(t['log2_ip_over_input'], np.log2(kbar), atol=1e-4), mode
+        assert (t.groupby('decile')['n_genes'].first() > 0).all()
+    figs = sorted(os.listdir(f'{w}/figs'))
+    assert {'mean_depth_over_input_ncbi.pdf', 'mean_depth_over_input_thesis.pdf',
+            'expr_deciles_rankaligned_over_input.pdf',
+            'expr_deciles_bygene_over_input.pdf'} <= set(figs), figs
+    # thin flag follows the stated threshold
+    run('models', '--profiles', f'{w}/prof', '--sample-sheet', sh, '--outdir', f'{w}/m_thin',
+        '--cpg-dir', f'{p2}/prof_diff', '--min-input-support', str(10 ** 9))
+    t = pd.read_csv(f'{w}/m_thin/mean_depth_profile_ncbi_over_input.tsv', sep='\t')
+    assert (t['input_thin'] == 1).all()
+    # no Input library in the sheet: skipped cleanly, raw outputs still written
+    sheet[sheet['group'] != 'Input'].to_csv(f'{w}/sheet_noinput.tsv', sep='\t', index=False)
+    r = subprocess.run([sys.executable, SCRIPT, 'models', '--profiles', f'{w}/prof',
+                        '--sample-sheet', f'{w}/sheet_noinput.tsv', '--outdir', f'{w}/m_noin',
+                        '--cpg-dir', f'{p2}/prof_diff'], capture_output=True, text=True)
+    assert r.returncode == 0 and 'IP-over-Input outputs skipped' in r.stderr, r.stderr[-1000:]
+    assert not [x for x in os.listdir(f'{w}/m_noin') if 'over_input' in x]
+    assert os.path.exists(f'{w}/m_noin/mean_depth_profile_ncbi.tsv')
+    print('part 4 (IP over Input: flat log2 k, input-depleted region, thin flag, no input): PASS')
+
+
+GROUPS_IP = ['VV', 'VM', 'MV', 'MM']
+
+
 if __name__ == '__main__':
     w = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get('TMPDIR', '/tmp'), 'renoo2_test')
     part1(os.path.join(w, 'p1'))
     part2(os.path.join(w, 'p2'), int(os.environ.get('RENOO2_TEST_GENES', 400)))
+    part4(os.path.join(w, 'p4'), os.path.join(w, 'p2'))
     part3(os.path.join(w, 'p3'), os.path.join(w, 'p2'))
     print('ALL PASS')

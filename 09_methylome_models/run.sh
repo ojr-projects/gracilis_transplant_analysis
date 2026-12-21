@@ -16,7 +16,11 @@
 #            profile_inputs.txt     annotation tag, feature-BED checksum, bigWig .ext/size/mtime:
 #                                   profiles are recomputed whenever any of these changes
 #            models/*.tsv, models_promoter34/*.tsv, figures/*.pdf, figures/promoter34/*.pdf
+#              (incl. the IP-over-Input variant: *_over_input.tsv, over_input_settings.txt,
+#              *over_input*.pdf; written only if the sheet has an Input library)
 #            annotation_tag.txt
+#          Models and figures carry no stamp: they are rebuilt from the profiles on every run
+#          (into .tmp dirs, swapped in), so the over-Input outputs always follow the profiles.
 #          results/ only (genome-based, shared by both variants):
 #            cpg_oe(.promoter34).tsv.gz, cpg_bin_sums.tsv, cpg_inputs.txt
 #            models/variant_comparison.tsv (primary vs dupkept), models/library_depth_summary.tsv

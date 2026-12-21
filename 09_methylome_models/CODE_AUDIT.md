@@ -1,8 +1,51 @@
 # Code Audit: 09_methylome_models
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
+**Status: changed after ALL CLEAR, awaiting re-confirmation**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21
+
+**What:** added an IP-over-Input enrichment variant of the model outputs, alongside the raw ones. Requested by the PI (Oliver), who asked whether the gDNA input control should be used.
+
+**Design**
+- Aggregate level only. The Input has about 3.5 M usable reads (about 6 reads/kb), so per-gene, per-bin ratios would be noise. Each cell is `log2((IP + f·IP_global) / (Input + f·Input_global))` on CPM depth, after the same aggregation the raw model uses:
+  - 180-bin profiles: mean over genes, per library and per group. The group value is the mean of its library means, as in `mean_depth_profile_*`.
+  - Expression deciles: the same decile rows, by gene in `bygene` and own-rank aligned in `rankaligned`. IP is the mean of the 4 IP libraries' unscaled CPM, without the `max/total` rescaling.
+- Pseudocount: `f = 0.05` (`--input-pseudo-frac`) of each track's own global mean depth over all genes × 180 bins. IP = k × Input therefore gives exactly log2 k, and thin cells shrink towards the global ratio, not towards 0.
+- Input support is reported in every row: `input_mean_depth`, `input_nonzero_genebins`, `input_n_genes` or `n_genes`. `input_thin = 1` flags cells with fewer than 25 non-zero Input gene-bins (`--min-input-support`; Poisson relative SE about 20%). Thin cells are flagged, not dropped, and marked `x` in the figures.
+- The single Input cancels in any between-group comparison. The variant is for the shape of the model, not for group differences (stated in the README).
+- No Input library in the sheet: skipped with a log note.
+
+**Files touched**
+- `renoo2.py`
+  - `decile_model` gains optional `per_lib`/`extra_libs` arguments (about l.401-420, 427-437, 490-494). The summed model is computed exactly as before; `extra_libs` are row-aligned but excluded from the sums.
+  - `cmd_models`: over-Input block after the per-library profiles (l.542-557), per labelling (l.577-583) and per decile mode (l.628-634).
+  - New `log2_enrichment`, `over_input_frame`, `decile_over_input` (l.682-727).
+  - `cmd_plot`: 2 new figure types (l.843-860, 876-891).
+  - CLI options `--input-pseudo-frac` and `--min-input-support` (l.938-941).
+- `run.sh`: header comment only (l.18-23). Models and figures are rebuilt from the profiles on every run, so no new stamp is needed.
+- `tests/test_renoo2.py`
+  - New part 4: IP = k × Input with the Input depleted 10-fold over intron 1 gives a raw dip but a flat log2 k in every over-Input table and both labellings; thin flag; no-Input skip.
+  - Part 2 figure count 9 → 13.
+  - Part 3 checks the over-Input files in both variants.
+- `README.md`; `docs/INTERFACES.md` (stage-09 models line).
+
+**New outputs (per variant and per promoter window)**
+- `mean_depth_profile_by_library_over_input.tsv`
+- `mean_depth_profile_{ncbi,thesis}_over_input.tsv`
+- `expr_decile_over_input_{rankaligned,bygene}.tsv`
+- `over_input_settings.txt`
+- Figures: `mean_depth_over_input_{ncbi,thesis}.pdf`, `expr_deciles_{rankaligned,bygene}_over_input.pdf`
+
+**Pre-existing outputs unchanged (evidence):** the pre-change `renoo2.py` (a copy of HEAD) and the new one were each run (`models` + `plot`, with `SOURCE_DATE_EPOCH` fixed) on five inputs:
+- the test part-2 fixtures, 1 kb and 34 bp promoters;
+- the part-4 fixtures;
+- the real local primary profiles (`results/`), both promoters.
+
+Each run produced 31 pre-existing files (TSVs and PDFs); `cmp` found 0 differences in all 5 runs. The only additions are the 10 new over-Input files. Results already produced are therefore unaffected. On the real primary data no cell is thin: the minimum Input support is 11,759 gene-bins in the profiles and 1,068 in the decile cells.
+
+**Tests:** `python tests/test_renoo2.py <workdir>`: parts 1-4 ALL PASS (about 20 s). `bash -n run.sh` OK.
 
 ## Confirmation - 2026-12-21 - round 1
 

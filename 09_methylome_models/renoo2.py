@@ -398,13 +398,22 @@ def expression_means(path, sheet, norm):
     return nrm.mean(axis=1)
 
 
-def decile_model(P, libs, genes, expr, mode, rank_metric, rescale, prob_source):
+def decile_model(P, libs, genes, expr, mode, rank_metric, rescale, prob_source,
+                 per_lib=None, extra_libs=()):
     """Fig 3a expression-decile model, step for step after meth_exp_profile.R.
 
     mode 'rankaligned' = the original (intentional) behaviour; 'bygene' = per-gene sum.
     Returns depth (10 x 180), prob (10 x 180), n rows per decile per feature (10 x 9),
     mean expression per decile per feature (10 x 9).
+
+    per_lib (optional dict): filled with {lib: (mean CPM depth, count of non-zero gene-bins)},
+    each 10 x 180, for every library in libs + extra_libs, unscaled (no max/total factor).
+    extra_libs (the input) are row-aligned exactly like libs (own rank in 'rankaligned', by gene
+    in 'bygene') but are not part of the summed model, whose outputs are unchanged.
     """
+    if per_lib is not None:
+        for l in list(libs) + list(extra_libs):
+            per_lib[l] = (np.full((10, 180), np.nan), np.zeros((10, 180)))
     # R l.24, l.30, l.38: per-sample total of all bin values over the 9 features,
     #   sams <- max(sams)/sams ; t2[...][,3:22] <- t2[...][,3:22] * sams[sin]
     tot = np.array([np.nansum(P[l]['depth'].values) for l in libs])
@@ -415,8 +424,9 @@ def decile_model(P, libs, genes, expr, mode, rank_metric, rescale, prob_source):
     gid = np.asarray(genes)
     for j, f in enumerate(TEMPLATE):
         cols = slice(j * NB, (j + 1) * NB)
-        dep = {l: P[l]['depth'].values[:, cols] for l in libs}
-        occ = {l: P[l]['occurrence'].values[:, cols] for l in libs}
+        alll = list(libs) + list(extra_libs)
+        dep = {l: P[l]['depth'].values[:, cols] for l in alll}
+        occ = {l: P[l]['occurrence'].values[:, cols] for l in alll}
         # Each original {sample}_{feature}_divs.txt holds only genes that have the feature
         # (row counts identical across samples), so restrict to genes with this feature.
         present = ~np.isnan(dep[libs[0]]).any(axis=1)
@@ -424,7 +434,7 @@ def decile_model(P, libs, genes, expr, mode, rank_metric, rescale, prob_source):
         if len(idx) < 10:
             continue
         rows = []
-        for l in libs:
+        for l in alll:
             if mode == 'bygene':
                 rows.append(idx)
                 continue
@@ -477,6 +487,11 @@ def decile_model(P, libs, genes, expr, mode, rank_metric, rescale, prob_source):
             out_p[i, cols] = pr[sl].mean(axis=0)
             out_n[i, j] = wid
             out_e[i, j] = ek[sl].mean()
+            if per_lib is not None:
+                for k, l in enumerate(alll):
+                    rk = rows[k][ii[sl]]
+                    per_lib[l][0][i, cols] = dep[l][rk].mean(axis=0)
+                    per_lib[l][1][i, cols] = np.nansum(occ[l][rk], axis=0)
     return out_d, out_p, out_n, out_e
 
 
@@ -524,6 +539,22 @@ def cmd_models(a):
     wtsv(dep_lib, f'{out}/mean_depth_profile_by_library.tsv')
     wtsv(nrep, f'{out}/n_genes_represented_by_library.tsv')
 
+    # ---- IP over Input (aggregate level only; see over_input_cols)
+    gmean = {l: float(np.nanmean(P[l]['depth'].values)) for l in alllibs}
+    if inp:
+        bl = over_input_frame(inp, dep_lib, nz, nrep, gmean, a)
+        for l in ip['library']:
+            bl[l] = log2_enrichment(dep_lib[l].values, bl['input_mean_depth'].values,
+                                    gmean[l], np.mean([gmean[x] for x in inp]), a)
+        wtsv(bl, f'{out}/mean_depth_profile_by_library_over_input.tsv')
+        with open(f'{out}/over_input_settings.txt', 'w') as fh:
+            fh.write(f'input_libraries\t{",".join(inp)}\n'
+                     f'pseudocount_fraction_of_global_mean\t{a.input_pseudo_frac}\n'
+                     f'min_input_support_nonzero_genebins\t{a.min_input_support}\n'
+                     + ''.join(f'global_mean_depth\t{l}\t{gmean[l]:.6g}\n' for l in alllibs))
+    else:
+        log('no Input library in the sample sheet: IP-over-Input outputs skipped')
+
     # ---- labelling-dependent outputs
     for lab, col in LABELLINGS.items():
         g2l = {}
@@ -543,6 +574,13 @@ def cmd_models(a):
             dg['Input'] = dep_lib[l].values
         wtsv(og, f'{out}/occurrence_profile_{lab}.tsv')
         wtsv(dg, f'{out}/mean_depth_profile_{lab}.tsv')
+        if inp:      # group signal = mean of the group's library mean depths, as in dg
+            gl = over_input_frame(inp, dep_lib, nz, nrep, gmean, a)
+            for g in GROUPS:
+                gl[g] = log2_enrichment(dg[g].values, gl['input_mean_depth'].values,
+                                        np.mean([gmean[l] for l in g2l[g]]),
+                                        np.mean([gmean[x] for x in inp]), a)
+            wtsv(gl, f'{out}/mean_depth_profile_{lab}_over_input.tsv')
         orf = bin_frame()
         gnz = {g: sum(nz[l] for l in g2l[g]) for g in GROUPS}
         gz = {g: sum(z[l] for l in g2l[g]) for g in GROUPS}
@@ -587,8 +625,13 @@ def cmd_models(a):
         order += [l for l in ip['library'] if l not in order]
         log(f'decile library order (row identity from first): {order}')
         for mode in ('rankaligned', 'bygene'):
+            pl = {}
             d, p, n, e = decile_model(P, order, genes, expr, mode, a.rank_metric,
-                                      not a.no_rescale, a.prob_source)
+                                      not a.no_rescale, a.prob_source, per_lib=pl,
+                                      extra_libs=inp)
+            if inp:
+                wtsv(decile_over_input(pl, order, inp, n, gmean, a),
+                     f'{out}/expr_decile_over_input_{mode}.tsv')
             for name, arr in (('depth', d), ('prob', p)):
                 df = pd.DataFrame(arr, columns=COLS)
                 df.insert(0, 'decile', np.arange(1, 11))
@@ -634,6 +677,52 @@ def cmd_models(a):
     else:
         log(f'WARNING: {cs} missing; CpG o/e profile skipped')
     log('models done')
+
+
+# --------------------------------------------------------------------------- over input
+def log2_enrichment(ip_sig, in_sig, ip_gmean, in_gmean, a):
+    """log2((IP + f*IP_global) / (Input + f*Input_global)) on aggregated CPM depth.
+
+    Each track gets a pseudocount equal to the same fraction f of its own global mean depth
+    (mean over all genes x 180 bins), so IP = k x Input gives exactly log2 k in every cell, and
+    a cell with little signal is shrunk towards the global IP/Input ratio, not towards 0."""
+    f = a.input_pseudo_frac
+    with np.errstate(divide='ignore', invalid='ignore'):
+        return np.log2((np.asarray(ip_sig, float) + f * ip_gmean)
+                       / (np.asarray(in_sig, float) + f * in_gmean))
+
+
+def over_input_frame(inp, dep_lib, nz, nrep, gmean, a):
+    """bin_frame with the Input support columns of a 180-bin profile."""
+    bf = bin_frame()
+    bf['input_mean_depth'] = np.mean([dep_lib[l].values for l in inp], axis=0)
+    bf['input_nonzero_genebins'] = np.sum([nz[l] for l in inp], axis=0).astype(np.int64)
+    bf['input_n_genes'] = np.asarray(nrep[inp[0]].values, dtype=np.int64)
+    bf['input_thin'] = (bf['input_nonzero_genebins'] < a.min_input_support).astype(int)
+    return bf
+
+
+def decile_over_input(pl, iplibs, inp, n, gmean, a):
+    """Long table decile x 180 bins: IP (mean of the IP libraries, unscaled CPM) over Input,
+    both aggregated over the same decile rows as the raw model."""
+    rows = []
+    ipd = np.mean([pl[l][0] for l in iplibs], axis=0)
+    ind = np.mean([pl[l][0] for l in inp], axis=0)
+    sup = np.sum([pl[l][1] for l in inp], axis=0)
+    enr = log2_enrichment(ipd, ind, np.mean([gmean[l] for l in iplibs]),
+                          np.mean([gmean[l] for l in inp]), a)
+    bf = bin_frame()
+    for i in range(10):
+        t = bf.copy()
+        t.insert(0, 'decile', i + 1)
+        t['n_genes'] = np.repeat(n[i], NB)
+        t['ip_mean_depth'] = ipd[i]
+        t['input_mean_depth'] = ind[i]
+        t['input_nonzero_genebins'] = sup[i].astype(np.int64)
+        t['input_thin'] = (sup[i] < a.min_input_support).astype(int)
+        t['log2_ip_over_input'] = enr[i]
+        rows.append(t)
+    return pd.concat(rows, ignore_index=True)
 
 
 GENEBODY = ['utr5', 'cds1', 'intron1', 'cds2', 'intron2', 'cds3', 'utr3']
@@ -751,6 +840,24 @@ def cmd_plot(a):
             ax.set_ylabel('Occurrence (fraction of introns > 200 bp)')
             ax.legend(fontsize=7, title=f'labelling: {lab}')
             fig.tight_layout(); fig.savefig(f'{fd}/intron3p_{lab}.pdf'); plt.close(fig)
+
+        p = f'{m}/mean_depth_profile_{lab}_over_input.tsv'
+        if os.path.exists(p):
+            t = rd(p)
+            thin = t['input_thin'].values == 1
+            fig, ax = plt.subplots(2, 1, figsize=(10, 7), sharex=True,
+                                   gridspec_kw={'height_ratios': [3, 1]})
+            for g in GROUPS:
+                ax[0].plot(x, t[g], color=gcol[g], label=g, lw=1)
+                if thin.any():
+                    ax[0].plot(x[thin], t[g].values[thin], 'x', color=gcol[g], ms=3)
+            ax[0].axhline(0, color='grey', lw=0.5)
+            _axes_template(ax[0], 'log2 MeDIP / Input (x = thin Input)')
+            ax[0].legend(fontsize=7, title=f'labelling: {lab}')
+            ax[1].plot(x, t['input_mean_depth'], color=gcol['Input'], lw=1)
+            _axes_template(ax[1], 'Input depth (CPM)')
+            fig.tight_layout(); fig.savefig(f'{fd}/mean_depth_over_input_{lab}.pdf')
+            plt.close(fig)
     for mode in ('rankaligned', 'bygene'):
         p = f'{m}/expr_decile_depth_{mode}.tsv'
         if not os.path.exists(p):
@@ -766,6 +873,22 @@ def cmd_plot(a):
         _axes_template(ax[1], 'Methylation probability')
         ax[0].legend(fontsize=6, ncol=2, title=f'expression decile ({mode})')
         fig.tight_layout(); fig.savefig(f'{fd}/expr_deciles_{mode}.pdf'); plt.close(fig)
+        p = f'{m}/expr_decile_over_input_{mode}.tsv'
+        if os.path.exists(p):
+            t = rd(p)
+            fig, ax = plt.subplots(figsize=(10, 4.5))
+            for i in range(10):
+                c = (i / 9, 0.3, 1 - i / 9)
+                ti = t[t['decile'] == i + 1]
+                ax.plot(x, ti['log2_ip_over_input'].values, color=c, lw=1, label=f'decile {i + 1}')
+                th = ti['input_thin'].values == 1
+                if th.any():
+                    ax.plot(x[th], ti['log2_ip_over_input'].values[th], 'x', color=c, ms=3)
+            ax.axhline(0, color='grey', lw=0.5)
+            _axes_template(ax, 'log2 MeDIP / Input (x = thin Input)')
+            ax.legend(fontsize=6, ncol=2, title=f'expression decile ({mode})')
+            fig.tight_layout(); fig.savefig(f'{fd}/expr_deciles_{mode}_over_input.pdf')
+            plt.close(fig)
     p = f'{m}/cpg_oe_profile.tsv'
     if os.path.exists(p):
         c = rd(p)
@@ -812,6 +935,10 @@ def main(argv=None):
     p.add_argument('--cpg-dir', default=None,
                    help='dir with cpg_oe*.tsv.gz and cpg_bin_sums.tsv (default: --profiles)')
     p.add_argument('--variant', default='primary', help='label written into QC tables')
+    p.add_argument('--input-pseudo-frac', type=float, default=0.05,
+                   help='IP-over-Input pseudocount: this fraction of each track\'s global mean depth')
+    p.add_argument('--min-input-support', type=int, default=25,
+                   help='IP-over-Input cells with fewer non-zero Input gene-bins are flagged thin')
     p = sp.add_parser('compare')
     p.add_argument('--primary', required=True, help='profile dir, duplicates excluded')
     p.add_argument('--dupkept', required=True, help='profile dir, duplicates kept')
