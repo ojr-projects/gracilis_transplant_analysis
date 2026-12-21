@@ -2,7 +2,7 @@
 
 Functional annotation of the final proteome with a **local eggNOG-mapper run on the box**. Nothing before stage 12 depends on it.
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run in progress (2026-12-21). Results pending.**
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run on the final annotation (2026-12-21).**
 
 Until 2026-12-21 this stage was a manual submission to the eggNOG-mapper web server. It now runs on the box with the same settings, so it does not wait on anyone. The web-server instructions are kept at the end of this file for reference.
 
@@ -19,7 +19,7 @@ Both scripts source `00_setup/lib.sh` (`mrun`, `log`, `die`).
 
 | Script | What it does |
 |---|---|
-| `setup.sh` | Creates the micromamba env `eggnog` (`eggnog-mapper` from bioconda, `python=3.10`) and writes `env_eggnog.yml`. Downloads the eggNOG reference data with `download_eggnog_data.py -y` into `$GRAC_WORK/03/eggnog_data` and checks that `eggnog.db` and a DIAMOND database (`*.dmnd`) exist before marking the download complete (`.download_ok`). Prints `emapper.py --version`. |
+| `setup.sh` | Creates the micromamba env `eggnog2` (`eggnog-mapper=2.1` from bioconda, `python=3.10`) and writes `env_eggnog.yml`. Downloads the eggNOG 5.0.2 reference data (`eggnog.db`, `eggnog_proteins.dmnd`, `eggnog.taxa.db`) with `wget` from `http://eggnog5.embl.de/download/emapperdb-5.0.2` into `$GRAC_WORK/03/eggnog5_data` and checks the three files exist before marking the download complete (`.download_ok`). The host written into the 2.1 `download_eggnog_data.py` (`eggnogdb.embl.de`) no longer answers, so the files are fetched directly. Prints `emapper.py --version`. |
 | `run.sh` | Runs `emapper.py` on `$ANNOT/proteins.faa`, copies the gzipped outputs to `results/`, checks them and writes `results/run_metadata.tsv`. |
 
 **Python is pinned to 3.10** because eggnog-mapper imports `distutils`, which newer Pythons lack.
@@ -35,7 +35,7 @@ Both scripts source `00_setup/lib.sh` (`mrun`, `log`, `die`).
 The command is:
 
 ```bash
-emapper.py -i $ANNOT/proteins.faa --itype proteins -m diamond --data_dir $GRAC_WORK/03/eggnog_data \
+emapper.py -i $ANNOT/proteins.faa --itype proteins -m diamond --data_dir $GRAC_WORK/03/eggnog5_data \
   --cpu $THREADS -o AgraG --output_dir $GRAC_WORK/03/final --temp_dir $GRAC_WORK/03/final/tmp --override
 ```
 
@@ -50,7 +50,7 @@ Everything else is at the eggNOG-mapper defaults, which are the web-server defau
 
 ## Versions
 
-- eggNOG-mapper 3.0.0-beta6, with its eggNOG 3.0 data release (downloaded by `setup.sh`).
+- eggNOG-mapper 2.1.15 with the eggNOG 5.0.2 database (the web server's release line), DIAMOND 2.0.15.
 - Python 3.10. The full env is exported to `env_eggnog.yml` by `setup.sh`.
 - `run_metadata.tsv` records the `## emapper-…` header line and `emapper.py --version` output of the actual run.
 
@@ -73,9 +73,22 @@ Stage 12 reads `results/AgraG.emapper.annotations.gz` (now gzipped). It takes GO
 
 ## Run record
 
-- 2026-12-21: `setup.sh` run on the box (eggNOG-mapper 3.0.0-beta6, 3.0 data release, Python 3.10). `run.sh` started on the final annotation (27,176 proteins, `02_gene_calling/results/annotation_summary.tsv`).
+- 2026-12-21: first attempt with the unpinned bioconda package, which is eggNOG-mapper 3.0.0-beta6 with its own 3.0 data release. Not used: its output has no `Description` column, puts COG ids in `COG_category` for 4,509 genes and `S` (function unknown) for 16,638 of 22,580 annotated genes, and marks GO terms low confidence for 16,725 of 17,678 genes. Its output is kept on the box in `$GRAC_WORK/03/final_emapper3beta/` and is not committed.
+- 2026-12-21: `setup.sh` steps run on the box for eggNOG-mapper 2.1.15 and eggNOG 5.0.2 (Python 3.10), then `THREADS=80 bash 03_functional_annotation/run.sh` on the final annotation (27,176 proteins). The run took 4 minutes.
 
-Results: pending
+## Results (final annotation, `results/run_metadata.tsv`)
+
+| Item | Genes |
+|---|---|
+| Submitted | 27,176 |
+| Annotated (any eggNOG hit) | 22,106 (81.3%) |
+| With a description | 21,270 |
+| With a COG category | 21,270 (5,258 of them `S`, function unknown) |
+| With GO terms | 15,683 (57.7%) |
+| With a KEGG orthologue | 15,244 (56.1%) |
+| With a Pfam domain | 20,886 |
+
+Proteins md5 `de4dd0e62496275630861d113c882b78`. If stage 02 is re-run and `proteins.faa` changes, re-run this stage.
 
 ## Earlier route: eggNOG-mapper web server (not used)
 

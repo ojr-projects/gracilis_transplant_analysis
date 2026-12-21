@@ -8,16 +8,19 @@
 # Output: results/<PREFIX>.emapper.annotations.gz, results/<PREFIX>.emapper.seed_orthologs.gz,
 #         results/run_metadata.tsv; full output stays in $GRAC_WORK/03/<tag>/
 #
-# Settings are eggNOG-mapper's defaults, the same as the web server form: DIAMOND search,
-# taxonomic scope auto-adjusted per query, annotation transferred from all orthologs,
-# non-electronic GO terms only.
-# Env: THREADS (default 32), ALLOW_PROVISIONAL=1 to run on the provisional annotation.
+# eggNOG-mapper 2.1 with the eggNOG 5.0.2 database, as on the web server. Settings are its
+# defaults, the same as the web server form: DIAMOND search, taxonomic scope auto-adjusted
+# per query, annotation transferred from all orthologs, non-electronic GO terms only.
+# (The 3.0 beta that bioconda installs by default was tried and not used: see README.)
+# Env: THREADS (default 32), ALLOW_PROVISIONAL=1 to run on the provisional annotation,
+#      EMAPPER_ENV (default eggnog2), EGGNOG_DATA (default $GRAC_WORK/03/eggnog5_data).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/../00_setup/lib.sh"
 
 THREADS=${THREADS:-32}
-DATA="$GRAC_WORK/03/eggnog_data"
+ENVN=${EMAPPER_ENV:-eggnog2}
+DATA=${EGGNOG_DATA:-$GRAC_WORK/03/eggnog5_data}
 TAG=$(basename "$(readlink -f "$ANNOT")")
 PROT="$ANNOT/proteins.faa"
 OUT="$GRAC_WORK/03/$TAG"
@@ -30,12 +33,12 @@ fi
 [ -s "$DATA/eggnog.db" ] || die "missing $DATA/eggnog.db (run setup.sh)"
 ls "$DATA"/*.dmnd >/dev/null 2>&1 || die "no DIAMOND database in $DATA (run setup.sh)"
 [ -e "$DATA/.download_ok" ] || die "database download not marked complete (run setup.sh)"
-[ -x "$MAMBA_ROOT_PREFIX/envs/eggnog/bin/emapper.py" ] || die "env 'eggnog' missing (run setup.sh)"
+[ -x "$MAMBA_ROOT_PREFIX/envs/$ENVN/bin/emapper.py" ] || die "env '$ENVN' missing (run setup.sh)"
 
 PREFIX=AgraG; [ "$TAG" = final ] || PREFIX=AgraP
 mkdir -p "$OUT/tmp" "$RES"
 log "emapper on $PROT ($(grep -c '^>' "$PROT") proteins), $THREADS threads"
-mrun eggnog emapper.py -i "$PROT" --itype proteins -m diamond \
+mrun "$ENVN" emapper.py -i "$PROT" --itype proteins -m diamond \
   --data_dir "$DATA" --cpu "$THREADS" \
   -o "$PREFIX" --output_dir "$OUT" --temp_dir "$OUT/tmp" --override \
   > "$OUT/emapper.log" 2>&1 || { tail -20 "$OUT/emapper.log" >&2; die "emapper failed (see $OUT/emapper.log)"; }
@@ -66,7 +69,7 @@ col() { # col <header name>: count rows where that column is neither empty nor "
   printf 'annotation\t%s\n' "$TAG"
   printf 'proteins_md5\t%s\n' "$(md5sum < "$PROT" | cut -d' ' -f1)"
   printf 'emapper_version\t%s\n' "$(grep -m1 '^## emapper-' "$ANN" | sed 's/^## //')"
-  printf 'versions\t%s\n' "$(mrun eggnog emapper.py --data_dir "$DATA" --version 2>/dev/null | tail -1)"
+  printf 'versions\t%s\n' "$(mrun "$ENVN" emapper.py --data_dir "$DATA" --version 2>/dev/null | tail -1)"
   printf 'command\t%s\n' "$(grep -m1 '^## .*emapper.py' "$ANN" | sed 's/^## //' | sed "s#$HOME#\$HOME#g")"
   printf 'genes_submitted\t%s\n' "$n_sub"
   printf 'genes_annotated\t%s\n' "$n_ann"

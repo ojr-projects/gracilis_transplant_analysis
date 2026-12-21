@@ -106,7 +106,7 @@ Two annotations are produced, in the same file layout, so downstream stages do n
 - **Final results (2026-12-21, `02_gene_calling/results/`):** BUSCO metazoa_odb12 C:79.3%, the same as the provisional set. 82.0% of the 26,430 genes in the old MAKER GTF overlap a new gene. Caveat: genes with a 3′UTR from StringTie evidence fell from 95.8% (provisional) to 68.2%; 30.6% carry the inferred window.
 
 ### 03_functional_annotation
-- eggNOG-mapper run locally on the box (changed 2026-12-21 from a manual web-server submission): `setup.sh` installs the env (Python 3.10) and the reference data, `run.sh` annotates the final `proteins.faa` (one protein per gene) with the web-server defaults (DIAMOND, auto taxonomic scope, all orthologs, non-electronic GO). Output: `results/AgraG.emapper.annotations.gz`, keyed by `gene_id`. Run in progress on 2026-12-21.
+- eggNOG-mapper run locally on the box (changed 2026-12-21 from a manual web-server submission): `setup.sh` installs the env (Python 3.10) and the reference data, `run.sh` annotates the final `proteins.faa` (one protein per gene) with the web-server defaults (DIAMOND, auto taxonomic scope, all orthologs, non-electronic GO). Output: `results/AgraG.emapper.annotations.gz`, keyed by `gene_id`. Run 2026-12-21 with eggNOG-mapper 2.1.15 and eggNOG 5.0.2: 22,106 of 27,176 genes annotated, 15,683 with GO terms, 15,244 with a KEGG orthologue. The unpinned bioconda package (3.0 beta) was tried first and not used (see the stage README).
 - Nothing before stage 12 depends on it.
 
 ### 04_RNAseq_counts_isoforms

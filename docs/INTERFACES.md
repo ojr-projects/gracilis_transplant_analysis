@@ -27,7 +27,7 @@ Every stage script follows this contract so stages can be built independently an
 | 00 | `$GRAC_DATA/reads/trim/{library}_R1.fastq.gz` (+`_R2` for RNA) | Trimmed reads. miRNA: read 1 only, adapter-trimmed, 18–30 nt. MeDIP: single-end. |
 | 01 | `$GRAC_WORK/01/bam/{library}.bam` (+`.bai`), `$GRAC_WORK/01/merged.bam` | STAR alignments, coordinate-sorted |
 | 02 | `$GRAC_WORK/02/annotation/{provisional,final}/` and symlink `current` | Annotation directory, layout below. `current` points at `final` since 2026-12-21 |
-| 03 | `03_functional_annotation/results/AgraG.emapper.annotations.gz`, `AgraG.emapper.seed_orthologs.gz`, `run_metadata.tsv` | Local eggNOG-mapper output for the final `proteins.faa`, gzipped; one row per `gene_id` in the `query` column (used by stage 12). Pending: run in progress 2026-12-21 |
+| 03 | `03_functional_annotation/results/AgraG.emapper.annotations.gz`, `AgraG.emapper.seed_orthologs.gz`, `run_metadata.tsv` | Local eggNOG-mapper output for the final `proteins.faa`, gzipped; one row per `gene_id` in the `query` column (used by stage 12). |
 | 04 | `04_RNAseq_counts_isoforms/results/rna_counts.tsv` | `gene_id` + one integer column per RNA library |
 | 04 | `.../results/isoform_fractions.tsv`, `isoform_summary.tsv` | Per-transcript TPM/fraction per library; per-gene isoform count and dominant isoform |
 | 05 | `05_miRNA_prediction/results/mirnas.fa`, `mirna_info.tsv`, `precursors.fa` (10 nt genomic flank each side), `precursors_core.fa` (no flank), `mature_precursor_map.tsv` (arm `start`/`end` on the flanked precursor, plus `core_start`, `core_end`, `flank5`, `flank3`), `rfam_hits.tsv` | Curated mature miRNAs (`Agra-miR-N-5p/3p` or family name where conserved); info: id, sequence, seed (nt 2–8), locus, strand, score, family |
