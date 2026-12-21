@@ -1,0 +1,14 @@
+metric	value
+braker_tx_with_donor	23142
+braker_tx_without_donor	11002
+genes	27176
+isoform_braker_fit	4677
+isoform_duplicate_dropped	31
+isoform_noncoding	8200
+isoform_noncoding_single_exon_dropped	100
+isoform_projected	1237
+stringtie_tx_multi_gene	2076
+stringtie_tx_no_cds_overlap	11248
+transcripts_out	48258
+utr3_capped	576
+utr5_capped	36

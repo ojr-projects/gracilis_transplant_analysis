@@ -1,8 +1,8 @@
 input_libraries	MeDIP_Input
 pseudocount_fraction_of_global_mean	0.05
 min_input_support_nonzero_genebins	25
-global_mean_depth	MeDIP_VV_6F	0.35777
-global_mean_depth	MeDIP_VM_10F	0.358172
-global_mean_depth	MeDIP_MV_6M	0.358523
-global_mean_depth	MeDIP_MM_10M	0.358639
-global_mean_depth	MeDIP_Input	0.348691
+global_mean_depth	MeDIP_VV_6F	0.327758
+global_mean_depth	MeDIP_VM_10F	0.330138
+global_mean_depth	MeDIP_MV_6M	0.32858
+global_mean_depth	MeDIP_MM_10M	0.329902
+global_mean_depth	MeDIP_Input	0.345666

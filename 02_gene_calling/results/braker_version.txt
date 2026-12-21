@@ -1,0 +1,2 @@
+image: teambraker/braker3:latest sha256:eb35ff7563f01f6b18f327253c7aa3c03f00ed16b6948e74f464d5e60a104cbb
+braker.pl: braker.pl version 3.0.8

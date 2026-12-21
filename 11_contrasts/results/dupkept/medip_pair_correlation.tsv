@@ -1,13 +1,13 @@
 variant	contrast	element	labelling	pairs	genes	spearman
-dupkept	SvC	promoter	ncbi	VM/VV vs MV/MM	2394	-0.0156
-dupkept	OvO	promoter	ncbi	VV/MV vs VM/MM	2394	0.0458
-dupkept	DvD	promoter	ncbi	VV/VM vs MV/MM	2394	0.0156
-dupkept	SvC	exon	ncbi	VM/VV vs MV/MM	16283	0.0055
-dupkept	OvO	exon	ncbi	VV/MV vs VM/MM	16283	0.0017
-dupkept	DvD	exon	ncbi	VV/VM vs MV/MM	16283	-0.0055
-dupkept	SvC	intron	ncbi	VM/VV vs MV/MM	18696	-0.0084
-dupkept	OvO	intron	ncbi	VV/MV vs VM/MM	18696	0.0109
-dupkept	DvD	intron	ncbi	VV/VM vs MV/MM	18696	0.0084
-dupkept	SvC	genebody	ncbi	VM/VV vs MV/MM	20426	-0.0065
-dupkept	OvO	genebody	ncbi	VV/MV vs VM/MM	20426	0.0083
-dupkept	DvD	genebody	ncbi	VV/VM vs MV/MM	20426	0.0065
+dupkept	SvC	promoter	ncbi	VM/VV vs MV/MM	2671	-0.0316
+dupkept	OvO	promoter	ncbi	VV/MV vs VM/MM	2671	0.0031
+dupkept	DvD	promoter	ncbi	VV/VM vs MV/MM	2671	0.0316
+dupkept	SvC	exon	ncbi	VM/VV vs MV/MM	15562	0.0008
+dupkept	OvO	exon	ncbi	VV/MV vs VM/MM	15562	0.0006
+dupkept	DvD	exon	ncbi	VV/VM vs MV/MM	15562	-0.0008
+dupkept	SvC	intron	ncbi	VM/VV vs MV/MM	18230	-0.0139
+dupkept	OvO	intron	ncbi	VV/MV vs VM/MM	18230	0.0167
+dupkept	DvD	intron	ncbi	VV/VM vs MV/MM	18230	0.0139
+dupkept	SvC	genebody	ncbi	VM/VV vs MV/MM	20305	-0.0082
+dupkept	OvO	genebody	ncbi	VV/MV vs VM/MM	20305	0.0124
+dupkept	DvD	genebody	ncbi	VV/VM vs MV/MM	20305	0.0082

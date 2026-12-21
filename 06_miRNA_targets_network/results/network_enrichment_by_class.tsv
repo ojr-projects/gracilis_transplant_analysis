@@ -1,12 +1,12 @@
 group	class	arm_type	conservation	expression	n_mirnas	n_mirnas_with_controls	edges	edge_share	null_edges_mean	null_edges_sd	ratio	ratio_lo95	ratio_hi95	n_p05	share_p05	null_method	min_cpm	class_cpm
-class	mature, conserved, CPM ≥ 10	mature	conserved	expressed	197	197	115342	0.2196	93963.27	3139.71	1.2275	1.1532	1.3079	16	0.0812	seedperm	0.0	10.0
-class	mature, novel, CPM ≥ 10	mature	novel	expressed	53	53	24717	0.0471	21421.1	1460.95	1.1539	1.0163	1.294	7	0.1321	seedperm	0.0	10.0
-class	mature, conserved, CPM < 10	mature	conserved	low	67	67	42776	0.0814	32971	1904.45	1.2974	1.1554	1.4459	8	0.1194	seedperm	0.0	10.0
-class	mature, novel, CPM < 10	mature	novel	low	274	274	147796	0.2814	130308.23	3578.95	1.1342	1.079	1.1976	22	0.0803	seedperm	0.0	10.0
-class	star, conserved, CPM ≥ 10	star	conserved	expressed	33	33	19494	0.0371	19214.89	1385.61	1.0145	0.8853	1.1501	0	0.0	seedperm	0.0	10.0
-class	star, novel, CPM ≥ 10	star	novel	expressed	54	54	27573	0.0525	26565.57	1766.06	1.0379	0.907	1.1876	2	0.037	seedperm	0.0	10.0
-class	star, conserved, CPM < 10	star	conserved	low	56	56	28161	0.0536	28134.03	1527.68	1.001	0.9019	1.1197	3	0.0536	seedperm	0.0	10.0
-class	star, novel, CPM < 10	star	novel	low	236	236	119434	0.2274	106680.05	3518.99	1.1196	1.054	1.1955	22	0.0932	seedperm	0.0	10.0
-aggregate	working: all mature arms	mature	all	all	591	591	330631	0.6294	278663.6	5647.2	1.1865	1.1487	1.2353	53	0.0897	seedperm	0.0	10.0
-aggregate	rest: star arms	star	all	all	379	379	194662	0.3706	180594.54	4300.41	1.0779	1.0311	1.1309	27	0.0712	seedperm	0.0	10.0
-aggregate	all miRNAs	all	all	all	970	970	525293	1.0	459258.14	6940.78	1.1438	1.1077	1.1747	80	0.0825	seedperm	0.0	10.0
+class	mature, conserved, CPM ≥ 10	mature	conserved	expressed	197	197	109949	0.217	90320.22	3053.29	1.2173	1.1384	1.2988	16	0.0812	seedperm	0.0	10.0
+class	mature, novel, CPM ≥ 10	mature	novel	expressed	53	53	23850	0.0471	20698.51	1440.69	1.1523	1.0063	1.2945	6	0.1132	seedperm	0.0	10.0
+class	mature, conserved, CPM < 10	mature	conserved	low	67	67	41326	0.0816	31918.87	1891.65	1.2947	1.1431	1.4409	8	0.1194	seedperm	0.0	10.0
+class	mature, novel, CPM < 10	mature	novel	low	274	274	143919	0.2841	126439.78	3512.12	1.1382	1.0794	1.2018	22	0.0803	seedperm	0.0	10.0
+class	star, conserved, CPM ≥ 10	star	conserved	expressed	33	33	18553	0.0366	18509.77	1336.83	1.0023	0.865	1.1356	0	0.0	seedperm	0.0	10.0
+class	star, novel, CPM ≥ 10	star	novel	expressed	54	54	26687	0.0527	25716.41	1716.49	1.0377	0.9064	1.1869	1	0.0185	seedperm	0.0	10.0
+class	star, conserved, CPM < 10	star	conserved	low	56	56	27034	0.0534	27368.46	1537.59	0.9878	0.8835	1.1042	3	0.0536	seedperm	0.0	10.0
+class	star, novel, CPM < 10	star	novel	low	236	236	115347	0.2277	103380.7	3463.11	1.1157	1.0486	1.1925	19	0.0805	seedperm	0.0	10.0
+aggregate	working: all mature arms	mature	all	all	591	591	319044	0.6297	269377.38	5489.01	1.1844	1.1466	1.2329	52	0.088	seedperm	0.0	10.0
+aggregate	rest: star arms	star	all	all	379	379	187621	0.3703	174975.34	4281.37	1.0723	1.0266	1.1274	23	0.0607	seedperm	0.0	10.0
+aggregate	all miRNAs	all	all	all	970	970	506665	1.0	444352.72	6838.14	1.1402	1.1032	1.1713	75	0.0773	seedperm	0.0	10.0

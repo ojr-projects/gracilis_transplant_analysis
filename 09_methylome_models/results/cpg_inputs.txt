@@ -1,3 +1,3 @@
-annotation	provisional
-features_md5	3ea60193e9968ded25c6189d7f0712a6
+annotation	final
+features_md5	ddad75b23fdf433073f9bcbbc8720ffd
 genome	596504378 1797842559

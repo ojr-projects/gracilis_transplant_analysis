@@ -1,0 +1,14 @@
+metric	provisional	final
+genes	24817	27176
+transcripts	40508	48258
+coding_transcripts	39801	40058
+noncoding_isoforms	707	8200
+genes_with_more_than_one_transcript	8159	11454
+mean_rep_cds_len	1633	1578
+frac_utr3_evidence	0.9584	0.6824
+frac_utr3_inferred	0.0399	0.3055
+frac_utr3_none	0.0017	0.0121
+frac_utr5_evidence	0.917	0.6846
+rep_proteins_internal_stop	0	0
+rep_cds_without_stop	3165	79
+busco	C:79.3%[S:73.8%,D:5.5%],F:5.4%,M:15.3%,n:672 (metazoa_odb12)	C:79.3%[S:73.4%,D:6.0%],F:3.6%,M:17.1%,n:672 (metazoa_odb12)
