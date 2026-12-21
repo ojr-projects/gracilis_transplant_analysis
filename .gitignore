@@ -230,3 +230,4 @@ source_data/
 
 # Per-gene methylome profile matrices are large; they stay on the box
 09_methylome_models/results/profile_*
+09_methylome_models/results/**/profile_*

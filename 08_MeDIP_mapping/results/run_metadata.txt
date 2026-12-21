@@ -1,0 +1,15 @@
+# 08_MeDIP_mapping run metadata, written 2026-12-21 09:21:53
+/home/ubuntu/mamba/envs/map/bin/bowtie2-align-s-v256 version 2.5.5
+samtools 1.24
+bamCoverage 4.0.0
+python 3.12.16 numpy 2.5.5 pysam 0.24.1
+THREADS 24
+JOBS 5
+threads_per_job 4
+mapping bowtie2 --end-to-end (default sensitivity); samtools view -q 10 -F 0x904; samtools markdup -s (mark only); no read groups
+fraglen max_shift 1500 MIN_FRAG 80 SEARCH_MAX 600 BG_FROM 1000 MIN_NSC 1.02 MIN_PROM 0.10 MIN_PROM_Z 8 MIN_Z 5 MIN_MAPQ 10
+FRAGLEN unset
+extend_used 200 (fallback_no_ok_estimate)
+bamCoverage --binSize 1 --normalizeUsing CPM --extendReads 200 --samFlagExclude 1024 --minMappingQuality 10
+input_libraries MeDIP_Input
+libraries MeDIP_VV_6F MeDIP_VM_10F MeDIP_MV_6M MeDIP_MM_10M MeDIP_Input

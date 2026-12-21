@@ -1,0 +1,6 @@
+library	fraglen_est	phantom_peak	cc_frag	cc_phantom	cc_min	nsc	rsc	reads	flag	peak_z	prom_z	is_input	extend_source	extend_used
+MeDIP_VV_6F	81	54	0.00996507	0.0102598	0.000845236	11.7897	0.9687	1274448	weak	486.73	0.00	no	fallback_no_ok_estimate	200
+MeDIP_VM_10F	81	54	0.0105896	0.0106549	0.00109166	9.7004	0.9932	1537042	weak	626.00	0.00	no	fallback_no_ok_estimate	200
+MeDIP_MV_6M	82	54	0.0112286	0.0112023	0.00105677	10.6255	1.0026	1485791	weak	555.98	0.53	no	fallback_no_ok_estimate	200
+MeDIP_MM_10M	81	56	0.0150634	0.0148289	0.00148342	10.1545	1.0176	2179608	weak	652.58	0.00	no	fallback_no_ok_estimate	200
+MeDIP_Input	81	52	0.00553006	0.00710263	0.000360064	15.3586	0.7668	3495803	weak	370.62	0.00	yes	fallback_no_ok_estimate	200

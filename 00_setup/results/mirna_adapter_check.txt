@@ -1,0 +1,2 @@
+expected adapter TGGAATTCTCGGGTGCCAAGG: first 10 nt in 96.3% of reads; median read length 50.0
+most common 10-mers at read pos >= 15: CTCGGGTGCC (88.8%), TCTCGGGTGC (88.7%), TCGGGTGCCA (88.6%), TTCTCGGGTG (88.2%), ATTCTCGGGT (87.3%)
