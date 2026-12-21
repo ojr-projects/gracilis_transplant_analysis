@@ -160,10 +160,40 @@ class NullIndexMatchesScanner(unittest.TestCase):
         rng = random.Random(4)
         targets = [(f"g{i}", "evidence", "".join(rng.choice("ACGT") for _ in range(300))) for i in range(50)]
         mirnas = [("a", seedlib.to_dna(LET7A)), ("b", seedlib.to_dna(MIR1))]
-        per, ctl, _ = null.run(mirnas, targets, 20, 5)
+        per, ctl, rules, idx = null.run(mirnas, targets, 20, 5)
         self.assertEqual([r[0] for r in per], ["a", "b", "ALL"])
         self.assertEqual(len(ctl), 40)
         self.assertEqual(per[-1][5], per[0][5] + per[1][5])
+        self.assertEqual(len(per[0]), len(null.COLS))
+        self.assertEqual(len(ctl[0]), len(null.CTL_COLS))
+        R = {r[0]: r for r in rules}
+        # real network numbers per rule agree with the scanner + build_network rule logic
+        rows = list(scan_seed_sites.scan_region(mirnas, targets, "utr3"))
+        edges = build_network.build_edges(({"mirna": r[0], "gene_id": r[1], "region": "utr3",
+                                            "utr_pos": str(r[3]), "utr_end": str(r[4]), "site_type": r[5],
+                                            "utr3_source": r[6]} for r in rows), {})
+        erows = [build_network.edge_row(m, g, ed) for (_, m, g), ed in edges.items()]
+        for b in build_network.rule_summary(erows):
+            if b[0] in R:
+                self.assertEqual(R[b[0]][1:4], b[2:5], b[0])
+        # null network edges for rule all_canonical = mean over k of summed control targets
+        by_k = Counter()
+        for c in ctl:
+            by_k[c[1]] += c[6]
+        self.assertAlmostEqual(R["all_canonical"][4], round(sum(by_k.values()) / 20, 3))
+
+    def test_iupac_and_duplicate_gene(self):
+        core, m8 = seedlib.site_keys(LET7A)
+        with tempfile.TemporaryDirectory() as d:
+            write(f"{d}/u.fa", f">g1.t1 utr3_source=evidence\nR{core}A\n>g1.t2 utr3_source=evidence\n{m8}{core}YY\n")
+            t = seedlib.load_targets(f"{d}/u.fa")
+        self.assertEqual(t[0][2], "N" + core + "A")
+        idx = null.UTRIndex(t)
+        self.assertEqual(idx.n_genes, 1)
+        c, sets = idx.profile(LET7A)
+        self.assertEqual((c["7mer-A1"], c["7mer-m8"], len(sets["all_canonical"]), len(sets["ge2_sites"])), (1, 1, 1, 1))
+        with self.assertRaises(ValueError):
+            seedlib.site_keys("UGAGNUAGUAGGUUGUAUAGUU")
 
 
 class Miranda(unittest.TestCase):
@@ -176,22 +206,42 @@ class Miranda(unittest.TestCase):
 
 
 class Network(unittest.TestCase):
+    def test_register_join(self):
+        # 8mer at UTR 10..17: A1 at 17, miRNA nt 2 pairs at 16; 7mer-m8 at 50..56: nt 2 at 56
+        sup = build_network.hit_supports
+        self.assertTrue(sup("8mer", 17, (1, 16, 2, 21, 150.0, -20.0)))        # nt 2 at 16 exactly
+        self.assertTrue(sup("8mer", 17, (1, 17, 1, 21, 150.0, -20.0)))        # nt 1 paired at 17 (A1): nt 2 at 16
+        self.assertTrue(sup("8mer", 17, (1, 17, 2, 21, 150.0, -20.0)))        # 1 nt slack (tol 1)
+        self.assertFalse(sup("8mer", 17, (1, 17, 2, 21, 150.0, -20.0), tol=0))
+        self.assertFalse(sup("8mer", 17, (1, 19, 2, 21, 150.0, -20.0)))       # out of register by 3
+        self.assertFalse(sup("8mer", 17, (5, 20, 10, 22, 170.0, -30.0)))      # 3' half only (nt 10-22)
+        self.assertFalse(sup("8mer", 17, (1, 16, 3, 21, 170.0, -30.0)))       # seed nt 2 not aligned
+        self.assertFalse(sup("8mer", 17, (10, 16, 2, 7, 170.0, -30.0)))       # does not reach nt 8
+        self.assertTrue(sup("7mer-m8", 56, (40, 56, 2, 20, 141.0, -16.0)))
+        self.assertTrue(sup("7mer-A1", 11, (1, 10, 2, 20, 141.0, -16.0)))
+        self.assertFalse(sup("7mer-A1", 11, (1, 11, 3, 20, 141.0, -16.0)))
+
     def test_edges(self):
         S = lambda m, g, p, e, t, src="evidence": {  # noqa: E731
             "mirna": m, "gene_id": g, "region": "utr3", "utr_pos": str(p), "utr_end": str(e),
             "site_type": t, "utr3_source": src}
         sites = [S("a", "g1", 10, 17, "8mer"), S("a", "g1", 50, 56, "7mer-m8"), S("a", "g2", 5, 11, "7mer-A1", "inferred"),
                  S("b", "g1", 30, 35, "6mer"), S("b", "g3", 1, 7, "7mer-A1")]
-        hits = {("a", "g1"): [(1, 15, 150.0, -20.0), (45, 70, 160.0, -12.0)],  # both overlap >=6
-                ("a", "g2"): [(9, 30, 170.0, -30.0)],                          # overlap 3 nt -> ignored
-                ("b", "g3"): [(2, 22, 141.0, -16.0)]}
+        # tuples: utr_start, utr_end, mir_start, mir_end, score, energy
+        hits = {("a", "g1"): [(1, 16, 2, 21, 150.0, -25.0),     # 8mer in register
+                              (36, 56, 2, 22, 160.0, -12.0),    # 7mer-m8 in register: best score
+                              (40, 60, 2, 22, 200.0, -40.0)],   # overlaps the 7mer-m8 but out of register
+                ("a", "g2"): [(1, 22, 9, 22, 170.0, -30.0)],    # covers the site, 3' half only -> ignored
+                ("b", "g3"): [(1, 6, 2, 20, 141.0, -16.0)]}
         ann = []
-        edges = build_network.build_edges(sites, hits, 6, ann)
-        rows = sorted(build_network.edge_row(m, g, ed) for (r, m, g), ed in edges.items())
+        edges = build_network.build_edges(sites, hits, 1, lambda s_, b: ann.append((s_, b)))
+        L = {"g1": 900, "g2": 500}
+        rows = sorted(build_network.edge_row(m, g, ed, L) for (r, m, g), ed in edges.items())
         self.assertEqual(rows, [
-            ["a", "g1", 2, "8mer,7mer-m8", "160", "-20", "evidence", 1, 1, 0, 2],
-            ["a", "g2", 1, "7mer-A1", "NA", "NA", "inferred", 0, 0, 1, 0],
-            ["b", "g3", 1, "7mer-A1", "141", "-16", "evidence", 0, 0, 1, 1]])
+            # score and energy from the same (best-score) hit, not independent extrema
+            ["a", "g1", 2, "8mer,7mer-m8", "160", "-12", "evidence", 1, 1, 0, 2, 1, 900],
+            ["a", "g2", 1, "7mer-A1", "NA", "NA", "inferred", 0, 0, 1, 0, 0, 500],
+            ["b", "g3", 1, "7mer-A1", "141", "-16", "evidence", 0, 0, 1, 1, 1, "NA"]])
         self.assertEqual(len(ann), 5)
         summ = dict(((s, m), v) for s, m, v in build_network.summarise(rows, 2, 3))
         self.assertEqual(summ[("counts", "edges")], 3)
@@ -200,18 +250,33 @@ class Network(unittest.TestCase):
         self.assertEqual(summ[("counts", "edges_utr3_evidence_only")], 2)
         self.assertEqual(summ[("counts", "edges_with_miranda_support")], 2)
         self.assertEqual(summ[("old_network_reference", "edges")], 15381)
+        rules = {r[0]: r for r in build_network.rule_summary(rows, {"8mer": {"null_edges_mean": "0.5", "null_genes_mean": "0.5"}})}
+        self.assertEqual(rules["all_canonical"][2:5], [3, 2, 3])
+        self.assertEqual(rules["8mer"][2:5], [1, 1, 1])
+        self.assertEqual(rules["8mer"][10], 2.0)
+        self.assertEqual(rules["ge2_sites"][2:5], [1, 1, 1])
+        self.assertEqual(rules["miranda_supported"][2:5], [2, 2, 2])
+        self.assertEqual(rules["evidence_utr"][2:5], [2, 2, 2])
+        self.assertEqual(rules["miranda_supported"][5], "NA")
 
     def test_cli_end_to_end(self):
         with tempfile.TemporaryDirectory() as d:
             write(f"{d}/m.fa", f">a\n{LET7A}\n>c\n{MIR1}\n")
             write(f"{d}/u.fa", ">g1 utr3_source=evidence\nAACTACCTCAAAACATTCCATTTGG\n>g2 utr3_source=inferred\nGGGG\n")
             scan_seed_sites.main(["--mirnas", f"{d}/m.fa", "--utr3", f"{d}/u.fa", "--out", f"{d}/s.tsv.gz"])
-            write(f"{d}/mir.txt", ">a\tg1\t150.00\t-20.00\t2 21\t1 12\t20\t70.00%\t75.00%\n")
+            # let-7 8mer CTACCTCA at g1 3..10: nt 2 pairs at 9. First hit in register, second
+            # (higher score) 3 nt off; g1.t1 header suffix is normalised to g1
+            write(f"{d}/mir.txt", ">a\tg1.t1\t150.00\t-20.00\t2 21\t1 9\t20\t70.00%\t75.00%\n"
+                                  ">a\tg1\t190.00\t-30.00\t2 21\t1 12\t20\t70.00%\t75.00%\n")
             parse_miranda.main(["x", f"{d}/mir.txt", f"{d}/mir.tsv.gz"])
             build_network.main(["--sites", f"{d}/s.tsv.gz", "--miranda", f"{d}/mir.tsv.gz", "--mirnas", f"{d}/m.fa",
-                                "--utr3", f"{d}/u.fa", "--out-edges", f"{d}/e.tsv", "--out-sites", f"{d}/sa.tsv.gz",
-                                "--out-summary", f"{d}/sum.tsv"])
-            e = read_tsv(f"{d}/e.tsv")
+                                "--utr3", f"{d}/u.fa", "--out-edges", f"{d}/e.tsv.gz", "--out-sites", f"{d}/sa.tsv.gz",
+                                "--out-summary", f"{d}/sum.tsv", "--out-rules", f"{d}/r.tsv"])
+            e = read_tsv(f"{d}/e.tsv.gz")
+            self.assertEqual(e[0]["utr3_length"], "25")
+            self.assertEqual(e[0]["miranda_supported"], "1")
+            sa = read_tsv(f"{d}/sa.tsv.gz")
+            self.assertEqual(sa[0]["miranda_score"], "150")
             self.assertEqual([(r["mirna"], r["gene_id"], r["best_miranda_score"]) for r in e],
                              [("a", "g1", "150"), ("c", "g1", "NA")])
             self.assertEqual(list(e[0].keys())[:7], ["mirna", "gene_id", "n_sites", "site_types",
@@ -221,6 +286,7 @@ class Network(unittest.TestCase):
             n = read_tsv(f"{d}/n.tsv")
             self.assertEqual(n[-1]["mirna"], "ALL")
             self.assertEqual(n[0]["real_sites"], "1")
+            self.assertNotIn("nan", open(f"{d}/n.tsv").read())
 
 
 if __name__ == "__main__":

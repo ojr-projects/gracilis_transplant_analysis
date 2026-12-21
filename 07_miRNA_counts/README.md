@@ -31,6 +31,9 @@ This replaces miRDeep2 `quantifier.pl` with an exact lookup that uses the same t
 | `mirna_counts.tsv` | `mirna` + one integer column per miRNA library, in sample-sheet order |
 | `assignment_summary.tsv` | library, reads_in, reads_valid, assigned, assigned_exact, assigned_1mm, ambiguous, fraction_assigned |
 | `unassigned_top.tsv` | most abundant unassigned sequences (QC: rRNA/tRNA fragments, missed miRNAs) |
+| `inputs.tsv` | md5 of `mirnas.fa`, `precursors.fa`, `mature_precursor_map.tsv` and the sample sheet, number of miRNAs, parameters: which miRNA set these counts belong to |
+
+The run always recomputes (no skip guard), so counts are never stale against a regenerated miRNA set. `mature_precursor_map.tsv` must cover exactly the miRNAs in `mirnas.fa` (hard error otherwise), and workers are forked explicitly so they inherit the lookup keys.
 
 ## Tests
 

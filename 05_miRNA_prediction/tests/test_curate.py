@@ -201,5 +201,27 @@ class Family(unittest.TestCase):
         self.assertEqual(f("cel-miR-1-3p", "mirbase"), "Mir-1")
 
 
+
+class ShortSurvey(unittest.TestCase):
+    """Survey from survey.pl without -b/-c: only score, signal-to-noise, gearing."""
+
+    def test_reported_from_candidates_tp_na(self):
+        th = ["miRDeep2 score", "estimated signal-to-noise", "excision gearing"]
+        table = [[str(s), "5.9", "3"] for s in range(10, -11, -1)]
+        cands = [{"section": "novel miRNAs predicted by miRDeep2", "score": x} for x in (6.0, 4.0, 3.9)] + \
+                [{"section": "mature miRBase miRNAs detected by miRDeep2", "score": 9.0}]
+        tp = curate.tp_at(table, th, 4, cands)
+        self.assertEqual(tp["reported"], "2")
+        self.assertEqual(tp["reported_source"], "candidate_table")
+        self.assertEqual(tp["tp_percent"], "NA")
+        self.assertEqual(tp["signal_to_noise"], "5.9")
+
+    def test_full_survey_from_dev_null_refs(self):
+        # header and row exactly as survey.pl -a .. -b /dev/null -c /dev/null -d 3 prints them
+        th = SCORE_HEADER.split("\t")
+        table = [["4", "2", "1 +/- 0", "1 +/- 0 (50 +/- 0%)", "1", "0", "0 (0%)", "2", "3"]]
+        tp = curate.tp_at(table, th, 4, [])
+        self.assertEqual((tp["reported"], tp["tp_percent"], tp["reported_source"]), ("2", "50", "survey"))
+
 if __name__ == "__main__":
     unittest.main()

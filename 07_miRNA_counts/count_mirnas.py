@@ -16,16 +16,22 @@ Route (replaces miRDeep2 quantifier.pl; same tolerances, no bowtie/perl, determi
 Outputs: --out-counts (mirna + one integer column per miRNA library, sample-sheet order),
          --out-summary (library, reads_in, reads_valid, assigned, assigned_exact,
          assigned_1mm, ambiguous, fraction_assigned), --out-unassigned (top pooled
-         unassigned sequences, QC only).
+         unassigned sequences, QC only), --out-inputs (key/value: md5 of mirnas.fa,
+         precursors.fa and mature_precursor_map.tsv, parameters), so counts can always be
+         traced to the exact miRNA set they were made from.
+
+The map must cover exactly the miRNAs in mirnas.fa (hard error otherwise): an extra map row
+could absorb reads for an ID that is not reported, a missing one would give silent zeros.
 """
 import argparse
 import csv
 import gzip
+import hashlib
+import multiprocessing
 import os
 import re
 import sys
 from collections import Counter, defaultdict
-from multiprocessing import Pool
 
 _OK = re.compile(r"^[ACGT]+$")
 EXACT, MM = {}, {}
@@ -52,6 +58,8 @@ def build_keys(precursors, arms, up=2, down=5, min_len=18, mismatches=1):
     exact = defaultdict(set)
     for mid, pid, s1, e1 in arms:
         p = precursors[pid].upper().replace("U", "T")
+        if not 1 <= s1 <= e1 <= len(p):
+            raise ValueError(f"bad arm coordinates {mid} {pid}:{s1}-{e1} (precursor length {len(p)})")
         s0, e0 = s1 - 1, e1  # python slice
         for s in range(max(0, s0 - up), min(len(p), s0 + up + 1)):
             for e in range(max(0, e0 - down), min(len(p), e0 + down) + 1):
@@ -81,6 +89,8 @@ def assign(seq):
 
 
 def count_library(path, min_len=18):
+    if not EXACT:  # workers must inherit the keys (fork); never emit silent all-zero counts
+        raise RuntimeError("count_library: lookup keys not loaded in this process")
     n_in, uniq = 0, Counter()
     op = gzip.open if path.endswith(".gz") else open
     with op(path, "rt") as fh:
@@ -110,6 +120,27 @@ def libraries(sheet, assay="miRNA"):
         return [r["library"] for r in csv.DictReader(fh, delimiter="\t") if r["assay"] == assay]
 
 
+def md5(path):
+    h = hashlib.md5()
+    with open(path, "rb") as fh:
+        for b in iter(lambda: fh.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def check_arms(mirnas, arms, precs):
+    """The map must cover exactly the curated miRNAs, on known precursors."""
+    if len(set(mirnas)) != len(mirnas):
+        sys.exit("ERROR: duplicate miRNA ids in mirnas.fa")
+    ids = {m for m, *_ in arms}
+    extra, missing = ids - set(mirnas), set(mirnas) - ids
+    noprec = {p for _, p, *_ in arms} - set(precs)
+    if extra or missing or noprec:
+        sys.exit(f"ERROR: mature_precursor_map.tsv does not match mirnas.fa/precursors.fa: "
+                 f"{len(extra)} ids not in mirnas.fa {sorted(extra)[:5]}, {len(missing)} curated miRNAs "
+                 f"unmapped {sorted(missing)[:5]}, {len(noprec)} unknown precursors {sorted(noprec)[:5]}")
+
+
 def write(path, header, rows):
     with open(path + ".tmp", "w") as fh:
         fh.write("\t".join(header) + "\n")
@@ -134,6 +165,7 @@ def main(argv=None):
     ap.add_argument("--out-counts", required=True)
     ap.add_argument("--out-summary", required=True)
     ap.add_argument("--out-unassigned")
+    ap.add_argument("--out-inputs", help="key/value table: input checksums and parameters")
     a = ap.parse_args(argv)
 
     mirnas = [m for m, _ in read_fasta(a.mirnas)]
@@ -141,21 +173,21 @@ def main(argv=None):
     with open(a.map) as fh:
         arms = [(r["mirna"], r["precursor_id"], int(r["start"]), int(r["end"]))
                 for r in csv.DictReader(fh, delimiter="\t")]
-    missing = set(mirnas) - {m for m, *_ in arms}
-    if missing:
-        print(f"[count] WARNING {len(missing)} miRNAs have no precursor mapping: {sorted(missing)[:5]}",
-              file=sys.stderr)
+    check_arms(mirnas, arms, precs)
     EXACT, MM = build_keys(precs, arms, a.up, a.down, a.min_len, a.mismatches)
     amb = sum(1 for v in EXACT.values() if len(v) > 1)
     print(f"[count] {len(EXACT)} exact keys ({amb} shared by >1 miRNA), {len(MM)} 1-mismatch keys",
           file=sys.stderr)
 
     libs = libraries(a.sample_sheet)
+    if not libs:
+        sys.exit(f"ERROR: no miRNA libraries in {a.sample_sheet}")
     paths = [os.path.join(a.reads_dir, f"{lib}_R1.fastq.gz") for lib in libs]
     for p in paths:
         if not os.path.exists(p):
             sys.exit(f"missing {p}")
-    with Pool(min(a.threads, len(paths))) as pool:  # fork: workers inherit EXACT/MM
+    # fork explicitly: workers inherit EXACT/MM (spawn/forkserver would see empty dicts)
+    with multiprocessing.get_context("fork").Pool(min(a.threads, len(paths))) as pool:
         res = pool.starmap(count_library, [(p, a.min_len) for p in paths])
 
     write(a.out_counts, ["mirna"] + libs, ([m] + [c.get(m, 0) for c, _, _ in res] for m in mirnas))
@@ -171,6 +203,13 @@ def main(argv=None):
         for _, _, u in res:
             pooled.update(u)
         write(a.out_unassigned, ["sequence", "pooled_reads_top_per_library"], pooled.most_common(100))
+    if a.out_inputs:
+        write(a.out_inputs, ["key", "value"], [
+            ("mirnas_fa", os.path.abspath(a.mirnas)), ("mirnas_fa_md5", md5(a.mirnas)),
+            ("n_mirnas", len(mirnas)),
+            ("precursors_fa_md5", md5(a.precursors)), ("mature_precursor_map_md5", md5(a.map)),
+            ("sample_sheet_md5", md5(a.sample_sheet)), ("libraries", ",".join(libs)),
+            ("params", f"up={a.up};down={a.down};min_len={a.min_len};mismatches={a.mismatches}")])
     for r in rows:
         print(f"[count] {r[0]}: {r[3]}/{r[1]} assigned ({r[7]})", file=sys.stderr)
 

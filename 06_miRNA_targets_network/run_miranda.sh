@@ -13,8 +13,10 @@ THREADS=${THREADS:-48}
 SC=${MIRANDA_SC:-140}
 EN=${MIRANDA_EN:--15}
 HERE=$(cd "$(dirname "$0")" && pwd)
-RUN="micromamba run -n mirna"
+RUN="${MICROMAMBA:-micromamba} run -n mirna"   # MICROMAMBA exported by 00_setup/lib.sh via run.sh
 
+# Safe to reuse: run.sh puts $OUT in a dir keyed on annotation tag + mirnas.fa/utr3.fa md5,
+# and its name carries the miRanda parameters.
 if [[ -s $OUT ]]; then echo "[miranda] $OUT exists, skipping"; exit 0; fi
 TMP=$(mktemp -d "${OUT%.tsv.gz}.tmp.XXXX")
 trap 'rm -rf "$TMP"' EXIT

@@ -39,11 +39,16 @@ def seed(mirna_seq):
     return to_dna(mirna_seq)[1:8]
 
 
+_NON_ACGT = re.compile(r"[^ACGT]")
+
+
 def site_keys(mirna_seq):
-    """Return (core, m8) for a mature miRNA sequence."""
+    """Return (core, m8) for a mature miRNA sequence (nt 2-8 must be A/C/G/T)."""
     m = to_dna(mirna_seq)
     if len(m) < 8:
         raise ValueError(f"miRNA shorter than 8 nt: {mirna_seq}")
+    if _NON_ACGT.search(m[1:8]):
+        raise ValueError(f"miRNA seed (nt 2-8) has a non-ACGT base: {mirna_seq}")
     return revcomp(m[1:7]), revcomp(m[7])
 
 
@@ -115,11 +120,17 @@ def utr_source(desc):
     return m.group(1) if m else "NA"
 
 
+def target_dna(seq):
+    """Target sequence for scanning: upper-case DNA, every non-ACGT base (IUPAC codes) -> N, so
+    the scanner and the null index treat ambiguity codes identically (never a site base)."""
+    return _NON_ACGT.sub("N", to_dna(seq))
+
+
 def load_targets(path, strip_tx_suffix=True):
-    """Return list of (gene_id, source, seq_dna)."""
+    """Return list of (gene_id, source, seq_dna); non-ACGT bases become N."""
     out = []
     for name, desc, seq in read_fasta(path):
-        out.append((gene_from_header(name, strip_tx_suffix), utr_source(desc), to_dna(seq)))
+        out.append((gene_from_header(name, strip_tx_suffix), utr_source(desc), target_dna(seq)))
     return out
 
 

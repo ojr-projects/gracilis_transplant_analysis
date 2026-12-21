@@ -54,6 +54,12 @@ until [[ -s $ARF && -s $READS && -s $GENOME && -s $REL ]]; do
 done
 
 # 1. stack-height cutoff of the unsplit run
+# A re-run after all chunks are DONE (e.g. to redo only the merge/survey) reuses the recorded
+# cutoff, so it never waits on the unsplit run; steps 2-3 are then skipped per chunk and only
+# step 4 (survey + merge, ~1 min) and step 5 run. The merge always re-runs.
+if [[ -z ${STACK_MIN:-} && -s $S/stack_min.txt ]]; then
+  STACK_MIN=$(tr -dc '0-9' < "$S/stack_min.txt"); log "stack-height cutoff from $S/stack_min.txt: $STACK_MIN"
+fi
 if [[ -z ${STACK_MIN:-} ]]; then
   t0=$(date +%s)
   while :; do
@@ -115,9 +121,17 @@ for m in "$S"/chunk_*/DONE; do
   cat "$r/tmp/output_permuted.mrd" >> "$S/merged_output_permuted.mrd"
   CSVS+=("$(ls -t "$d"/result_*.csv | head -1)")
 done
-$RUN survey.pl "$S/merged_output.mrd" -a "$S/merged_output_permuted.mrd" -d "$STACK_MIN" > "$S/survey.csv"
+# survey.pl only prints the 'novel miRNAs reported / estimated false positives / estimated true
+# positives' (and known-miRNA) columns when given -b <this-species mature ref> -c <signature.arf>.
+# miRDeep2.pl passes them only when a this-species reference is given; we run with 'none'
+# (no A. gracilis miRNAs in miRBase), so its own survey lacks those columns too. With an empty
+# reference (/dev/null) no hairpin counts as known, every hairpin is novel, and survey.pl prints
+# the full table; the 'known miRNAs ...' columns are then meaningless (empty reference).
+rm -f "$S/survey.csv"
+$RUN survey.pl "$S/merged_output.mrd" -a "$S/merged_output_permuted.mrd" -b /dev/null -c /dev/null \
+  -d "$STACK_MIN" > "$S/survey.csv.tmp" && mv "$S/survey.csv.tmp" "$S/survey.csv" || true
 SURVEY_ARG=(--survey "$S/survey.csv")
-[[ -s $S/survey.csv ]] || { log "WARNING: survey.pl failed, summing per-chunk surveys"; SURVEY_ARG=(); }
+[[ -s $S/survey.csv ]] && head -1 "$S/survey.csv" | grep -q 'novel miRNAs, estimated true positives' || { log "WARNING: survey.pl failed or table incomplete, summing per-chunk surveys"; SURVEY_ARG=(); }
 $RUN python3 "$HERE/split_merge.py" --chunk-csv "${CSVS[@]}" "${SURVEY_ARG[@]}" \
   --out "$S/result.csv" --stats "$S/merge_stats.tsv" 2>&1 | tee -a "$LOG"
 log "merged result: $S/result.csv"

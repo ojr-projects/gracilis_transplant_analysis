@@ -30,14 +30,15 @@ Every stage script follows this contract so stages can be built independently an
 | 04 | `04_RNAseq_counts_isoforms/results/rna_counts.tsv` | `gene_id` + one integer column per RNA library |
 | 04 | `.../results/isoform_fractions.tsv`, `isoform_summary.tsv` | Per-transcript TPM/fraction per library; per-gene isoform count and dominant isoform |
 | 05 | `05_miRNA_prediction/results/mirnas.fa`, `mirna_info.tsv` | Curated mature miRNAs (`Agra-miR-N-5p/3p` or family name where conserved); info: id, sequence, seed (nt 2–8), locus, strand, score, family |
-| 06 | `06_miRNA_targets_network/results/network_edges.tsv` | `mirna, gene_id, n_sites, site_types, best_miranda_score, best_energy, utr3_source` |
+| 06 | `06_miRNA_targets_network/results/network_edges.tsv.gz` | One row per miRNA-gene pair with at least one canonical site: `mirna, gene_id, n_sites`, per-type site counts, `miranda_supported, best_miranda_score, best_energy, utr3_source, utr3_length` |
+| 06 | `.../results/network_summary_by_rule.tsv`, `null_shuffled_seed_by_rule.tsv`, `inputs.tsv` | Edge, miRNA and gene counts under stricter edge rules against the shuffled-seed null; annotation tag and input checksums |
 | 06 | `.../results/sites.tsv.gz`, `null_shuffled_seed_counts.tsv` | Every site; null site counts |
 | 07 | `07_miRNA_counts/results/mirna_counts.tsv` | `mirna` + one integer column per miRNA library |
 | 08 | `$GRAC_WORK/08/bam/{library}.bam` (+`.bai`) | bowtie2, MAPQ≥10, duplicates marked |
-| 08 | `$GRAC_WORK/08/bw/{library}.cpm.bw`, `$GRAC_WORK/08/fragment_length.tsv` | CPM coverage of extended reads, duplicates excluded |
+| 08 | `$GRAC_WORK/08/bw/{library}.cpm.bw`, `$GRAC_WORK/08/fragment_length.tsv` | CPM coverage of extended reads, duplicates excluded; `bw_dupkept/` holds the same with duplicates kept |
 | 09 | `09_methylome_models/results/profile_{library}.{depth,occurrence}.tsv.gz` | `gene_id` × 180 bins, columns `{feature}_{01..20}` in template order |
 | 09 | `.../results/models/*.tsv`, `figures/*.pdf` | Aggregated models and plots |
-| 10 | `10_MeDIP_counts/results/medip_counts_{promoter,exon,intron,genebody}.tsv` | `gene_id` + one integer column per MeDIP library |
+| 10 | `10_MeDIP_counts/results/medip_counts_{promoter,exon,intron,genebody}.tsv` | `gene_id` + one integer column per MeDIP library, duplicates excluded. The duplicates-kept variant has the same files under `results/dupkept/`, as do stages 09 and 11. |
 | 11 | `11_contrasts/results/{rna,mirna}_{SvC,OvO,DvD,VMvVV,MVvMM}.tsv` | `id, baseMean, log2FC, lfcSE, stat, pvalue, padj, log2FC_shrunk` |
 | 11 | `.../results/medip_fc_{SvC,OvO,DvD}_{element}_{ncbi,thesis}.tsv`, `summary_counts.tsv` | MeDIP fold changes under each labelling; counts of hits |
 
@@ -55,3 +56,5 @@ Every stage script follows this contract so stages can be built independently an
 | `features/elements.saf` | featureCounts SAF, `GeneID` = `gene_id|promoter`, `|exon`, `|intron`, `|genebody` |
 
 Coordinates: BED is 0-based half-open; GTF/GFF/SAF are 1-based inclusive.
+
+Stages 04, 06, 07, 09, 10 and 11 write `results/annotation_tag.txt` or `results/inputs.tsv` last, recording the annotation (provisional or final) and input checksums their results were made from. A stage refuses inputs made from a different annotation.

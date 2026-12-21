@@ -77,7 +77,11 @@ class EndToEnd(unittest.TestCase):
                 fh.write(fq(["TGGAATGTAAAGAAGTATGTAT"] * 4))
             cm.main(["--mirnas", f"{d}/m.fa", "--precursors", f"{d}/p.fa", "--map", f"{d}/map.tsv",
                      "--sample-sheet", f"{d}/sheet.tsv", "--reads-dir", f"{d}/trim", "--threads", "2",
-                     "--out-counts", f"{d}/c.tsv", "--out-summary", f"{d}/s.tsv", "--out-unassigned", f"{d}/u.tsv"])
+                     "--out-counts", f"{d}/c.tsv", "--out-summary", f"{d}/s.tsv", "--out-unassigned", f"{d}/u.tsv",
+                     "--out-inputs", f"{d}/i.tsv"])
+            inp = dict(l.rstrip("\n").split("\t") for l in open(f"{d}/i.tsv"))
+            self.assertEqual(inp["mirnas_fa_md5"], cm.md5(f"{d}/m.fa"))
+            self.assertEqual(inp["n_mirnas"], "3")
             rows = [l.rstrip("\n").split("\t") for l in open(f"{d}/c.tsv")]
             self.assertEqual(rows, [["mirna", "miRNA_A", "miRNA_B"], ["let-5p", "7", "0"], ["let-3p", "1", "0"],
                                     ["mir1-5p", "0", "4"]])
@@ -87,6 +91,32 @@ class EndToEnd(unittest.TestCase):
             u = [l.rstrip("\n").split("\t") for l in open(f"{d}/u.tsv")]
             self.assertEqual(u[1], ["ACGTACGTACGTACGTACGT", "3"])
 
+
+
+class Validation(unittest.TestCase):
+    def test_map_must_match_mirnas(self):
+        precs = {"a": P1}
+        cm.check_arms(["x"], [("x", "a", 11, 32)], precs)  # ok
+        for mirnas, arms in ((["x"], [("x", "a", 11, 32), ("extra", "a", 52, 71)]),   # extra id
+                             (["x", "y"], [("x", "a", 11, 32)]),                      # unmapped curated
+                             (["x"], [("x", "zz", 11, 32)]),                          # unknown precursor
+                             (["x", "x"], [("x", "a", 11, 32)])):                     # duplicate id
+            with self.assertRaises(SystemExit):
+                cm.check_arms(mirnas, arms, precs)
+
+    def test_bad_coordinates(self):
+        for s1, e1 in ((0, 10), (20, 10), (70, 200)):
+            with self.assertRaises(ValueError):
+                cm.build_keys({"a": P1}, [("x", "a", s1, e1)])
+
+    def test_worker_refuses_empty_keys(self):
+        saved = cm.EXACT
+        cm.EXACT = {}
+        try:
+            with self.assertRaises(RuntimeError):
+                cm.count_library("/nonexistent.fastq.gz")
+        finally:
+            cm.EXACT = saved
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,16 +9,23 @@ falls back to a mononucleotide shuffle (same rejection rule), and is dropped if 
 fails. The RNG is seeded per miRNA from (--seed, miRNA id), so results do not depend on
 miRNA order or on the number of miRNAs.
 
-Counting is exact and identical to scan_seed_sites.py, but uses indexes built once:
-  * site counts: Counter of every 8-nt window over the 'N'-joined UTRs. A core occurrence
-    at i is the window [i-1, i+7); its flanks classify it (see seedlib.py).
-  * target counts: per 7-mer gene bitsets (Python ints). A gene has >=1 canonical site
-    iff it contains m8+core (7mer-m8 or 8mer) or core+'A' (7mer-A1 or 8mer).
+Counting is exact and identical to scan_seed_sites.py, from one positional index built once:
+every 8-nt window of 'N'+UTR+'N' -> array of gene indices (one entry per occurrence). A core
+occurrence at i is the window [i-1, i+7); its flanks classify it (see seedlib.py). From the
+windows of a (real or control) seed come its site counts per type and its target gene sets
+under the edge rules of build_network.py: all_canonical (>=1 canonical site), 8mer (>=1 8mer),
+ge2_sites (>=2 canonical sites) and evidence_utr (>=1 site, evidence 3'UTR only). miRanda
+support has no null (miRanda is not run on controls).
 
 Outputs
-  --out           per-miRNA table + final 'ALL' row (real vs null sites and targets)
+  --out           per-miRNA table + final 'ALL' row (real vs null sites and targets, per site
+                  type and per rule). 'ALL' sums only miRNAs that have >=1 control.
   --out-controls  long table of every control (mirna, control, method, sequence, seed,
-                  sites, targets), so stage 12 can rebuild control target sets.
+                  sites, targets, per-type sites and per-rule targets), so stage 12 can
+                  rebuild control target sets.
+  --out-rules     network-level null per rule: null network k = control k of every miRNA;
+                  mean/sd over k of edges, mean miRNAs with >=1 target and mean genes (union),
+                  next to the real network's numbers.
 """
 import argparse
 import gzip
@@ -26,6 +33,7 @@ import os
 import random
 import statistics
 import sys
+from array import array
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -102,89 +110,183 @@ def make_controls(mid, seq, n, real_seeds, base_seed, max_tries=50):
 
 
 # ---------------------------------------------------------------- indexes
-class UTRIndex:
-    def __init__(self, targets):
-        S = "N" + "N".join(seq for _, _, seq in targets) + "N"
-        self.win = Counter(S[j:j + 8] for j in range(len(S) - 7))
-        self.n_genes = len(targets)
-        nbytes = (len(targets) + 7) // 8
-        bits = {}
-        for g, (_, _, seq) in enumerate(targets):
-            byte, mask = g >> 3, 1 << (g & 7)
-            for k in {seq[j:j + 7] for j in range(len(seq) - 6)}:
-                b = bits.get(k)
-                if b is None:
-                    b = bits[k] = bytearray(nbytes)
-                b[byte] |= mask
-        self.bits = {k: int.from_bytes(v, "little") for k, v in bits.items()}
+TYPES = ("8mer", "7mer-m8", "7mer-A1", "6mer")
+# null edge rules, names as in build_network.RULES (miRanda support has no null)
+RULES = ("all_canonical", "8mer", "ge2_sites", "evidence_utr")
 
-    def site_counts(self, mseq):
+
+def _type(f5, f3, m8):
+    return "8mer" if (f5 == m8 and f3 == "A") else "7mer-m8" if f5 == m8 else \
+        "7mer-A1" if f3 == "A" else "6mer"
+
+
+class UTRIndex:
+    """Positional 8-mer index: window f5+core+f3 -> array of gene indices, one entry per
+    occurrence. Windows come from 'N'+seq+'N' per target, i.e. exactly the windows the scanner
+    classifies in the N-joined sequence, so site counts and per-gene site sets are exact.
+    Targets sharing a gene id (after seedlib.gene_from_header) are one gene."""
+
+    def __init__(self, targets):
+        gid, self.genes, self.evidence = {}, [], set()
+        pos = {}
+        for name, src, seq in targets:
+            g = gid.get(name)
+            if g is None:
+                g = gid[name] = len(self.genes)
+                self.genes.append(name)
+            if src == "evidence":
+                self.evidence.add(g)
+            p = "N" + seq + "N"
+            for j in range(len(p) - 7):
+                w = p[j:j + 8]
+                a = pos.get(w)
+                if a is None:
+                    a = pos[w] = array("I")
+                a.append(g)
+        self.pos = pos
+        self.n_genes = len(self.genes)
+
+    def windows(self, mseq):
+        """Yield (site_type, gene index array) for every flank combination present."""
         core, m8 = seedlib.site_keys(mseq)
-        c = {t: 0 for t in ("8mer", "7mer-m8", "7mer-A1", "6mer")}
         for f5 in "ACGTN":
             for f3 in "ACGTN":
-                n = self.win.get(f5 + core + f3, 0)
-                if not n:
-                    continue
-                t = "8mer" if (f5 == m8 and f3 == "A") else "7mer-m8" if f5 == m8 else \
-                    "7mer-A1" if f3 == "A" else "6mer"
-                c[t] += n
-        return c
+                arr = self.pos.get(f5 + core + f3)
+                if arr:
+                    yield _type(f5, f3, m8), arr
+
+    def profile(self, mseq):
+        """Site counts per type and the target gene sets under each null rule."""
+        c = {t: 0 for t in TYPES}
+        canon, eight = [], set()
+        for t, arr in self.windows(mseq):
+            c[t] += len(arr)
+            if t != "6mer":
+                canon.extend(arr)
+                if t == "8mer":
+                    eight.update(arr)
+        per_gene = Counter(canon)
+        allg = set(per_gene)
+        sets = {"all_canonical": allg, "8mer": eight,
+                "ge2_sites": {g for g, n in per_gene.items() if n >= 2},
+                "evidence_utr": allg & self.evidence}
+        return c, sets
+
+    def site_counts(self, mseq):
+        return self.profile(mseq)[0]
 
     def target_count(self, mseq):
-        core, m8 = seedlib.site_keys(mseq)
-        x = self.bits.get(m8 + core, 0) | self.bits.get(core + "A", 0)
-        return bin(x).count("1")
+        return len(self.profile(mseq)[1]["all_canonical"])
 
     def canonical(self, mseq):
-        c = self.site_counts(mseq)
-        return c, sum(c[t] for t in seedlib.CANONICAL), self.target_count(mseq)
+        c, sets = self.profile(mseq)
+        return c, sum(c[t] for t in seedlib.CANONICAL), len(sets["all_canonical"])
 
 
 # ---------------------------------------------------------------- main
+def _mean(x):
+    return statistics.mean(x) if x else None
+
+
+def _sd(x):
+    return statistics.stdev(x) if len(x) > 1 else None
+
+
+def _r(x, k=3):
+    return "NA" if x is None else round(x, k)
+
+
 def run(mirnas, targets, n_controls, base_seed, max_tries=50):
+    """Returns (per-miRNA rows + ALL row, control rows, rule rows, index).
+
+    Null network k = control k of every miRNA; its edges, miRNAs with >=1 target and genes
+    (union) are computed per rule and averaged over k. A miRNA with fewer than k controls
+    contributes nothing to network k (rare: only when every shuffle hits a real seed)."""
     idx = UTRIndex(targets)
     real_seeds = {seedlib.seed(s) for _, s in mirnas}
     per, controls = [], []
-    tot_real_s = tot_null_s = tot_real_t = tot_null_t = 0.0
+    net = {r: [[0, 0, set()] for _ in range(n_controls)] for r in RULES}  # edges, mirnas, genes
+    real_net = {r: [0, 0, set()] for r in RULES}
+    tot = Counter()
     for mid, seq in mirnas:
-        c, rs, rt = idx.canonical(seq)
+        c, sets = idx.profile(seq)
+        rs = sum(c[t] for t in seedlib.CANONICAL)
+        rt = {r: len(sets[r]) for r in RULES}
+        for r in RULES:
+            if rt[r]:
+                real_net[r][0] += rt[r]
+                real_net[r][1] += 1
+                real_net[r][2] |= sets[r]
         ctl = make_controls(mid, seq, n_controls, real_seeds, base_seed, max_tries)
-        ns, nt = [], []
+        ns, nt = [], {r: [] for r in RULES}
+        ntype = {t: [] for t in seedlib.CANONICAL}
         for k, (method, cs) in enumerate(ctl, 1):
-            _, s_, t_ = idx.canonical(cs)
+            cc, cset = idx.profile(cs)
+            s_ = sum(cc[t] for t in seedlib.CANONICAL)
             ns.append(s_)
-            nt.append(t_)
-            controls.append([mid, k, method, cs, seedlib.seed(cs), s_, t_])
+            for t in seedlib.CANONICAL:
+                ntype[t].append(cc[t])
+            for r in RULES:
+                n_r = len(cset[r])
+                nt[r].append(n_r)
+                if n_r:
+                    nk = net[r][k - 1]
+                    nk[0] += n_r
+                    nk[1] += 1
+                    nk[2] |= cset[r]
+            controls.append([mid, k, method, cs, seedlib.seed(cs), s_, len(cset["all_canonical"]),
+                             cc["8mer"], cc["7mer-m8"], cc["7mer-A1"],
+                             len(cset["8mer"]), len(cset["ge2_sites"]), len(cset["evidence_utr"])])
         n = len(ctl)
-        ms = statistics.mean(ns) if ns else float("nan")
-        mt = statistics.mean(nt) if nt else float("nan")
-        sds = statistics.stdev(ns) if n > 1 else float("nan")
-        sdt = statistics.stdev(nt) if n > 1 else float("nan")
-        p_t = (1 + sum(1 for x in nt if x >= rt)) / (1 + n)
-        per.append([mid, seedlib.seed(seq), c["8mer"], c["7mer-m8"], c["7mer-A1"], rs, rt, n,
-                    sum(1 for m, _ in ctl if m == "dinuc"), round(ms, 3), round(sds, 3),
-                    round(mt, 3), round(sdt, 3), ratio(rs, ms), ratio(rt, mt), round(p_t, 4)])
-        if ns:
-            tot_real_s += rs
-            tot_null_s += ms
-            tot_real_t += rt
-            tot_null_t += mt
-    per.append(["ALL", "NA", sum(r[2] for r in per), sum(r[3] for r in per), sum(r[4] for r in per),
-                int(tot_real_s), int(tot_real_t), sum(r[7] for r in per), sum(r[8] for r in per),
-                round(tot_null_s, 3), "NA", round(tot_null_t, 3), "NA",
-                ratio(tot_real_s, tot_null_s), ratio(tot_real_t, tot_null_t), "NA"])
-    return per, controls, idx
+        ms, mt = _mean(ns), _mean(nt["all_canonical"])
+        p_t = round((1 + sum(1 for x in nt["all_canonical"] if x >= rt["all_canonical"])) / (1 + n), 4) if n else "NA"
+        row = [mid, seedlib.seed(seq), c["8mer"], c["7mer-m8"], c["7mer-A1"], rs, rt["all_canonical"], n,
+               sum(1 for m, _ in ctl if m == "dinuc"), _r(ms), _r(_sd(ns)),
+               _r(mt), _r(_sd(nt["all_canonical"])), ratio(rs, ms), ratio(rt["all_canonical"], mt), p_t]
+        row += [_r(_mean(ntype[t])) for t in seedlib.CANONICAL]
+        for r in RULES[1:]:
+            row += [rt[r], _r(_mean(nt[r]))]
+        per.append(row)
+        if n:  # ALL sums only over miRNAs that have controls, for every column
+            tot.update({"8mer": c["8mer"], "7mer-m8": c["7mer-m8"], "7mer-A1": c["7mer-A1"],
+                        "real_s": rs, "null_s": ms, "n": n, "dinuc": row[8]})
+            for r in RULES:
+                tot["real_t:" + r] += rt[r]
+                tot["null_t:" + r] += _mean(nt[r])
+            for t in seedlib.CANONICAL:
+                tot["null_type:" + t] += _mean(ntype[t])
+    allrow = ["ALL", "NA", tot["8mer"], tot["7mer-m8"], tot["7mer-A1"], int(tot["real_s"]),
+              int(tot["real_t:all_canonical"]), tot["n"], tot["dinuc"], _r(tot["null_s"]), "NA",
+              _r(tot["null_t:all_canonical"]), "NA", ratio(tot["real_s"], tot["null_s"]),
+              ratio(tot["real_t:all_canonical"], tot["null_t:all_canonical"]), "NA"]
+    allrow += [_r(tot["null_type:" + t]) for t in seedlib.CANONICAL]
+    for r in RULES[1:]:
+        allrow += [int(tot["real_t:" + r]), _r(tot["null_t:" + r])]
+    per.append(allrow)
+    rules = []
+    for r in RULES:
+        ks = net[r]
+        e = [x[0] for x in ks]
+        rules.append([r, real_net[r][0], real_net[r][1], len(real_net[r][2]), _r(_mean(e)), _r(_sd(e)),
+                      _r(_mean([x[1] for x in ks])), _r(_mean([len(x[2]) for x in ks])), len(ks),
+                      ratio(real_net[r][0], _mean(e))])
+    return per, controls, rules, idx
 
 
 def ratio(a, b):
-    return round(a / b, 4) if b and b == b else "NA"
+    return round(a / b, 4) if b else "NA"
 
 
 COLS = ["mirna", "seed", "real_8mer", "real_7mer_m8", "real_7mer_A1", "real_sites", "real_targets",
         "null_n", "null_n_dinuc", "null_mean_sites", "null_sd_sites", "null_mean_targets",
-        "null_sd_targets", "sites_ratio", "targets_ratio", "p_targets"]
-CTL_COLS = ["mirna", "control", "method", "sequence", "seed", "sites", "targets"]
+        "null_sd_targets", "sites_ratio", "targets_ratio", "p_targets",
+        "null_mean_8mer", "null_mean_7mer_m8", "null_mean_7mer_A1",
+        "real_targets_8mer", "null_mean_targets_8mer", "real_targets_ge2_sites", "null_mean_targets_ge2_sites",
+        "real_targets_evidence_utr", "null_mean_targets_evidence_utr"]
+CTL_COLS = ["mirna", "control", "method", "sequence", "seed", "sites", "targets",
+            "n_8mer", "n_7mer_m8", "n_7mer_A1", "targets_8mer", "targets_ge2_sites", "targets_evidence_utr"]
+RULE_COLS = ["rule", "real_edges", "real_mirnas", "real_genes", "null_edges_mean", "null_edges_sd",
+             "null_mirnas_mean", "null_genes_mean", "null_networks", "edges_ratio"]
 
 
 def write(path, header, rows):
@@ -207,13 +309,16 @@ def main(argv=None):
                     help="restrict UTRs by utr3_source (match the network you compare with)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--out-controls")
+    ap.add_argument("--out-rules", help="network-level null per edge rule (for build_network --null-rules)")
     a = ap.parse_args(argv)
     targets = seedlib.load_targets(a.utr3)
     if a.utr3_source == "evidence":
         targets = [t for t in targets if t[1] == "evidence"]
     mirnas = seedlib.load_mirnas(a.mirnas)
-    per, controls, _ = run(mirnas, targets, a.n, a.seed, a.max_tries)
+    per, controls, rules, _ = run(mirnas, targets, a.n, a.seed, a.max_tries)
     write(a.out, COLS, per)
+    if a.out_rules:
+        write(a.out_rules, RULE_COLS, rules)
     if a.out_controls:
         write(a.out_controls, CTL_COLS, controls)
     allrow = per[-1]

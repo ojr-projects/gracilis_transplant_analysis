@@ -114,8 +114,24 @@ def parse_coord(s):
     return m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
 
 
-def tp_at(table, theader, score):
-    """miRDeep2's estimated true positives (and signal-to-noise) at an integer cutoff."""
+def tp_at(table, theader, score, cands=None):
+    """miRDeep2's estimated true positives (and signal-to-noise) at an integer cutoff.
+
+    The 'novel miRNAs ...' survey columns exist only when survey.pl ran with -b/-c (see
+    run_mirdeep2_split.sh). Without them the novel count is still taken from the candidate
+    table (novel section, score >= cutoff; 'reported_source' says which); the true-positive
+    estimate needs the permuted controls per novel hairpin and stays NA.
+    """
+    out = _tp_from_survey(table, theader, score)
+    if out.get("reported", "NA") == "NA" and cands is not None:
+        out["reported"] = str(sum(1 for c in cands if "novel" in c["section"].lower() and c["score"] >= score))
+        out["reported_source"] = "candidate_table"
+    elif out.get("reported", "NA") != "NA":
+        out["reported_source"] = "survey"
+    return out
+
+
+def _tp_from_survey(table, theader, score):
     if not theader:
         return {}
     for row in table:
@@ -436,9 +452,10 @@ def main(argv=None):
         if b is not None:
             base1, checked = b, f"verified_{'1' if b == 1 else '0'}based"
     records, precs, pmap, summ = curate(cands, refs, a, base1)
-    tp = tp_at(table, theader, a.min_score)
+    tp = tp_at(table, theader, a.min_score, cands)
     summ += [("precursor_coordinate_base", checked),
              (f"mirdeep2_novel_reported_at_score_{a.min_score:g}", tp.get("reported", "NA")),
+             ("mirdeep2_novel_reported_source", tp.get("reported_source", "NA")),
              (f"mirdeep2_est_true_positives_at_score_{a.min_score:g}", tp.get("tp_string", "NA")),
              (f"mirdeep2_est_true_positive_percent_at_score_{a.min_score:g}", tp.get("tp_percent", "NA")),
              (f"mirdeep2_signal_to_noise_at_score_{a.min_score:g}", tp.get("signal_to_noise", "NA")),

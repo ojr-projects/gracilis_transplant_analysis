@@ -9,9 +9,16 @@ gives 11 tokens. r_start/r_end are 1-based inclusive positions on the target (3'
 
 Usage: parse_miranda.py <miranda_output|-> <out.tsv.gz>
 Output columns: mirna gene_id score energy mir_start mir_end utr_start utr_end aln_len
+mir_start/mir_end are miRNA positions numbered from its 5' end (nt 1); miRNA nt mir_start pairs
+at the 3' end of the UTR interval (antiparallel). gene_id is normalised exactly as in
+scan_seed_sites.py (seedlib.gene_from_header), so the two tables join on the same ids.
 """
 import gzip
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seedlib  # noqa: E402
 
 HEADER = ["mirna", "gene_id", "score", "energy", "mir_start", "mir_end", "utr_start", "utr_end", "aln_len"]
 
@@ -23,7 +30,7 @@ def parse_line(line):
     if len(t) < 9:
         return None
     try:
-        return [t[0], t[1], float(t[2]), float(t[3]), int(t[4]), int(t[5]), int(t[6]), int(t[7]), int(t[8])]
+        return [t[0], seedlib.gene_from_header(t[1]), float(t[2]), float(t[3]), int(t[4]), int(t[5]), int(t[6]), int(t[7]), int(t[8])]
     except ValueError:
         return None
 
