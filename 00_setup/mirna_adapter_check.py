@@ -8,10 +8,13 @@ median position of the adapter (= insert length), and the most common 10-mers
 starting at read position >= 15 (an adapter shows up as one k-mer in a large share of
 reads, whatever the insert). Writes OUT_TSV (per library) and OUT_TSV with .top_kmers.tsv.
 
-Exit status 2 if the expected adapter is essentially absent (< 5% of reads) while reads
-are still long (median > 30 nt): the adapter is then something else and trimming with
-the default would be wrong. Exit 0 otherwise (also when reads are already short, i.e.
-adapter-free, in which case trimming only applies the length filter).
+Gate, applied to EACH library separately (a pooled rate would let one bad library hide
+behind eleven good ones): exit status 2, listing the offending libraries on stderr, if any
+library has 0 reads, or has the expected adapter essentially absent (frac_adapter10 < 5%)
+while its reads are still long (median > 30 nt): the adapter is then something else and
+trimming with the default would be wrong. Exit 0 otherwise (also when reads are already
+short, i.e. adapter-free, in which case trimming only applies the length filter).
+Any other non-zero exit (e.g. 1 from an unreadable file) is a runtime error.
 """
 import gzip
 import itertools
@@ -28,7 +31,7 @@ def reads(path, n):
     with gzip.open(path, "rt") as fh:
         for i, line in enumerate(itertools.islice(fh, 4 * n)):
             if i % 4 == 1:
-                yield line.strip()
+                yield line.strip().upper()
 
 
 def check(seqs, adapter):
@@ -75,7 +78,7 @@ def main(argv):
         for r in rows:
             fh.write("\t".join(f"{r[c]:.4f}" if isinstance(r[c], float) else str(r[c]) for c in cols) + "\n")
     top = total_k.most_common(15)
-    with open(out.replace(".tsv", "") + ".top_kmers.tsv", "w") as fh:
+    with open(out.removesuffix(".tsv") + ".top_kmers.tsv", "w") as fh:
         fh.write("kmer\tfrac_reads\tmatches_expected_adapter\n")
         for km, c in top:
             fh.write(f"{km}\t{c / max(total_n, 1):.4f}\t{km in adapter}\n")
@@ -83,9 +86,14 @@ def main(argv):
     med = statistics.median([r["median_len"] for r in rows])
     print(f"expected adapter {adapter}: first 10 nt in {frac:.1%} of reads; median read length {med}")
     print("most common 10-mers at read pos >= 15: " + ", ".join(f"{k} ({c / max(total_n, 1):.1%})" for k, c in top[:5]))
-    if frac < 0.05 and med > 30:
-        print("ADAPTER NOT FOUND but reads are long: set MIRNA_ADAPTER to the right sequence "
-              "(see top k-mers) or MIRNA_FORCE=1 to trim anyway.", file=sys.stderr)
+    bad = [r for r in rows if r["reads"] == 0 or (r["frac_adapter10"] < 0.05 and r["median_len"] > 30)]
+    if bad:
+        for r in bad:
+            why = "no reads" if r["reads"] == 0 else (
+                f"adapter in {r['frac_adapter10']:.1%} of reads, median length {r['median_len']}")
+            print(f"FAILED {r['library']}: {why}", file=sys.stderr)
+        print(f"ADAPTER NOT FOUND in {len(bad)} of {len(rows)} libraries (listed above): set MIRNA_ADAPTER "
+              "to the right sequence (see top k-mers) or MIRNA_FORCE=1 to trim anyway.", file=sys.stderr)
         return 2
     if frac < 0.05:
         print("expected adapter rare and reads short: reads look already adapter-trimmed; "

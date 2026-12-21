@@ -8,8 +8,9 @@
 : "${GRAC_WORK:=$HOME/work}"
 : "${MAMBA_ROOT_PREFIX:=$HOME/mamba}"
 : "${MICROMAMBA:=$HOME/bin/micromamba}"
+: "${ANNOT:=$GRAC_WORK/02/annotation/current}"
 SHEET="$GRAC_REPO/00_setup/sample_sheet.tsv"
-export GRAC_REPO GRAC_DATA GRAC_WORK MAMBA_ROOT_PREFIX MICROMAMBA SHEET
+export GRAC_REPO GRAC_DATA GRAC_WORK MAMBA_ROOT_PREFIX MICROMAMBA ANNOT SHEET
 
 GENOME="$GRAC_DATA/genome/genome.fa"
 RAW="$GRAC_DATA/reads/raw"
@@ -23,10 +24,11 @@ die() { log "ERROR: $*"; exit 1; }
 mrun() { local e=$1; shift; "$MICROMAMBA" run -n "$e" "$@"; }
 
 # use_env <env>: put an env's bin/ first on PATH. Cheaper than `micromamba run`
-# inside pipelines and xargs workers; fine for the plain binaries used here.
+# inside pipelines and xargs workers; fine for the plain binaries used here (no activation
+# hooks are run: use mrun for tools that need them). Requires the env's .ready marker.
 use_env() {
   local d="$MAMBA_ROOT_PREFIX/envs/$1/bin"
-  [ -d "$d" ] || die "micromamba env '$1' not found (run 00_setup/bootstrap.sh)"
+  [ -e "$MAMBA_ROOT_PREFIX/envs/$1/.ready" ] || die "micromamba env '$1' not ready (run 00_setup/bootstrap.sh)"
   export PATH="$d:$PATH"
 }
 
