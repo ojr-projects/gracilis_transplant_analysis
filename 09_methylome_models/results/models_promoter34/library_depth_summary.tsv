@@ -1,0 +1,6 @@
+variant	library	n_genes	frac_genes_any_signal_genebody	mean_nonzero_bins_genebody	mean_genebody_bins_represented	mean_nonzero_bins_all180	occurrence_rate_all180
+primary	MeDIP_VV_6F	24817	0.90845	35.5313	122.913	42.0003	0.258412
+primary	MeDIP_VM_10F	24817	0.91671	38.1014	122.913	44.8647	0.276036
+primary	MeDIP_MV_6M	24817	0.914011	37.4474	122.913	44.1183	0.271444
+primary	MeDIP_MM_10M	24817	0.946367	45.5964	122.913	54.3309	0.334278
+primary	MeDIP_Input	24817	0.995769	82.7846	122.913	105.972	0.652009

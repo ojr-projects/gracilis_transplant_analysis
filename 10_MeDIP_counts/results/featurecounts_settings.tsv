@@ -1,0 +1,11 @@
+library	variant	read_len	fragment_len	readExtension3	ignoreDup
+MeDIP_VV_6F	primary	49	200	151	yes
+MeDIP_VM_10F	primary	49	200	151	yes
+MeDIP_MV_6M	primary	49	200	151	yes
+MeDIP_MM_10M	primary	49	200	151	yes
+MeDIP_Input	primary	49	200	151	yes
+MeDIP_VV_6F	dupkept	49	200	151	no
+MeDIP_VM_10F	dupkept	49	200	151	no
+MeDIP_MV_6M	dupkept	49	200	151	no
+MeDIP_MM_10M	dupkept	49	200	151	no
+MeDIP_Input	dupkept	49	200	151	no

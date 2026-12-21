@@ -1,0 +1,17 @@
+# BUSCO version is: 6.1.0 
+# The lineage dataset is: metazoa_odb12 (Creation date: 2026-05-22, number of genomes: 206, number of BUSCOs: 672)
+# Summarized benchmarking in BUSCO notation for file /home/ubuntu/work/02/annotation/provisional/proteins.faa
+# BUSCO was run in mode: proteins
+
+	***** Results: *****
+
+	C:79.3%[S:73.8%,D:5.5%],F:5.4%,M:15.3%,n:672	   
+	533	Complete BUSCOs (C)			   
+	496	Complete and single-copy BUSCOs (S)	   
+	37	Complete and duplicated BUSCOs (D)	   
+	36	Fragmented BUSCOs (F)			   
+	103	Missing BUSCOs (M)			   
+	672	Total BUSCO groups searched		   
+
+Dependencies and versions:
+	hmmsearch: 3.4

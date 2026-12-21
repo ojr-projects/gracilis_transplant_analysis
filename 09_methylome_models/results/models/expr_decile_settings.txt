@@ -1,0 +1,6 @@
+library_order	MeDIP_MV_6M,MeDIP_VV_6F,MeDIP_MM_10M,MeDIP_VM_10F
+rank_metric	mean_depth
+rescale	True
+prob_source	occurrence
+expr_norm	mor
+promoter	promoter1k
