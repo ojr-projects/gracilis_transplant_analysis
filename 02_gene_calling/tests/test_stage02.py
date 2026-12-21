@@ -423,6 +423,202 @@ class TestAttach(unittest.TestCase):
         self.assertIn(("chrA", 2200, 3200, "AgraG000002", "-"), b)
 
 
+# ----------------------------------------------------------------------------- neighbours (audit 1)
+
+class TestObstacleIndex(unittest.TestCase):
+    def test_queries(self):
+        ix = al.ObstacleIndex([("c", 100, 200, "A"), ("c", 150, 400, "B"), ("c", 600, 700, "C")])
+        # neighbour already overlapping the base after pos -> pos + 1
+        self.assertEqual(ix.first_hit_after("c", 180, exclude="A"), 181)
+        self.assertEqual(ix.first_hit_after("c", 400, exclude="A"), 600)
+        self.assertEqual(ix.first_hit_after("c", 120, exclude="B"), 121)
+        self.assertEqual(ix.first_hit_after("c", 700, exclude="A"), None)
+        self.assertEqual(ix.last_hit_before("c", 600, exclude="C"), 400)
+        self.assertEqual(ix.last_hit_before("c", 160, exclude="A"), 159)
+        self.assertEqual(ix.last_hit_before("c", 100, exclude="B"), None)
+        self.assertEqual(ix.first_hit_after("other", 1), None)
+
+
+class TestNeighbourClipping(unittest.TestCase):
+    """Inferred 3'UTRs clip at other genes' EXONS (either strand), not at spans."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="st02_nb_")
+        g = cls.g = Synth({"chrC": 12000}, seed=11)
+        g.plant("A1", "chrC", [(1001, 1300)], "+")       # overlapped at its TES by A2's exon
+        g.plant("A2", "chrC", [(1501, 1800)], "-")       # exon 1201..1800 (3'UTR 1201..1500)
+        g.plant("H", "chrC", [(3001, 3300), (5001, 5300)], "+")   # host, intron 3301..5000
+        g.plant("N1", "chrC", [(3601, 3801)], "-")      # nested, minus: window 3101..3600
+        g.plant("N2", "chrC", [(4401, 4700)], "+")      # nested, plus: window 4701..5200
+        g.plant("C1", "chrC", [(7001, 7300)], "+")      # adjacent same-strand neighbour C2
+        g.plant("C2", "chrC", [(7501, 7800)], "+")
+        g.plant("D2", "chrC", [(8401, 8700)], "+")      # exon 8401..9050 overlaps D1's TES side
+        g.plant("D1", "chrC", [(9001, 9300)], "-")
+        cls.fa = os.path.join(cls.tmp, "genome.fa")
+        g.write(cls.fa)
+        gtf = os.path.join(cls.tmp, "in.gtf")
+        rows = [("a1", [(1001, 1300)], [(1001, 1300)], "+"),
+                ("a2", [(1201, 1800)], [(1501, 1800)], "-"),
+                ("h", [(3001, 3300), (5001, 5300)], [(3001, 3300), (5001, 5300)], "+"),
+                ("n1", [(3601, 3801)], [(3601, 3801)], "-"),
+                ("n2", [(4401, 4700)], [(4401, 4700)], "+"),
+                ("c1", [(7001, 7300)], [(7001, 7300)], "+"),
+                ("c2", [(7501, 7800)], [(7501, 7800)], "+"),
+                ("d2", [(8401, 9050)], [(8401, 8700)], "+"),
+                ("d1", [(9001, 9300)], [(9001, 9300)], "-")]
+        with open(gtf, "w") as fh:
+            for gid, ex, cds, st in rows:
+                for a, b in ex:
+                    fh.write(gtf_line("chrC", "exon", a, b, st, gid, gid + ".1"))
+                for a, b in cds:
+                    fh.write(gtf_line("chrC", "CDS", a, b, st, gid, gid + ".1"))
+        cls.out = os.path.join(cls.tmp, "ann")
+        fa.main(["--gtf", gtf, "--genome", cls.fa, "--outdir", cls.out, "--prefix", "N"])
+        info = read_tsv(os.path.join(cls.out, "gene_info.tsv"))
+        cls.name = {}
+        for r in info:
+            cls.name[[x for x, gx, _, s in rows if gx[0][0] == int(r["start"])][0]] = r
+        cls.utr3 = {}
+        cls.flank3 = {}
+        for c, s, e, n, st in read_bed(os.path.join(cls.out, "features", "utr3.bed")):
+            cls.utr3.setdefault(n, []).append((s + 1, e))
+        for c, s, e, n, st in read_bed(os.path.join(cls.out, "features", "flank3.bed")):
+            cls.flank3.setdefault(n, []).append((s + 1, e))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def u(self, name):
+        r = self.name[name]
+        return r["utr3_source"], self.utr3.get(r["gene_id"], [])
+
+    def test_overlapping_opposite_strand(self):
+        # A2's exon covers 1301: A1 gets no inferred 3'UTR (old code: 1301..1800)
+        self.assertEqual(self.u("a1"), ("none", []))
+        self.assertEqual(self.flank3[self.name["a1"]["gene_id"]], [(1301, 1600)])
+        # minus strand: D2's exon (to 9050) covers 9000 -> D1 gets none
+        self.assertEqual(self.u("d1"), ("none", []))
+
+    def test_nested_intronic(self):
+        # clipped at the host's exons, not at the host's span (old: ran into host exons)
+        self.assertEqual(self.u("n1"), ("inferred", [(3301, 3600)]))
+        self.assertEqual(self.u("n2"), ("inferred", [(4701, 5000)]))
+
+    def test_host_with_nested_gene(self):
+        self.assertEqual(self.u("h"), ("inferred", [(5301, 5800)]))
+
+    def test_adjacent_same_strand(self):
+        self.assertEqual(self.u("c1"), ("inferred", [(7301, 7500)]))
+        self.assertEqual(self.u("c2"), ("inferred", [(7801, 8300)]))
+
+
+class TestAttachNeighbours(unittest.TestCase):
+    """attach_utrs run-on guard: other genes' CDS bases, either strand, even if overlapping."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="st02_attnb_")
+        br = os.path.join(cls.tmp, "braker.gtf")
+        genes = [("g1", [(1001, 1100), (1201, 1300)], "+"),
+                 ("g2", [(1281, 1580)], "-"),                     # CDS overlaps g1's CDS end
+                 ("h", [(3001, 3100), (4901, 5000)], "+"),        # host
+                 ("n", [(3901, 3950), (4001, 4100)], "-"),        # nested in h's intron
+                 ("a1", [(7001, 7100), (7201, 7300)], "+"),
+                 ("a2", [(7601, 7700), (7801, 7900)], "+")]
+        with open(br, "w") as fh:
+            for gid, cds, st in genes:
+                for a, b in cds:
+                    fh.write(gtf_line("chrA", "CDS", a, b, st, gid, gid + ".t1"))
+        stg = os.path.join(cls.tmp, "st.gtf")
+        sts = [("S.1.1", [(901, 1100), (1201, 2000)], "+"),
+               ("S.2.1", [(2900, 3100), (4901, 5600)], "+"),
+               ("S.3.1", [(3050, 3950), (4001, 4500)], "-"),
+               ("S.4.1", [(6901, 7100), (7201, 7700)], "+"),
+               ("S.5.1", [(7050, 7250)], ".")]                     # single-exon fragment
+        with open(stg, "w") as fh:
+            for tid, ex, st in sts:
+                for a, b in ex:
+                    fh.write(gtf_line("chrA", "exon", a, b, st, tid.rsplit(".", 1)[0], tid))
+        cls.out = os.path.join(cls.tmp, "att.gtf")
+        cls.stats = os.path.join(cls.tmp, "stats.tsv")
+        attach_utrs.main(["--braker", br, "--stringtie", stg, "--out", cls.out, "--stats", cls.stats])
+        cls.tx = al.read_gtf(cls.out)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def test_overlapping_opposite_strand(self):
+        # g2's CDS covers 1301: no 3'UTR for g1 (old code: 3'UTR to 2000, through g2's CDS)
+        self.assertEqual(self.tx["g1.t1"].exons, [(901, 1100), (1201, 1300)])
+
+    def test_nested_intronic(self):
+        # n's 3'UTR (minus: low side) stops at the host's CDS exon end 3100
+        self.assertEqual(self.tx["n.t1"].exons, [(3101, 3950), (4001, 4500)])
+
+    def test_host_not_clipped_by_nested(self):
+        self.assertEqual(self.tx["h.t1"].exons, [(2900, 3100), (4901, 5600)])
+
+    def test_adjacent_same_strand(self):
+        self.assertEqual(self.tx["a1.t1"].exons, [(6901, 7100), (7201, 7600)])
+
+    def test_single_exon_fragment_not_noncoding_isoform(self):
+        self.assertEqual([t for t in self.tx.values() if t.gid == "a1"], [self.tx["a1.t1"]])
+        st = dict(r.split("\t") for r in lines_of(self.stats)[1:])
+        self.assertEqual(st["isoform_noncoding_single_exon_dropped"].strip(), "1")
+
+
+# ----------------------------------------------------------------------------- start codon / phase (audit 2, 6)
+
+class TestStartAndPhase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="st02_sp_")
+        seq = ["C"] * 600
+        seq[100:103] = list("ATG")      # 101..103
+        seq[238:241] = list("TAA")      # 239..241
+        seq[400:403] = list("TAA")      # 401..403 (stop of the phase-1 model below)
+        cls.fa = os.path.join(cls.tmp, "g.fa")
+        with open(cls.fa, "w") as fh:
+            fh.write(">chrS\n" + "".join(seq) + "\n")
+        cls.genome = al.Genome(cls.fa)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def test_projection_needs_start_codon(self):
+        t = al.Tx("p.t1", "p", "chrS", "+", [(101, 241)], [(101, 241)])
+        # splice right after base 2 of ATG: in frame, ends in a stop, no internal stop, but ATC start
+        self.assertIsNone(attach_utrs.project_cds([(95, 102), (109, 300)], t, self.genome))
+        self.assertEqual(attach_utrs.project_cds([(95, 103), (110, 300)], t, self.genome),
+                         [(101, 103), (110, 241)])
+
+    def test_phase1_partial_cds_trimmed(self):
+        gtf = os.path.join(self.tmp, "ph.gtf")
+        with open(gtf, "w") as fh:
+            fh.write(gtf_line("chrS", "exon", 301, 403, "+", "q", "q.1"))
+            fh.write('chrS\ttest\tCDS\t301\t403\t.\t+\t1\tgene_id "q"; transcript_id "q.1";\n')
+        out = os.path.join(self.tmp, "ann")
+        fa.main(["--gtf", gtf, "--genome", self.fa, "--outdir", out, "--prefix", "Q"])
+        p = read_fasta(os.path.join(out, "proteins.faa"))
+        self.assertEqual(p["Q000001"][1], "P" * 33)  # 302..400 in frame, stop 401..403
+        st = {r["metric"]: r["value"] for r in read_tsv(os.path.join(out, "stats.tsv"))}
+        self.assertEqual(st["cds_5prime_phase_trimmed"], "1")
+
+    def test_phase_roundtrip(self):
+        t = al.Tx("r.t1", "r", "chrS", "-", [(10, 20), (30, 40)], [(10, 20), (30, 40)], phase5=2)
+        path = os.path.join(self.tmp, "rt.gtf")
+        with open(path, "w") as fh:
+            al.write_tx_gtf(fh, t)
+        rows = [l.split("\t") for l in lines_of(path) if "\tCDS\t" in l]
+        # minus: 5'-most piece is 30..40 (phase 2); 11 bp, (2 - 11) % 3 = 0 for 10..20
+        self.assertEqual(sorted((int(r[3]), r[7]) for r in rows), [(10, "0"), (30, "2")])
+        self.assertEqual(al.read_gtf(path)["r.t1"].phase5, 2)
+
+
 # ----------------------------------------------------------------------------- transdecoder
 
 class TestTransDecoder(unittest.TestCase):

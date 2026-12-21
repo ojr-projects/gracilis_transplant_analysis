@@ -1,8 +1,14 @@
 # Code Audit: 08_MeDIP_mapping
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
+**Status: changed after ALL CLEAR, awaiting re-confirmation** (plotting script added; no result table changed)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21 (label-check figure)
+
+| Change | Where | Why | Effect on results |
+|---|---|---|---|
+| New plotting script: one column per MeDIP IP library, one dot per RNA-seq library, y = `loglik_per_read` from `results/genotype_check.tsv` (stratum `all`, library targets), closest three labelled. Group and file stem are read from the sample sheet. Writes `results/genotype_check_library_match.{png,pdf}`. | `plot_genotype_check.py` (new file) | Oliver asked for a figure of the label check when closing the MeDIP label question in favour of the NCBI labels. | None: it only reads `genotype_check.tsv`. No existing script or result table was changed. |
 
 ## Confirmation - 2026-12-21 - round 2
 

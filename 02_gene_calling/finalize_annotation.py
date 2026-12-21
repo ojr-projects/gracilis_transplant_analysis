@@ -7,13 +7,19 @@ transcript; genes without one are dropped. Transcripts without CDS are kept as
 noncoding isoforms of their gene.
 
 Rules (all on the representative transcript unless stated):
+- A coding transcript whose 5'-most CDS feature has GTF phase 1 or 2 (5'-partial)
+  has that many bases trimmed from its CDS start so the CDS is in frame.
 - Genes are ordered by scaffold (genome order), start, end, strand and numbered
   <prefix>000001...; the representative transcript (longest CDS, then longest
   transcript) is <gene>.t1, the others .t2... by position.
 - Exonic UTR in the input is 'evidence'. A gene whose representative has no exonic
   3'UTR gets an inferred window of --utr3-window bp downstream of the CDS end,
-  clipped before the next gene starting downstream (any strand) and at the scaffold
-  end; utr3_source=inferred (or 'none' if nothing is left). The inferred window is
+  clipped at the scaffold end and before the first base downstream that lies in an
+  exon of ANY other gene (either strand; exons of all its transcripts). A neighbour
+  whose exon already overlaps the base after the TES leaves nothing; a gene nested in
+  a host intron is clipped at the host's next exon, not at the host's span start/end
+  (exons, not spans, are the obstacle). utr3_source=inferred (or 'none' if nothing
+  is left). The inferred window is
   NOT added to the transcript models (genes.gtf exons stay evidence-only); it appears
   in utr3.fa, features/utr3.bed and gene_info.tsv.
 - promoter1k / promoter34: N bp immediately upstream of the TSS (strand-aware).
@@ -34,7 +40,7 @@ import sys
 from collections import OrderedDict, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from annotlib import (STOPS, Genome, SpanIndex, Tx, clip_intervals, fmt_attrs,  # noqa: E402
+from annotlib import (STOPS, Genome, ObstacleIndex, Tx, clip_intervals, fmt_attrs,  # noqa: E402
                       genome_to_tx_range, in_tx_order, introns_of, log, merge_intervals,
                       read_gtf, subtract_intervals, total_len, translate, tx_range_to_genome)
 
@@ -85,7 +91,7 @@ def ensure_stop(tx, genome):
 def cds_without_stop(tx, genome):
     """(segments of CDS minus stop codon, stop codon segments) in genomic order."""
     seq = genome.spliced(tx.chrom, tx.cds, tx.strand)
-    if len(seq) < 6 or seq[-3:] not in STOPS:
+    if len(seq) < 6 or len(seq) % 3 or seq[-3:] not in STOPS:
         return list(tx.cds), []
     a, b = tx.cds_tx_range()
     return (tx_range_to_genome(tx.exons, tx.strand, a, b - 3),
@@ -160,6 +166,13 @@ def build_genes(txs, genome):
                     n["coding_tx_without_strand_dropped"] += 1
                     t.cds = []
                     continue
+                if t.phase5 in (1, 2):
+                    a, b = t.cds_tx_range()
+                    t.cds = tx_range_to_genome(t.exons, t.strand, a + t.phase5, b)
+                    t.phase5 = 0
+                    n["cds_5prime_phase_trimmed"] += 1
+                    if not t.cds:
+                        continue
                 coding.append(t)
         if not coding:
             n["dropped_gene_no_cds"] += 1
@@ -204,7 +217,8 @@ def assign_ids(genes, genome, prefix):
 
 
 def infer_utr3(genes, genome, window):
-    idx = SpanIndex((g.chrom, g.start, g.end, g.gid) for g in genes)
+    idx = ObstacleIndex((g.chrom, s, e, g.gid) for g in genes
+                        for s, e in merge_intervals([iv for t in g.txs for iv in t.exons], adjacent=False))
     for g in genes:
         r = g.rep
         g.utr5_source = "evidence" if r.utr5() else "none"
@@ -218,12 +232,12 @@ def infer_utr3(genes, genome, window):
             continue
         if g.strand == "+":
             lo, hi = tes + 1, min(tes + window, L)
-            nxt = idx.next_start_after(g.chrom, tes, exclude=g.gid)
+            nxt = idx.first_hit_after(g.chrom, tes, exclude=g.gid)
             if nxt is not None:
                 hi = min(hi, nxt - 1)
         else:
             lo, hi = max(tes - window, 1), tes - 1
-            prv = idx.prev_end_before(g.chrom, tes, exclude=g.gid)
+            prv = idx.last_hit_before(g.chrom, tes, exclude=g.gid)
             if prv is not None:
                 lo = max(lo, prv + 1)
         if lo <= hi:

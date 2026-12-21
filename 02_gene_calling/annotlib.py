@@ -178,13 +178,14 @@ def cds_fits(exons, cds):
 # --------------------------------------------------------------------------- transcripts
 
 class Tx:
-    __slots__ = ("tid", "gid", "chrom", "strand", "exons", "cds", "attrs")
+    __slots__ = ("tid", "gid", "chrom", "strand", "exons", "cds", "attrs", "phase5")
 
-    def __init__(self, tid, gid, chrom, strand, exons, cds=None, attrs=None):
+    def __init__(self, tid, gid, chrom, strand, exons, cds=None, attrs=None, phase5=0):
         self.tid, self.gid, self.chrom, self.strand = tid, gid, chrom, strand
         self.exons = list(exons)
         self.cds = list(cds or [])
         self.attrs = dict(attrs or {})
+        self.phase5 = phase5  # GTF phase of the 5'-most CDS piece (non-zero: 5'-partial CDS)
 
     @property
     def start(self):
@@ -229,7 +230,8 @@ class Tx:
         return genome_to_tx_range(self.exons, self.strand, self.cds)
 
     def copy(self):
-        return Tx(self.tid, self.gid, self.chrom, self.strand, self.exons, self.cds, self.attrs)
+        return Tx(self.tid, self.gid, self.chrom, self.strand, self.exons, self.cds, self.attrs,
+                  self.phase5)
 
 
 def parse_attrs(field):
@@ -266,6 +268,7 @@ def read_gtf(path, keep_attrs=("transcript",)):
     Exons are the merged exon features; when a transcript has no exon features
     the exons are the merged CDS + stop + UTR features. Transcript-level attributes
     (from 'transcript' lines, else the first feature line) are kept in Tx.attrs.
+    The phase column of the 5'-most CDS feature is kept in Tx.phase5 (0 if '.').
     """
     rec = OrderedDict()
     with open_text(path) as fh:
@@ -283,13 +286,16 @@ def read_gtf(path, keep_attrs=("transcript",)):
         r = rec.get(tid)
         if r is None:
             r = rec[tid] = {"gid": a.get("gene_id", tid), "chrom": f[0], "strands": set(),
-                            "exon": [], "cds": [], "utr": [], "attrs": {}, "tline": False}
+                            "exon": [], "cds": [], "utr": [], "attrs": {}, "tline": False,
+                            "cdsph": []}
         s, e, ft = int(f[3]), int(f[4]), f[2]
         r["strands"].add(f[6])
         if ft in EXONIC:
             r["exon"].append((s, e))
         elif ft in CDS_LIKE:
             r["cds"].append((s, e))
+            if ft == "CDS":
+                r["cdsph"].append((s, e, int(f[7]) if f[7] in ("0", "1", "2") else 0))
         elif ft in UTR_LIKE:
             r["utr"].append((s, e))
         if ft in keep_attrs or (ft == "mRNA"):
@@ -309,7 +315,11 @@ def read_gtf(path, keep_attrs=("transcript",)):
             exons = merge_intervals(exons + cds)
         if not exons:
             continue
-        out[tid] = Tx(tid, r["gid"], r["chrom"], strand, exons, cds, r["attrs"])
+        phase5 = 0
+        if r["cdsph"]:
+            first = max(r["cdsph"], key=lambda x: x[1]) if strand == "-" else min(r["cdsph"])
+            phase5 = first[2]
+        out[tid] = Tx(tid, r["gid"], r["chrom"], strand, exons, cds, r["attrs"], phase5)
     return out
 
 
@@ -318,7 +328,9 @@ def fmt_attrs(pairs):
 
 
 def write_tx_gtf(fh, tx, source="stage02", extra=None):
-    """Minimal GTF for an intermediate file: transcript, exon and CDS (CDS includes stop)."""
+    """Minimal GTF for an intermediate file: transcript, exon and CDS (CDS includes stop).
+
+    CDS phases are written from tx.phase5 (phase of the 5'-most piece) onward."""
     base = [("gene_id", tx.gid), ("transcript_id", tx.tid)]
     tattrs = base + sorted((extra or {}).items()) + sorted(tx.attrs.items())
     fh.write("\t".join([tx.chrom, source, "transcript", str(tx.start), str(tx.end), ".", tx.strand,
@@ -326,8 +338,13 @@ def write_tx_gtf(fh, tx, source="stage02", extra=None):
     for s, e in tx.exons:
         fh.write("\t".join([tx.chrom, source, "exon", str(s), str(e), ".", tx.strand, ".",
                             fmt_attrs(base)]) + "\n")
+    ph = {}
+    cum = 0
+    for seg in in_tx_order(tx.cds, tx.strand):
+        ph[seg] = tx.phase5 if cum == 0 else (3 - (cum - tx.phase5) % 3) % 3
+        cum += seg[1] - seg[0] + 1
     for s, e in tx.cds:
-        fh.write("\t".join([tx.chrom, source, "CDS", str(s), str(e), ".", tx.strand, ".",
+        fh.write("\t".join([tx.chrom, source, "CDS", str(s), str(e), ".", tx.strand, str(ph[(s, e)]),
                             fmt_attrs(base)]) + "\n")
 
 
@@ -416,42 +433,67 @@ def chrom_sort_key(order):
 
 # --------------------------------------------------------------------------- neighbour index
 
-class SpanIndex:
-    """Per-chromosome sorted spans for 'nearest span strictly up/downstream' queries."""
+class ObstacleIndex:
+    """Other genes' exonic intervals, for clipping a UTR that grows outward from a gene.
 
-    def __init__(self, spans):
-        # spans: iterable of (chrom, start, end, key)
+    Built from (chrom, start, end, key) intervals, 1-based inclusive: the exons (or, at
+    the attach_utrs stage, the CDS pieces) of every gene, either strand. A query asks
+    for the first base covered by an interval of any OTHER key (key != exclude) when
+    walking outward from `pos` along the genome:
+
+    - first_hit_after(chrom, pos): smallest x > pos with x inside another key's interval
+      (pos + 1 if such an interval already overlaps pos + 1, i.e. the neighbour already
+      overlaps the end being extended);
+    - last_hit_before(chrom, pos): largest x < pos inside another key's interval.
+
+    Only exonic bases are obstacles: a gene nested in a host gene's intron is clipped at
+    the host's exons, not at the host's span, and the host is never clipped by a gene
+    lying inside its own (CDS) span because only bases beyond `pos` are searched.
+    """
+
+    def __init__(self, ivs):
         by = defaultdict(list)
-        for c, s, e, k in spans:
+        for c, s, e, k in ivs:
             by[c].append((s, e, k))
-        self.starts = {}
-        self.ends = {}
+        self.by_start = {}
+        self.by_end = {}
         for c, lst in by.items():
-            st = sorted((s, k) for s, e, k in lst)
-            en = sorted((e, k) for s, e, k in lst)
-            self.starts[c] = ([x[0] for x in st], [x[1] for x in st])
-            self.ends[c] = ([x[0] for x in en], [x[1] for x in en])
+            a = sorted(lst)
+            b = sorted(lst, key=lambda x: (x[1], x[0]))
+            maxlen = max(e - s + 1 for s, e, _ in lst)
+            self.by_start[c] = ([x[0] for x in a], a, maxlen)
+            self.by_end[c] = ([x[1] for x in b], b, maxlen)
 
-    def next_start_after(self, chrom, pos, exclude=None):
-        """Smallest span start > pos (ignoring key == exclude); None if none."""
-        if chrom not in self.starts:
+    def first_hit_after(self, chrom, pos, exclude=None):
+        if chrom not in self.by_start:
             return None
-        vals, keys = self.starts[chrom]
-        i = bisect.bisect_right(vals, pos)
-        while i < len(vals):
-            if keys[i] != exclude:
-                return vals[i]
+        starts, lst, maxlen = self.by_start[chrom]
+        i = bisect.bisect_left(starts, pos + 1 - maxlen)
+        while i < len(lst):
+            s, e, k = lst[i]
             i += 1
+            if k == exclude:
+                continue
+            if s <= pos:
+                if e >= pos + 1:
+                    return pos + 1
+                continue
+            return s
         return None
 
-    def prev_end_before(self, chrom, pos, exclude=None):
-        """Largest span end < pos (ignoring key == exclude); None if none."""
-        if chrom not in self.ends:
+    def last_hit_before(self, chrom, pos, exclude=None):
+        if chrom not in self.by_end:
             return None
-        vals, keys = self.ends[chrom]
-        i = bisect.bisect_left(vals, pos) - 1
+        ends, lst, maxlen = self.by_end[chrom]
+        i = bisect.bisect_right(ends, pos - 1 + maxlen) - 1
         while i >= 0:
-            if keys[i] != exclude:
-                return vals[i]
+            s, e, k = lst[i]
             i -= 1
+            if k == exclude:
+                continue
+            if e >= pos:
+                if s <= pos - 1:
+                    return pos - 1
+                continue
+            return e
         return None

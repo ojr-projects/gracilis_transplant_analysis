@@ -45,7 +45,9 @@ The sample sheet is [00_setup/sample_sheet.tsv](../00_setup/sample_sheet.tsv). I
 - The two pre-exposure RNA libraries (NF, NM) are not in SRA. Expression ranks for the methylome model use the 12 available libraries, not 14.
 - miRNA run SRR8449994 is linked to the wrong BioSample (VV_2). Its library name and file name (10F) say VM_2; the sample sheet uses VM_2.
 
-### Open item: MeDIP library labels
+### MeDIP library labels (closed 2026-12-21: NCBI labels are used)
+
+**Decision (Oliver, 2026-12-21):** the NCBI labels are correct and are the only labels used. The genotype check below settled it; the figure is `08_MeDIP_mapping/results/genotype_check_library_match.png`. The thesis statistics table has its VM and MV rows exchanged. The rest of this section is kept as the record of the question.
 
 NCBI and the thesis statistics table disagree on which library is VM and which is MV.
 
@@ -59,7 +61,7 @@ NCBI and the thesis statistics table disagree on which library is VM and which i
 - NCBI labels agree with the file names under the naming scheme used for RNA and miRNA (6M = Macela origin at Furnas = MV).
 - The earlier repair inferred its column order from the thesis table, so it inherits the thesis labelling.
 - **Consequence of the swap:** Origin and Destination exchange with each other. For Change vs Static the pooled ratio (VM+MV over VV+MM) is unaffected, but its two matched pairs are not: they are VM/VV and MV/MM under the NCBI labels and MV/VV and VM/MM under the thesis labels, so the consistent fold change and the listed genes differ. All three MeDIP contrasts are therefore reported under both labellings. The methylome models per library are unaffected apart from their labels.
-- **How the pipeline handles it:** the working label is the NCBI one. The thesis alternative is carried in the `medip_group_per_thesis` column, and stage 11 writes MeDIP Origin and Destination under both labellings until this is settled.
+- **How the pipeline handles it:** every stage uses the NCBI label (`group` column). The `medip_group_per_thesis` column stays in the sample sheet as a record only; the thesis-labelled MeDIP outputs written before the decision are being removed from stages 09 to 11.
 - **In-silico check (stage 08), run 2026-12-21:** allele frequencies at 439,979 exonic SNPs called from the RNA-seq were compared with the reads of each MeDIP library (`08_MeDIP_mapping/results/genotype_check*`). Each MeDIP library matches exactly one RNA library, by a wide margin, and it is the one with the same file stem: 6F with RNA_VV_6F, 10F with RNA_VM_10F, 6M with RNA_MV_6M, 10M with RNA_MM_10M. So the NCBI labels are supported and the thesis table has the VM and MV rows exchanged. It also shows each MeDIP library comes from the individuals of a single mesocosm (6 or 10), not from three mesocosms, and that the input is a mixture of all four. Both labellings are still written until Oliver confirms the item closed.
 
 ## 4. What went wrong before (and what each stage must not repeat)
@@ -209,7 +211,7 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 4. Network edges are canonical seed sites on the sense strand of 3′UTRs; miRanda scores support, they do not define.
 5. Promoter is 1 kb upstream for counts and models; the 34 bp window is kept only for comparison.
 6. Methylome depth is mean CPM coverage, replacing the original breadth × depth score.
-7. MeDIP uses the NCBI labels as working labels, with both labellings reported for Origin and Destination.
+7. MeDIP uses the NCBI labels (label question closed 2026-12-21 on the genotype check, section 3).
 8. Contrasts 4–5 come from a joint 12-library fit, with the subset fit alongside.
 
 ## 9. Sources for this plan

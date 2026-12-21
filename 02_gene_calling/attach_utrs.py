@@ -13,8 +13,12 @@ Rules
   and last CDS piece inside the exon). For single-CDS-exon T the donor must also not
   overlap any other gene's CDS exonically, and all such donors must belong to one
   StringTie locus (unambiguous); otherwise T gets no UTR.
-- The donor's exons are clipped at the nearest other gene's CDS up- and downstream
-  (run-on guard) and each UTR is capped at --max-utr3 / --max-utr5 exonic bp from the
+- Run-on guard: the donor's exons are clipped at the first base, walking outward
+  from T's gene's CDS (3' and 5' side), that lies in ANY other gene's CDS (either
+  strand), whether that base falls in a donor exon or intron. This includes a neighbour whose CDS already overlaps the gene's CDS end
+  (then that side gets no UTR). Only CDS bases are obstacles, not gene spans: a gene
+  nested in a host intron extends its UTRs up to the host's CDS exons, and a host
+  is never clipped by a gene inside its own CDS span. Each UTR is then capped at --max-utr3 / --max-utr5 exonic bp from the
   CDS (attribute utr3_capped / utr5_capped = 1). Among several donors, those that
   overlap no other gene's CDS are preferred, then the longest transcript after
   clipping (ties: transcript id).
@@ -22,8 +26,11 @@ Rules
   gene becomes an extra transcript: coding with a BRAKER CDS that fits it
   (cds_source=braker_fit); else coding with a CDS projected from a BRAKER start and
   stop codon if both lie in S's exons, the spliced length is a multiple of 3 and
-  (with --genome) there is no internal stop (cds_source=projected); else a noncoding
-  isoform (transcript_biotype=noncoding_isoform). Identical structures are dropped.
+  (with --genome) there is no internal stop and, if the BRAKER CDS starts with ATG,
+  the projected CDS does too (cds_source=projected); else, if S is spliced, a
+  noncoding isoform (transcript_biotype=noncoding_isoform). Single-exon StringTie
+  fragments that hold no complete CDS are not kept as noncoding isoforms (they would
+  mask introns in elements.saf and extend gene spans). Identical structures are dropped.
 - 3'UTR inference for genes with no evidence is done by finalize_annotation.py, which
   knows the final gene set.
 """
@@ -35,7 +42,7 @@ import sys
 from collections import OrderedDict, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from annotlib import (STOPS, Genome, SpanIndex, Tx, cds_fits, clip_intervals, log,  # noqa: E402
+from annotlib import (STOPS, Genome, ObstacleIndex, Tx, cds_fits, clip_intervals, log,  # noqa: E402
                       merge_intervals, read_gtf, total_len, translate, write_tx_gtf)
 
 BIG = 1 << 62
@@ -112,6 +119,9 @@ def project_cds(s_exons, t, genome):
     prot = translate(seq)
     if seq[-3:] not in STOPS or "*" in prot[:-1]:
         return None
+    # an intact start codon is required whenever the parent BRAKER CDS has one
+    if genome.spliced(t.chrom, t.cds, t.strand)[:3] == "ATG" and seq[:3] != "ATG":
+        return None
     return cds
 
 
@@ -146,10 +156,10 @@ def main(argv=None):
         g["cds_union"] = merge_intervals([iv for t in g["txs"] for iv in t.cds], adjacent=False)
         g["cs"], g["ce"] = g["cds_union"][0][0], g["cds_union"][-1][1]
     cidx = CdsIndex(genes)
-    span = SpanIndex((g["chrom"], g["cs"], g["ce"], g["gid"]) for g in genes.values())
+    obst = ObstacleIndex((g["chrom"], s, e, g["gid"]) for g in genes.values() for s, e in g["cds_union"])
     for g in genes.values():
-        p = span.prev_end_before(g["chrom"], g["cs"], exclude=g["gid"])
-        n = span.next_start_after(g["chrom"], g["ce"], exclude=g["gid"])
+        p = obst.last_hit_before(g["chrom"], g["cs"], exclude=g["gid"])
+        n = obst.first_hit_after(g["chrom"], g["ce"], exclude=g["gid"])
         g["lo"] = (p + 1) if p is not None else 1
         g["hi"] = (n - 1) if n is not None else BIG
         g["donors"] = []
@@ -228,6 +238,9 @@ def main(argv=None):
                 attrs = {"isoform_source": "stringtie", "cds_source": src, "utr_donor": s.tid,
                          "utr5_capped": int(c5), "utr3_capped": int(c3)}
             else:
+                if len(s.exons) < 2:
+                    st["isoform_noncoding_single_exon_dropped"] += 1
+                    continue
                 ex = clip_intervals(s.exons, g["lo"], g["hi"])
                 cds = []
                 src = "noncoding"
@@ -251,10 +264,11 @@ def main(argv=None):
     os.replace(a.out + ".tmp", a.out)
     log("attach_utrs: " + ", ".join("%s=%d" % kv for kv in sorted(st.items())))
     if a.stats:
-        with open(a.stats, "w") as fh:
+        with open(a.stats + ".tmp", "w") as fh:
             fh.write("metric\tvalue\n")
             for kv in sorted(st.items()):
                 fh.write("%s\t%d\n" % kv)
+        os.replace(a.stats + ".tmp", a.stats)
 
 
 if __name__ == "__main__":

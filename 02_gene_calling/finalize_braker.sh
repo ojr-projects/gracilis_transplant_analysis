@@ -10,7 +10,8 @@
 #   5. results/annotation_summary.tsv (provisional vs final), results/*_stats.tsv
 #
 # Needs: provisional.sh (for stringtie/merged.gtf) and braker3.sh finished.
-# FORCE=1 rebuilds the final annotation directory even if it exists.
+# FORCE=1 rebuilds final_models.gtf and the final annotation directory even if they exist;
+# BUSCO re-runs whenever proteins.faa changed (busco_proteins.sh checks an input stamp).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/../00_setup/lib.sh"
@@ -30,13 +31,14 @@ mkdir -p "$RES"
 wait_env annot
 use_env annot
 
+F=""; [ "${FORCE:-0}" = 1 ] && F=--force
 if [ ! -s "$W/final_models.gtf" ] || [ "${FORCE:-0}" = 1 ]; then
   log "attach_utrs"
   python3 "$HERE/attach_utrs.py" --braker "$BRAKER_GTF" --stringtie "$ST_GTF" --genome "$GENOME_FA" \
     --out "$W/final_models.gtf" --stats "$RES/attach_utrs_stats.tsv" --max-utr3 5000 --max-utr5 5000
+  F=--force   # new models: never keep an annotation directory built from older ones
 fi
 
-F=""; [ "${FORCE:-0}" = 1 ] && F=--force
 python3 "$HERE/finalize_annotation.py" --gtf "$W/final_models.gtf" --genome "$GENOME_FA" \
   --outdir "$ANN/final" --prefix AgraG --source BRAKER3_StringTie --link-current $F
 cp "$ANN/final/stats.tsv" "$RES/final_stats.tsv"
@@ -88,10 +90,12 @@ for name in ("provisional", "final"):
         ("rep_cds_without_stop", num("rep_cds_no_stop")),
         ("busco", busco(name)),
     ]))
-with open(os.path.join(res, "annotation_summary.tsv"), "w") as fh:
+out = os.path.join(res, "annotation_summary.tsv")
+with open(out + ".tmp", "w") as fh:
     fh.write("metric\t" + "\t".join(n for n, _ in cols) + "\n")
     for i, (k, _) in enumerate(cols[0][1]):
         fh.write(k + "\t" + "\t".join(str(c[1][i][1]) for c in cols) + "\n")
+os.replace(out + ".tmp", out)
 print(open(os.path.join(res, "annotation_summary.tsv")).read())
 EOF
 log "02 final done: $ANN/final (current -> $(readlink "$ANN/current"))"

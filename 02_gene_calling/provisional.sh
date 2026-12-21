@@ -31,7 +31,12 @@ mkdir -p "$ST/lib" "$TD" "$ANN" "$RES" "$GRAC_WORK/logs"
 wait_env annot
 use_env annot
 [ -s "$GENOME_FA.fai" ] || samtools faidx "$GENOME_FA"
-log "versions: $(stringtie --version 2>&1 | head -1) stringtie; $(gffread --version 2>&1 | head -1) gffread; $((TransDecoder.LongOrfs --version 2>&1 || TransDecoder --version 2>&1) | grep -o 'v[0-9.]*' | head -1) TransDecoder"
+# TransDecoder <= 5 has TransDecoder.LongOrfs; >= 6 only the TransDecoder wrapper (prints e.g. 7.0.0)
+if command -v TransDecoder.LongOrfs > /dev/null; then TD_CMD=TransDecoder.LongOrfs; else TD_CMD=TransDecoder; fi
+TD_VER=$($TD_CMD --version 2>&1 | grep -m1 -o '[0-9][0-9]*\.[0-9.]*' || true)
+VERS="stringtie $(stringtie --version 2>&1 | head -1); gffread $(gffread --version 2>&1 | head -1); TransDecoder ${TD_VER:-unknown} ($TD_CMD)"
+log "versions: $VERS"
+printf '%s\n' "$VERS" | tr ';' '\n' | sed 's/^ //' > "$RES/provisional_versions.txt"
 
 # ---- 1. StringTie per library ---------------------------------------------------------
 mapfile -t LIBS < <(sheet_rows RNA library)
@@ -54,7 +59,9 @@ if [ ! -s "$ST/merged.gtf" ]; then
   log "stringtie --merge"
   # defaults kept for -F 1 (FPKM) / -T 1 (TPM); -f 0.05 and -m 200 as above; -c 2 ignores
   # transcripts with per-library coverage < 2 (one-off assemblies)
-  stringtie --merge -p "$THREADS" -m 200 -c 2 -f 0.05 -l MSTRG -o "$ST/merged.tmp.gtf" "$ST"/lib/*.gtf
+  # inputs from the sample sheet only (a stale GTF left in $ST/lib must not enter the merge)
+  MERGE_IN=(); for l in "${LIBS[@]}"; do MERGE_IN+=("$ST/lib/$l.gtf"); done
+  stringtie --merge -p "$THREADS" -m 200 -c 2 -f 0.05 -l MSTRG -o "$ST/merged.tmp.gtf" "${MERGE_IN[@]}"
   mv "$ST/merged.tmp.gtf" "$ST/merged.gtf"
 fi
 log "merged: $(awk -F'\t' '$3=="transcript"' "$ST/merged.gtf" | wc -l) transcripts"

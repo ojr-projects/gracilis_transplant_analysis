@@ -28,6 +28,6 @@ Re-analysis of the *Amynthas gracilis* Azores transplant experiment from raw rea
 
 `/mnt/c/Users/gAmEr/Documents/Spyder/gracilis` holds the old analysis, the error audit, the original RENOO code and the December isoform trial. See section 9 of the plan.
 
-## Open item
+## MeDIP labels (closed)
 
-MeDIP VM/MV library labels: NCBI and the thesis statistics table disagree. See section 3 of the plan. Do not resolve it by assumption.
+The MeDIP VM/MV label question is closed (2026-12-21): the NCBI labels are correct and are the only ones used. The genotype check that settled it is in section 3 of the plan.

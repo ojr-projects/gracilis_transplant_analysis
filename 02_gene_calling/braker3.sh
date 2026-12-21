@@ -3,6 +3,8 @@
 #
 #   bash 02_gene_calling/braker3.sh fetch   # protein evidence only (start this early: ~12 GB download)
 #   bash 02_gene_calling/braker3.sh         # fetch if needed, then run BRAKER3
+#   bash 02_gene_calling/braker3.sh verify  # only check the downloaded Ensembl proteomes against
+#                                           # Ensembl's md5sum.txt (exit 1 on mismatch); changes nothing
 #
 # Launch in tmux (BRAKER3 takes hours):
 #   tmux new -d -s braker 'bash ~/gracilis_transplant_analysis/02_gene_calling/braker3.sh 2>&1 | tee -a ~/work/logs/02_braker3.log'
@@ -10,7 +12,9 @@
 # Inputs:  $GRAC_DATA/genome/genome.sm.fa (soft-masked), $GRAC_WORK/01/merged.bam (STAR, XS tags)
 # Output:  $GRAC_WORK/02/braker/braker.gtf (+ braker.aa, braker.codingseq, braker.log)
 #
-# Re-launchable: downloads resume (curl -C -) and are checked; protein file built once.
+# Re-launchable: downloads resume (curl -C -) and are checked (Ensembl: md5 against the
+# directory's md5sum.txt, required unless ALLOW_NO_MD5=1; OrthoDB: gzip -t); protein file
+# built once.
 # BRAKER3 itself cannot resume a half-finished run, so if braker.gtf is missing and no
 # container is running, the old working dir is moved to braker.failed.<time> and the
 # run starts again. If braker.gtf exists the script does nothing.
@@ -50,26 +54,61 @@ fetch() {  # fetch <url> <dest>: resumable, with retries
   local url=$1 dest=$2
   [ -s "$dest" ] && [ ! -e "$dest.partial" ] && return 0
   touch "$dest.partial"
-  curl -fL --retry 10 --retry-delay 10 --retry-all-errors -C - -o "$dest" "$url"
+  if ! curl -fL --retry 10 --retry-delay 10 --retry-all-errors -C - -o "$dest" "$url"; then
+    # resuming a file that is already complete fails (HTTP 416): accept it if it is a valid
+    # gzip, otherwise start once more from scratch
+    if [ -s "$dest" ] && gzip -t "$dest" 2> /dev/null; then
+      log "resume of $(basename "$dest") failed but the file is complete"
+    else
+      log "resume of $(basename "$dest") failed; downloading again from scratch"
+      rm -f "$dest"
+      curl -fL --retry 10 --retry-delay 10 --retry-all-errors -o "$dest" "$url"
+    fi
+  fi
   rm -f "$dest.partial"
 }
 
-ensembl_md5() {  # check an Ensembl file against the md5sum.txt of its directory, if listed
-  local url=$1 f=$2 dir sums want got
-  dir=${url%/*}; sums=$(curl -fsL "$dir/md5sum.txt" || true)
-  want=$(awk -v n="$(basename "$f")" '$2 == n || $NF == n {print $1}' <<< "$sums" | head -1)
-  [ -z "$want" ] && { log "no md5 listed for $(basename "$f"); gzip test only"; gzip -t "$f"; return; }
+ensembl_md5() {  # ensembl_md5 <url> <file> [verify]: check against the md5sum.txt of the URL's dir
+  # The checksum file lists the REMOTE file name (basename of the URL), not our local name.
+  # Without 'verify' a mismatching file is deleted so a re-run fetches it again.
+  local url=$1 f=$2 mode=${3:-} dir n sums want got
+  dir=${url%/*}; n=$(basename "$url")
+  sums=$(curl -fsL --retry 5 "$dir/md5sum.txt" || true)
+  want=$(awk -v n="$n" '$2 == n || $NF == n {print $1}' <<< "$sums" | head -1)
+  if [ -z "$want" ]; then
+    [ "${ALLOW_NO_MD5:-0}" = 1 ] || die "no md5 for $n in $dir/md5sum.txt (set ALLOW_NO_MD5=1 to accept gzip -t only)"
+    log "no md5 listed for $n; ALLOW_NO_MD5=1: gzip test only"; gzip -t "$f"; return
+  fi
   got=$(md5sum "$f" | cut -d' ' -f1)
-  [ "$want" = "$got" ] || { rm -f "$f"; die "md5 mismatch for $f (deleted; re-run)"; }
+  if [ "$want" = "$got" ]; then
+    log "md5 OK: $(basename "$f") = $n ($got)"
+    return 0
+  fi
+  [ "$mode" = verify ] && die "md5 MISMATCH: $f (have $got, Ensembl lists $want for $n)"
+  rm -f "$f"; die "md5 mismatch for $f (deleted; re-run)"
 }
+
+if [ "$MODE" = verify ]; then
+  for pair in "$LRUB_URL|$P/Lrub.pep.fa.gz" "$LTER_URL|$P/Lter.pep.fa.gz"; do
+    [ -s "${pair#*|}" ] || die "missing ${pair#*|}"
+    ensembl_md5 "${pair%%|*}" "${pair#*|}" verify
+  done
+  [ -s "$P/proteins.fa" ] && log "proteins.fa: md5 $(md5sum "$P/proteins.fa" | cut -d' ' -f1), $(grep -c '^>' "$P/proteins.fa") sequences"
+  log "verify: Ensembl proteomes match Ensembl's checksums"
+  exit 0
+fi
 
 build_proteins() {
   [ -s "$P/proteins.fa" ] && return 0
   log "fetching protein evidence into $P"
   fetch "$LRUB_URL" "$P/Lrub.pep.fa.gz" & a=$!
   fetch "$LTER_URL" "$P/Lter.pep.fa.gz" & b=$!
+  # never leave the background downloads running if anything below fails
+  trap 'pkill -P $a 2> /dev/null; pkill -P $b 2> /dev/null; kill $a $b 2> /dev/null || true' EXIT
   fetch "$ODB_URL" "$P/odb12_Metazoa.fa.gz"
-  wait $a; wait $b
+  wait $a || die "download of $LRUB_URL failed"
+  wait $b || die "download of $LTER_URL failed"
+  trap - EXIT
   ensembl_md5 "$LRUB_URL" "$P/Lrub.pep.fa.gz"
   ensembl_md5 "$LTER_URL" "$P/Lter.pep.fa.gz"
   local Z=gzip; command -v pigz > /dev/null && Z=pigz
@@ -111,7 +150,10 @@ BAM="$(readlink -f "$GRAC_WORK/01/merged.bam")"
 [ -s "$SM" ] || die "missing $SM"
 [ -s "$BAM" ] || die "missing $GRAC_WORK/01/merged.bam"
 [ -s "$BAM.bai" ] || [ -s "${BAM%.bam}.bai" ] || log "warning: no index next to $BAM"
-[ -s "$W/in/genome.sm.fa" ] || { cp "$SM" "$W/in/genome.sm.tmp.fa"; mv "$W/in/genome.sm.tmp.fa" "$W/in/genome.sm.fa"; }
+# (re)copy the genome when missing or different from $SM (a replaced genome is picked up)
+if [ ! -s "$W/in/genome.sm.fa" ] || ! cmp -s "$SM" "$W/in/genome.sm.fa"; then
+  cp "$SM" "$W/in/genome.sm.tmp.fa"; mv "$W/in/genome.sm.tmp.fa" "$W/in/genome.sm.fa"
+fi
 
 if [ -e "$W/braker" ]; then
   old="$W/braker.failed.$(date +%Y%m%d_%H%M%S)"

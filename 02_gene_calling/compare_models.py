@@ -83,10 +83,11 @@ def main(argv=None):
         ("old_genes_split_into_several_new", split),
         ("new_genes_merging_several_old", merged),
     ]
-    with open(a.out, "w") as fh:
+    with open(a.out + ".tmp", "w") as fh:
         fh.write("metric\tvalue\n")
         for k, v in rows:
             fh.write("%s\t%s\n" % (k, v))
+    os.replace(a.out + ".tmp", a.out)
     for k, v in rows:
         print("%s\t%s" % (k, v))
 
