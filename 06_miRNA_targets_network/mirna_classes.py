@@ -6,8 +6,11 @@
                family was found), else 'novel'
   mean_cpm     mean over the libraries of counts per million, each library scaled by its total
                assigned miRNA reads (column sum of 07_miRNA_counts/results/mirna_counts.tsv)
-  expressed    1 if mean_cpm >= --min-cpm
-  working      1 if arm_type == mature and expressed: the expressed mature-arm working network
+  expressed    1 if mean_cpm >= --class-cpm (10): only the expression split of the class table
+               and figure (enrichment_by_class.py)
+  working      1 if arm_type == mature and mean_cpm >= --min-cpm: the working network. --min-cpm
+               is 0 by default (all mature arms, decided 2026-12-21: against the composition-
+               matched null the target excess follows the arm, not expression)
 
 Fails (exit 1, clear message) unless the counts table and the info table each cover exactly
 the miRNAs of mirnas.fa: a stale stage 07 (or 05) must never silently define the subset.
@@ -53,7 +56,10 @@ def mean_cpm(counts_path):
     return ids, {m: sum(v[j] / tot[j] * 1e6 for j in range(nlib)) / nlib for m, v in zip(ids, vals)}
 
 
-def classify(mirnas_fa, info_path, counts_path, min_cpm):
+def classify(mirnas_fa, info_path, counts_path, min_cpm, class_cpm=None):
+    """min_cpm: working-set threshold; class_cpm: expression split (default: min_cpm)."""
+    if class_cpm is None:
+        class_cpm = min_cpm
     want = {m for m, _ in seedlib.load_mirnas(mirnas_fa)}
     with open(info_path) as fh:
         info = list(csv.DictReader(fh, delimiter="\t"))
@@ -67,8 +73,8 @@ def classify(mirnas_fa, info_path, counts_path, min_cpm):
             raise SystemExit(f"[classes] {r['id']}: unexpected arm_type {arm!r}")
         cons = "novel" if r["family_source"] in ("NA", "") else "conserved"
         c = cpm[r["id"]]
-        e = int(c >= min_cpm)
-        out.append([r["id"], arm, cons, r["family"], round(c, 4), e, int(e and arm == "mature")])
+        e = int(c >= class_cpm)
+        out.append([r["id"], arm, cons, r["family"], round(c, 4), e, int(c >= min_cpm and arm == "mature")])
     return out
 
 
@@ -77,14 +83,15 @@ def main(argv=None):
     ap.add_argument("--mirnas", required=True)
     ap.add_argument("--info", required=True, help="05_miRNA_prediction/results/mirna_info.tsv")
     ap.add_argument("--counts", required=True, help="07_miRNA_counts/results/mirna_counts.tsv")
-    ap.add_argument("--min-cpm", type=float, default=10.0)
+    ap.add_argument("--min-cpm", type=float, default=0.0, help="working set: mature arms with mean CPM >= this")
+    ap.add_argument("--class-cpm", type=float, default=10.0, help="expression split of the class table/figure")
     ap.add_argument("--out", required=True, help="per-miRNA class table")
     ap.add_argument("--out-ids", required=True, help="working-network miRNA ids, one per line")
     a = ap.parse_args(argv)
     for p in (a.mirnas, a.info, a.counts):
         if not os.path.isfile(p) or os.path.getsize(p) == 0:
             raise SystemExit(f"[classes] missing input {p}")
-    rows = classify(a.mirnas, a.info, a.counts, a.min_cpm)
+    rows = classify(a.mirnas, a.info, a.counts, a.min_cpm, a.class_cpm)
     with open(a.out + ".tmp", "w") as fh:
         fh.write("\t".join(COLS) + "\n")
         for r in rows:
@@ -93,8 +100,8 @@ def main(argv=None):
     with open(a.out_ids + ".tmp", "w") as fh:
         fh.write("".join(r[0] + "\n" for r in rows if r[6]))
     os.replace(a.out_ids + ".tmp", a.out_ids)
-    print(f"[classes] {len(rows)} miRNAs; mean CPM >= {a.min_cpm:g}: {sum(r[5] for r in rows)}; "
-          f"working (mature, expressed): {sum(r[6] for r in rows)}", file=sys.stderr)
+    print(f"[classes] {len(rows)} miRNAs; mean CPM >= {a.class_cpm:g}: {sum(r[5] for r in rows)}; "
+          f"working (mature, mean CPM >= {a.min_cpm:g}): {sum(r[6] for r in rows)}", file=sys.stderr)
 
 
 if __name__ == "__main__":

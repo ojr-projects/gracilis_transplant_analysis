@@ -18,13 +18,15 @@
 #          results/inputs.tsv records the tag, paths and full checksums of this run.
 # Env    : INCLUDE_6MER (0), THREADS (48), MIRANDA_SC (140), MIRANDA_EN (-15), MIRANDA_EXTRA (""),
 #          NULL_N (100), NULL_METHOD (seedperm | dinuc), SKIP_MIRANDA (0), REGISTER_TOL (1),
-#          PRIMARY_RULE (8mer), MIN_CPM (10: working network = mature arms with mean CPM >= MIN_CPM)
+#          PRIMARY_RULE (8mer), MIN_CPM (0: working network = mature arms with mean CPM >= MIN_CPM,
+#          0 = all mature arms), CLASS_CPM (10: expression split of the class table and figure only)
 set -euo pipefail
 source "$(dirname "$0")/../00_setup/lib.sh"
 THREADS=${THREADS:-48}
 NULL_N=${NULL_N:-100}
 NULL_METHOD=${NULL_METHOD:-seedperm}
-MIN_CPM=${MIN_CPM:-10}
+MIN_CPM=${MIN_CPM:-0}
+CLASS_CPM=${CLASS_CPM:-10}
 INCLUDE_6MER=${INCLUDE_6MER:-0}
 export THREADS
 
@@ -65,7 +67,7 @@ echo "[06] annotation: $(readlink -f "$ANNOT") (tag $TAG); work dir $W" | tee "$
 # 0. miRNA classes and the working-network set (fails unless 05 info and 07 counts cover
 #    exactly the miRNAs of mirnas.fa)
 "${PY[@]}" "$HERE/mirna_classes.py" --mirnas "$MIR" --info "$MIR_INFO" --counts "$MIR_COUNTS" \
-    --min-cpm "$MIN_CPM" --out "$RES/mirna_classes.tsv" --out-ids "$W/working_mirnas.txt" 2>&1 | tee -a "$LOGF"
+    --min-cpm "$MIN_CPM" --class-cpm "$CLASS_CPM" --out "$RES/mirna_classes.tsv" --out-ids "$W/working_mirnas.txt" 2>&1 | tee -a "$LOGF"
 [[ -s $RES/mirna_classes.tsv && -s $W/working_mirnas.txt ]] || die "mirna_classes.py failed (see above)"
 WORK_MD5=$(md5 "$W/working_mirnas.txt")
 
@@ -142,7 +144,7 @@ cp "$NULLD/by_rule_working.tsv" "$RES/null_shuffled_seed_by_rule_working.tsv"
 wait_env annot
 mrun annot python3 "$HERE/enrichment_by_class.py" --counts "$RES/null_shuffled_seed_counts.tsv" \
     --controls "$RES/null_shuffled_seed_controls.tsv.gz" --classes "$RES/mirna_classes.tsv" \
-    --n "$NULL_N" --min-cpm "$MIN_CPM" --out "$RES/network_enrichment_by_class.tsv" \
+    --n "$NULL_N" --min-cpm "$MIN_CPM" --class-cpm "$CLASS_CPM" --out "$RES/network_enrichment_by_class.tsv" \
     --plot "$RES/network_enrichment_by_class" 2>&1 | tee -a "$LOGF"
 [[ -s $RES/network_enrichment_by_class.png ]] || die "enrichment_by_class.py failed"
 [[ -n $OTHER_MD5 && -s $SITES_OTHER ]] && cp "$SITES_OTHER" "$RES/sites_other_regions.tsv.gz"
@@ -165,6 +167,7 @@ mrun annot python3 "$HERE/enrichment_by_class.py" --counts "$RES/null_shuffled_s
   printf 'mirna_info_md5\t%s\n' "$(md5 "$MIR_INFO")"
   printf 'mirna_counts_md5\t%s\n' "$(md5 "$MIR_COUNTS")"
   printf 'working_min_cpm\t%s\n' "$MIN_CPM"
+  printf 'class_cpm\t%s\n' "$CLASS_CPM"
   printf 'working_n_mirnas\t%s\n' "$(grep -c . "$W/working_mirnas.txt")"
   printf 'working_mirnas_md5\t%s\n' "$WORK_MD5"
   printf 'primary_rule\t%s\n' "${PRIMARY_RULE:-8mer}"

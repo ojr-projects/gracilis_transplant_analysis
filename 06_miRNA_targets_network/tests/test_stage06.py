@@ -425,6 +425,12 @@ class Classes(unittest.TestCase):
             mirna_classes.main(["--mirnas", f"{d}/m.fa", "--info", f"{d}/info.tsv", "--counts", f"{d}/counts.tsv",
                                 "--min-cpm", "200000", "--out", f"{d}/cls.tsv", "--out-ids", f"{d}/ids.txt"])
             self.assertEqual(open(f"{d}/ids.txt").read(), "a\n")
+            # working threshold and class split are separate: defaults are all mature arms, split at 10
+            mirna_classes.main(["--mirnas", f"{d}/m.fa", "--info", f"{d}/info.tsv", "--counts", f"{d}/counts.tsv",
+                                "--out", f"{d}/cls0.tsv", "--out-ids", f"{d}/ids0.txt"])
+            self.assertEqual(open(f"{d}/ids0.txt").read(), "a\nc\n")   # c: mature, CPM 0, not 'expressed'
+            got = {l.split("\t")[0]: l.rstrip("\n").split("\t")[5:7] for l in open(f"{d}/cls0.tsv").readlines()[1:]}
+            self.assertEqual(got, {"a": ["1", "1"], "b": ["1", "0"], "c": ["0", "1"]})
 
     def test_fail_on_mismatched_counts(self):
         for ids in (["a", "b"], ["a", "b", "c", "zz"], ["a", "b", "b", "c"]):
@@ -513,6 +519,13 @@ class ClassTable(unittest.TestCase):
         self.assertEqual(R["mature, novel, CPM ≥ 10"]["n_mirnas"], 0)
         self.assertEqual(R["mature, novel, CPM ≥ 10"]["ratio"], "NA")
         self.assertEqual(len(rows), 11)
+        # working threshold 0: labels say all mature arms; class split stays at class_cpm
+        R0 = {r[1]: dict(zip(enrichment_by_class.COLS, r))
+              for r in enrichment_by_class.class_table(counts, controls, classes, 4, 0, 10)}
+        self.assertEqual(R0["working: all mature arms"]["edges"], 40)
+        self.assertEqual(R0["rest: star arms"]["edges"], 60)
+        self.assertIn("mature, conserved, CPM ≥ 10", R0)
+        self.assertEqual((R0["all miRNAs"]["min_cpm"], R0["all miRNAs"]["class_cpm"]), (0, 10))
         self.assertEqual({r[16] for r in rows}, {"seedperm"})
 
 

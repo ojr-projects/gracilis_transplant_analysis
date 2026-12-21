@@ -26,7 +26,7 @@ CONS = ("conserved", "novel")
 EXPR = ("expressed", "low")
 COLS = ["group", "class", "arm_type", "conservation", "expression", "n_mirnas", "n_mirnas_with_controls",
         "edges", "edge_share", "null_edges_mean", "null_edges_sd", "ratio", "ratio_lo95", "ratio_hi95",
-        "n_p05", "share_p05", "null_method", "min_cpm"]
+        "n_p05", "share_p05", "null_method", "min_cpm", "class_cpm"]
 
 
 def _tsv(path):
@@ -45,9 +45,11 @@ def _pct(xs, q):
     return xs[lo] + (xs[hi] - xs[lo]) * (i - lo)
 
 
-def class_table(counts, controls, classes, n_networks, min_cpm):
+def class_table(counts, controls, classes, n_networks, min_cpm, class_cpm=None):
     """counts: per-miRNA null rows (dicts, 'ALL' ignored); controls: long control rows;
     classes: mirna_classes.py rows. Returns rows of COLS."""
+    if class_cpm is None:
+        class_cpm = min_cpm
     per = {r["mirna"]: r for r in counts if r["mirna"] != "ALL"}
     cls = {r["mirna"]: r for r in classes}
     if set(per) != set(cls):
@@ -74,10 +76,10 @@ def class_table(counts, controls, classes, n_networks, min_cpm):
                 rnd(real_all / total_edges if total_edges else None), rnd(mean, 2),
                 rnd(statistics.stdev(null_k) if len(null_k) > 1 else None, 2),
                 rnd(real / mean if mean else None), rnd(_pct(rk, 0.025)), rnd(_pct(rk, 0.975)),
-                p05, rnd(p05 / len(members) if members else None), method, min_cpm]
+                p05, rnd(p05 / len(members) if members else None), method, min_cpm, class_cpm]
 
     def lab_e(e):
-        return f"CPM ≥ {min_cpm:g}" if e == "expressed" else f"CPM < {min_cpm:g}"
+        return f"CPM ≥ {class_cpm:g}" if e == "expressed" else f"CPM < {class_cpm:g}"
 
     out = []
     for arm in ARMS:
@@ -88,8 +90,13 @@ def class_table(counts, controls, classes, n_networks, min_cpm):
                 out.append(row("class", f"{arm}, {c}, {lab_e(e)}", arm, c, e, mem))
     work = [m for m, r in cls.items() if r["working"] == "1"]
     rest = [m for m, r in cls.items() if r["working"] != "1"]
-    out.append(row("aggregate", f"working: mature, {lab_e('expressed')}", "mature", "all", "expressed", work))
-    out.append(row("aggregate", "rest: star arms or low expression", "all", "all", "all", rest))
+    # the working set is mature arms with mean CPM >= min_cpm (min_cpm 0 = all mature arms)
+    if min_cpm > 0:
+        out.append(row("aggregate", f"working: mature, CPM ≥ {min_cpm:g}", "mature", "all", "expressed", work))
+        out.append(row("aggregate", f"rest: star arms or CPM < {min_cpm:g}", "all", "all", "all", rest))
+    else:
+        out.append(row("aggregate", "working: all mature arms", "mature", "all", "all", work))
+        out.append(row("aggregate", "rest: star arms", "star", "all", "all", rest))
     out.append(row("aggregate", "all miRNAs", "all", "all", "all", list(cls)))
     return out
 
@@ -163,11 +170,12 @@ def main(argv=None):
     ap.add_argument("--controls", required=True, help="null_shuffled_seed_controls.tsv.gz")
     ap.add_argument("--classes", required=True, help="mirna_classes.tsv")
     ap.add_argument("--n", type=int, default=100, help="null networks (= NULL_N)")
-    ap.add_argument("--min-cpm", type=float, default=10.0, help="for labels; must match mirna_classes.py")
+    ap.add_argument("--min-cpm", type=float, default=0.0, help="working-set threshold, for labels; as mirna_classes.py")
+    ap.add_argument("--class-cpm", type=float, default=10.0, help="expression split, for labels; as mirna_classes.py")
     ap.add_argument("--out", required=True)
     ap.add_argument("--plot", help="output prefix for .png and .pdf (needs matplotlib)")
     a = ap.parse_args(argv)
-    rows = class_table(_tsv(a.counts), _tsv(a.controls), _tsv(a.classes), a.n, a.min_cpm)
+    rows = class_table(_tsv(a.counts), _tsv(a.controls), _tsv(a.classes), a.n, a.min_cpm, a.class_cpm)
     with open(a.out + ".tmp", "w") as fh:
         fh.write("\t".join(COLS) + "\n")
         for r in rows:

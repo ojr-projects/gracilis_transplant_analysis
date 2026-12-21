@@ -1,8 +1,17 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation** (Change after response - 2026-12-21, null method and working network; last confirmation: round 3)
+**Status: changed after ALL CLEAR, awaiting re-confirmation** (Change after response - 2026-12-21, two entries: null method, working network, then working network widened to all mature arms; last confirmation: round 3)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21 (working network widened to all mature arms)
+
+This entry follows the one below on the same day; that entry's working-network numbers (250 miRNAs, 140,059 edges, 1.214) describe the earlier default and are superseded here. Nothing else in it changes.
+
+| Item | What changed, where | Why | Effect on results |
+|---|---|---|---|
+| Working-set threshold separated from the figure's expression split; default working set is all mature arms | `mirna_classes.py`: `--min-cpm` now sets only the working set (mature and mean CPM ≥ it; default 0), new `--class-cpm` (default 10) sets the `expressed` column used for the class split; `classify(..., min_cpm, class_cpm=None)`. `enrichment_by_class.py`: `--class-cpm`, new last column `class_cpm`; class labels use the class split; aggregate rows are "working: all mature arms" / "rest: star arms" when `min_cpm` is 0 (otherwise "working: mature, CPM ≥ x" / "rest: star arms or CPM < x"). `run.sh`: `MIN_CPM` default 0, new `CLASS_CPM` (10), both passed on; `inputs.tsv` gains `class_cpm`. README, `docs/INTERFACES.md`, `docs/WORK_PLAN.md` updated. | Oliver's decision of 2026-12-21 after seeing the class figure: against the composition-matched null the excess follows the arm, not expression (mature arms 1.13–1.30 in every expression class), so an expression cut-off discards more than half the mature arms for almost no gain (1.21 at CPM ≥ 10 against 1.19 for all mature arms). | Working network: 591 miRNAs, 330,631 edges (63% of the primary network), 21,038 genes, 147,145 edges with miRanda support; real/null 1.187 (95% range over null networks 1.149–1.235; null 278,664 ± 5,647 edges, 21,451 genes); 53 of 591 miRNAs (9.0%) at p < 0.05. Rest (379 star arms): 194,662 edges, 1.078 (1.031–1.131). `mirna_classes.tsv`: `working` column changes, others identical. Class rows of the figure are unchanged; only the working and rest aggregate rows change. Primary and full edge tables, the per-miRNA null and the control table are unchanged (identical content). |
+| Tests | `tests/test_stage06.py`: defaults give all mature arms with the split at 10 (a mature arm with CPM 0 is in the working set and not `expressed`); class table with working threshold 0 has the new aggregate labels and records both thresholds. 30/30 pass. | Cover the separated thresholds. | None. |
 
 ## Change after response — 2026-12-21 (composition-matched null; expressed mature-arm network; class figure)
 
