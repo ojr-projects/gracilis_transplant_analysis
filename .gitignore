@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project: never commit source data, keys, or bulk outputs
+source_data/
+*.pem
+*.key
+*.local.env
