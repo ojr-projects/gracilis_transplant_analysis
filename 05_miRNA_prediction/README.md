@@ -25,9 +25,8 @@ Env `mirna` (miRDeep2, bowtie 1, ViennaRNA, randfold). The Python is standard li
 5. **Curation** (`curate.py`). The steps run in this order, and the count after each one goes into `curation_summary.tsv`:
    - drop loci with miRDeep2's own rfam alert (in practice never set: make_html.pl alerts only when ≥ 2 of mature/loop/star hit rRNA/tRNA, see `rfam_check.py`);
    - with `--rfam-hits` (from `rfam_check.py`): drop loci whose precursor, mature or star matches rRNA/tRNA/snRNA/snoRNA in Rfam (bowtie, ≤ 1 mismatch, sense strand); loop-only hits are flagged in the `rfam_check` column; hits to Rfam miRNA families never drop (`--rfam-policy flag` only annotates). Every hit and the action taken go to `rfam_hits.tsv`;
-   - drop loci where randfold is reported `no`;
-   - keep loci with score ≥ 4 (`--min-score`);
-   - also keep loci with score ≥ 1 (`--rescue-min-score`) when the mature has a conserved family match. A match needs an identical seed (nt 2-8) and ≥ 0.75 identity over the 5′-anchored overlap with a reference. Reference tiers are tried in order: MirGeneDB annelid, then MirGeneDB all, then miRBase metazoa.
+   - keep loci with score ≥ 4 (`--min-score`), whatever randfold reports (changed 2026-12-21, see below);
+   - also keep loci with score ≥ 1 (`--rescue-min-score`) when the mature has a conserved family match and randfold is not reported `no` (`--randfold-scope rescue`, the default; `all` applies randfold to every locus, `none` to no locus). A match needs an identical seed (nt 2-8) and ≥ 0.75 identity over the 5′-anchored overlap with a reference. Reference tiers are tried in order: MirGeneDB annelid, then MirGeneDB all, then miRBase metazoa.
 
    Loci with an identical mature sequence collapse into one miRNA, and all their loci are listed.
    `--genome` is required (`--no-genome` only for test runs): it verifies miRDeep2's coordinate base (abort if undecidable) and adds `--flank` (10) genomic nt to each end of every precursor (clipped at scaffold ends, reverse-complemented on the minus strand; the interior is checked against miRDeep2's consensus precursor). Without the flanks, stage 07's isomiR window (5′ ±2, 3′ ±5) could not reach past the consensus ends, where 992 of 993 arms sit. miRDeep2's estimated true-positive rate and signal-to-noise at the chosen cutoff are copied from its score table.
@@ -83,6 +82,12 @@ micromamba run -n mirna python3 rfam_check.py --result-csv $GRAC_WORK/05/split/r
     --out $GRAC_WORK/05/rfam/rfam_hits.candidates.tsv
 ```
 maps precursor, mature, star and loop (> 15 nt) of every candidate with make_html.pl's bowtie options and classes each hit (rRNA, tRNA, snRNA, snoRNA, miRNA, other) from the Rfam family name; pass the output to `curate.py --rfam-hits`. `Rfam_for_miRDeep.fa` holds only rRNA and tRNA entries.
+
+## Reads that stay unassigned
+
+About 47% of small-RNA reads are not assigned to a curated miRNA (stage 07). The top 100 unassigned sequences were checked on 2026-12-21 (genome, Rfam, miRDeep2 candidates, MirGeneDB/miRBase). They are rRNA and tRNA fragments, 26–30 nt single-locus sequences with no hairpin candidate, and 24 sequences (2.41 M reads) that are not in the genome assembly at ≤ 1 mismatch. The last group includes the most abundant unassigned sequence (`GTGAGCAAACTCTGAGGTGAGT`, Mir-87-like) and Bantam-like and Mir-190-like sequences. They are present at similar levels in all 12 libraries but have no locus, so they cannot be called or counted here. Their origin is not established.
+
+The same check showed that requiring a significant randfold result removed 61 loci at score ≥ 4, most of them conserved. That requirement now applies only to conserved-rescue loci (`CODE_AUDIT.md`, 2026-12-21).
 
 ## Tests
 

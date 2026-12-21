@@ -92,7 +92,7 @@ class Flanks(unittest.TestCase):
 
 
 def args(**kw):
-    a = dict(keep_rfam=False, require_randfold=True, min_score=4.0, rescue_min_score=1.0, min_identity=0.75,
+    a = dict(keep_rfam=False, randfold_scope="all", min_score=4.0, rescue_min_score=1.0, min_identity=0.75,
              min_star_reads=5, min_star_len=18, flank=10, rfam_policy="drop")
     a.update(kw)
     return types.SimpleNamespace(**a)

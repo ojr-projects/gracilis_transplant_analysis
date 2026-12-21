@@ -1,8 +1,23 @@
 # Code Audit: 05_miRNA_prediction
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
+**Status: changed after ALL CLEAR, awaiting re-confirmation** (Change after response - 2026-12-21, randfold scope; last confirmation: round 2)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21 (randfold no longer required at score ≥ 4)
+
+| Item | What changed, where | Why | Effect on results |
+|---|---|---|---|
+| randfold requirement limited to conserved-rescue loci | `curate.py`: new `--randfold-scope {rescue,all,none}`, default `rescue`. Loci at score ≥ `--min-score` are kept whatever randfold reports; a conserved-rescue locus (score ≥ 1 with a family match) is still refused when randfold is `no`. `all` is the earlier rule; `--no-require-randfold` is kept and equals `none`. Summary gains `conserved_rescue_refused_randfold_no` and `selected_loci_randfold_no`; `after_randfold_filter` is still written (equal to the previous step unless scope is `all`); the `params` line records `randfold_scope`. `run.sh` passes `RANDFOLD_SCOPE` (default `rescue`). Module docstring and README step 5 updated. | Oliver's decision of 2026-12-21, after the top unassigned small-RNA sequences were traced (below). The miRDeep2 score already includes the randfold term, and the true-positive estimate reported for score 4 (725 loci, 85%) is over all reported loci, so the extra filter counted randfold twice. It removed 61 loci at score ≥ 4, 49 of them with a conserved seed (among them loci of Mir-10, Mir-279, Mir-1996, Bantam, Mir-1175, Mir-34, Mir-22), several with hundreds of thousands of reads and star reads. | Stage 05 re-curated from the same unsplit miRDeep2 run (miRDeep2 itself not re-run): 970 miRNAs (591 mature + 379 star), was 876. Selected loci 732 (724 by score, 8 rescued, 2 rescues refused for randfold), 61 of them randfold `no`. All 876 earlier sequences are kept; 94 are added (51 mature, 43 star; 23 with a conserved family name). **436 of the 876 earlier sequences have a new ID**, because P-numbers and N-numbers are assigned by rank within the enlarged set; compare sets by sequence, not by ID. |
+| Tests | `tests/test_curate.py`: the shared helper runs the existing cases with `--randfold-scope all` (they test the earlier rule's counts); new `test_randfold_scope_rescue_is_default` checks all three scopes and the two new summary rows. `tests/test_audit_fixes.py`: argument stub uses `randfold_scope`. 23/23 pass. | Cover the new default and keep the earlier cases meaningful. | None. |
+
+**Effect downstream (no code change in stages 06, 07, 11; results regenerated on the provisional annotation):**
+
+- Stage 07: assigned reads 44,129,413 of 83,607,452 (52.78%; was 43,610,510, 52.16%); ambiguous 296,846 (was 265,341). The 94 added miRNAs take 2,946,087 reads, of which about 2.43 M were previously counted, at one mismatch, on a paralogue already in the set. 16 of the 876 earlier miRNAs change count, 9 by more than 10%; the large ones are the second Mir-2685 locus of the earlier set (3p 1,941,648 → 129,845; 5p 69,452 → 18,541), one Mir-10 5p (587,067 → 64,497) and Bantam-P2-3p (602,251 → 562,547). Those reads now go to the exact-match miRNA.
+- Stage 06: 970 miRNAs; full table 2,682,550 edges (real/null 1.035); primary 8mer network 525,293 edges, 21,750 genes, real/null 1.077 (was 476,833; 21,642; 1.08).
+- Stage 11 miRNA contrasts (904 tested, was 814), FDR < 0.05: SvC 0 (0), OvO 20 (19), DvD 138 (123), VMvVV 65 (57), MVvMM 52 (42); subset fits 34 (30) and 69 (63). RNA and MeDIP results are unchanged.
+
+**What the unassigned-sequence check found (top 100 pooled unassigned sequences of the 876-miRNA run, 7.06 M reads):** (1) matures of loci removed by the randfold filter, fixed here; (2) 24 sequences, 2.41 M reads, that do not align to the genome with ≤ 1 mismatch and align only with 2–3 internal mismatches, including the most abundant one (GTGAGCAAACTCTGAGGTGAGT, 822,632 reads, Mir-87-like), a Bantam-like and a Mir-190-like sequence; all are present at similar levels in the 12 libraries; they have no locus, so miRDeep2 cannot call them and they stay uncounted (origin not established: paralogues missing from the assembly is the likeliest, a constantly present second organism is not excluded); (3) rRNA and tRNA fragments; (4) 26–30 nt single-locus sequences with no hairpin candidate. Items 2–4 are unchanged by this entry.
 
 ## Confirmation - 2026-12-21 - round 2
 

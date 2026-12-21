@@ -1,6 +1,6 @@
 rule	description	edges	mirnas	genes	null_edges_mean	null_edges_sd	null_mirnas_mean	null_genes_mean	null_networks	edges_signal_to_background	genes_signal_to_background
-all_canonical	default: >=1 canonical 3'UTR site	2436225	876	22377	2346504.23	42469.265	876	22416.34	100	1.038	0.998
-8mer	>=1 8mer site	476833	876	21642	441431.37	11428.043	876	21912.72	100	1.08	0.988
-ge2_sites	>=2 canonical sites	478388	876	18797	448640.72	17712.378	876	19657.55	100	1.066	0.956
-miranda_supported	>=1 site with a seed-register miRanda hit	611122	876	21758	NA	NA	NA	NA	NA	NA	NA
-evidence_utr	3'UTR from transcript evidence (not an inferred window)	2396732	876	21413	2307059.83	41849.368	876	21449.29	100	1.039	0.998
+all_canonical	default: >=1 canonical 3'UTR site	2682550	970	22389	2592571.17	42827.596	970	22425.25	100	1.035	0.998
+8mer	>=1 8mer site	525293	970	21750	487602.81	11175.538	970	21975.18	100	1.077	0.99
+ge2_sites	>=2 canonical sites	526299	970	19032	496335.13	18886.501	970	19856.68	100	1.06	0.958
+miranda_supported	>=1 site with a seed-register miRanda hit	676257	970	21840	NA	NA	NA	NA	NA	NA	NA
+evidence_utr	3'UTR from transcript evidence (not an inferred window)	2638789	970	21424	2548895.91	42204.615	970	21457.56	100	1.035	0.998

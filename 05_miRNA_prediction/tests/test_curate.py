@@ -120,7 +120,10 @@ class Curate(unittest.TestCase):
     def run_curate(self, d, zero=False, extra=()):
         g, csv = self.build(d, zero)
         out = f"{d}/out"
-        curate.main(["--result-csv", csv, "--genome", g, "--outdir", out] + refs(d) + list(extra))
+        extra = list(extra)
+        if not any(x in ("--randfold-scope", "--no-require-randfold") for x in extra):
+            extra += ["--randfold-scope", "all"]   # the older rule; the default scope has its own test
+        curate.main(["--result-csv", csv, "--genome", g, "--outdir", out] + refs(d) + extra)
         return out, load_info(out)
 
     def test_selection_and_names(self):
@@ -188,6 +191,26 @@ class Curate(unittest.TestCase):
                 # N1 mature mapped in both of its loci and in N2's precursor (as N2's star)
                 self.assertEqual(sorted(p for m, p, _, _ in rows if m == "Agra-miR-N1-5p"),
                                  ["Agra-miR-N1.L1", "Agra-miR-N1.L2", "Agra-miR-N2.L1"])
+
+    def test_randfold_scope_rescue_is_default(self):
+        # default: randfold 'no' is kept at score >= min-score, refused for conserved rescue
+        with tempfile.TemporaryDirectory() as d:
+            s = Synthetic(d, False)
+            s.add("c1_1", 8.0, LET7, curate.revcomp(LET7)[2:22], randfold="no")            # score: kept
+            s.add("c1_2", 2.0, MIR1, curate.revcomp(MIR1)[2:22], mature_5p=False, randfold="no")  # rescue: out
+            s.add("c1_3", 2.0, MIR2A, rnd(21), mature_5p=False, randfold="yes")            # rescue: kept
+            g, csv = s.write()
+            for scope, want in ((None, ["Let-7", "Mir-2"]), ("all", ["Mir-2"]), ("none", ["Let-7", "Mir-1", "Mir-2"])):
+                out = f"{d}/out_{scope}"
+                curate.main(["--result-csv", csv, "--genome", g, "--outdir", out] + refs(d)
+                            + (["--randfold-scope", scope] if scope else []))
+                fams = sorted({r["family"] for r in load_info(out).values()})
+                self.assertEqual(fams, want, scope)
+                summ = dict(l.rstrip("\n").split("\t") for l in open(f"{out}/curation_summary.tsv"))
+                if scope is None:
+                    self.assertEqual(summ["conserved_rescue_refused_randfold_no"], "1")
+                    self.assertEqual(summ["selected_loci_randfold_no"], "1")
+                    self.assertIn("randfold_scope=rescue", summ["params"])
 
     def test_thresholds(self):
         with tempfile.TemporaryDirectory() as d:

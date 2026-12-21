@@ -3,17 +3,19 @@ candidates_total	1145
 after_rfam_filter	1145
 rfam_check_candidates_with_hits	19
 after_rfam_check	1137
-after_randfold_filter	983
-score_ge_4	663
+after_randfold_filter	1137
+score_ge_4	724
 conserved_rescue_score_ge_1	8
-selected_loci	671
-unique_mature_groups	540
-conserved_groups	255
-novel_groups	285
-emitted_mature_arms	540
-emitted_star_arms	336
-emitted_star_arms_additional_sequences	53
-final_mirnas	876
+conserved_rescue_refused_randfold_no	2
+selected_loci_randfold_no	61
+selected_loci	732
+unique_mature_groups	591
+conserved_groups	264
+novel_groups	327
+emitted_mature_arms	591
+emitted_star_arms	379
+emitted_star_arms_additional_sequences	59
+final_mirnas	970
 precursor_flank_nt	10
 precursors_flank_clipped_at_scaffold_end	0
 precursor_coordinate_base	verified_0based
@@ -22,4 +24,4 @@ mirdeep2_novel_reported_source	survey
 mirdeep2_est_true_positives_at_score_4	617 +/- 11 (85 +/- 1%)
 mirdeep2_est_true_positive_percent_at_score_4	85
 mirdeep2_signal_to_noise_at_score_4	6.7
-params	min_score=4;rescue_min_score=1;min_identity=0.75;min_star_reads=5;min_star_len=18;require_randfold=True;keep_rfam=False;flank=10;rfam_hits=yes;rfam_policy=drop
+params	min_score=4;rescue_min_score=1;min_identity=0.75;min_star_reads=5;min_star_len=18;randfold_scope=rescue;keep_rfam=False;flank=10;rfam_hits=yes;rfam_policy=drop

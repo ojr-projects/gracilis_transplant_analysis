@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Stage 05 end to end: references -> miRDeep2 -> Rfam check -> curation -> results/.
 # Env: SOURCE (unsplit | split), THREADS (32), MIN_SCORE (4), RESCUE_MIN_SCORE (1), MIN_IDENTITY (0.75),
-#      MIN_STAR_READS (5), FLANK (10), RFAM_POLICY (drop), plus those of run_mirdeep2.sh.
+#      MIN_STAR_READS (5), FLANK (10), RFAM_POLICY (drop), RANDFOLD_SCOPE (rescue | all | none),
+#      plus those of run_mirdeep2.sh.
 set -euo pipefail
 GRAC_REPO=${GRAC_REPO:-$HOME/gracilis_transplant_analysis}
 GRAC_DATA=${GRAC_DATA:-$HOME/data}
@@ -53,6 +54,7 @@ RF=$W/rfam/rfam_hits.candidates.$SOURCE.tsv
   --flank "${FLANK:-10}" --rfam-hits "$RF" --rfam-policy "${RFAM_POLICY:-drop}" \
   --min-score "${MIN_SCORE:-4}" --rescue-min-score "${RESCUE_MIN_SCORE:-1}" \
   --min-identity "${MIN_IDENTITY:-0.75}" --min-star-reads "${MIN_STAR_READS:-5}" \
+  --randfold-scope "${RANDFOLD_SCOPE:-rescue}" \
   --outdir "$RES" > "$RES/curate.log.tmp" 2>&1 || { cat "$RES/curate.log.tmp" >&2; exit 1; }
 mv "$RES/curate.log.tmp" "$RES/curate.log"; cat "$RES/curate.log"
 echo "$SOURCE" > "$RES/mirdeep2_source.txt"

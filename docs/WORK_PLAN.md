@@ -215,6 +215,7 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 8. miRNA network: primary edge rule is at least one 8mer site (2026-12-21).
 9. miRNA prediction: the unsplit miRDeep2 run is the final one (2026-12-21). The split-by-scaffold run is a fast provisional route only: a read is counted at a paralogous precursor when its better-matching precursor sits in another chunk, which over-supports paralogues (31% more read-to-precursor alignments; scores higher at 233 of 1,054 matched loci, lower at 23).
 10. Contrasts 4–5 come from a joint 12-library fit, with the subset fit alongside.
+11. miRNA curation: randfold is required only for conserved-rescue loci, not for loci at miRDeep2 score ≥ 4 (2026-12-21). The score already includes randfold, and the extra filter removed 61 loci, most of them conserved. The set is 970 miRNAs.
 
 ## 9. Sources for this plan
 

@@ -5,10 +5,17 @@ Selection (per precursor locus, in this order; counts of each step go to the sum
   1. rfam alert must be '-' (miRDeep2's own; see rfam_check.py)   [--keep-rfam to skip]
      with --rfam-hits (rfam_check.py): precursor/mature/star hit to rRNA/tRNA/snRNA/snoRNA
      -> dropped (--rfam-policy drop) or flagged; loop-only hits flagged; miRNA families kept
-  2. randfold 'yes' where reported ('-'/empty = not run = pass)   [--no-require-randfold]
-  3. miRDeep2 score >= --min-score (4)                            -> selection 'score'
+  2. miRDeep2 score >= --min-score (4)                            -> selection 'score'
      or score >= --rescue-min-score (1) AND the mature arm has a conserved family match
                                                                   -> 'conserved_rescue'
+  3. randfold, --randfold-scope (reported 'no' fails; '-'/empty = not run = pass):
+       rescue (default)  required only for 'conserved_rescue' loci. Loci at score >= --min-score
+                         are kept whatever randfold says: the miRDeep2 score already carries the
+                         randfold term, and its true-positive estimate at the cut-off is over all
+                         reported loci. Requiring it again dropped 61 loci at score >= 4 (2026-12-21),
+                         49 with conserved seeds (Mir-10, Mir-279, Mir-1996, Bantam, Mir-34 ...).
+       all               required for every locus (the rule used before 2026-12-21)
+       none              never required (= --no-require-randfold)
 Conserved family match: a reference mature with the identical seed (nt 2-8) and
 >= --min-identity (0.75) identity over the 5'-anchored overlap. References are tiered:
 1 MirGeneDB annelids, 2 MirGeneDB all species, 3 miRBase metazoa; the best tier wins,
@@ -347,11 +354,13 @@ def curate(cands, refs, a, base1=1, genome=None, rfam_hits=None):
         summ.append(("rfam_check_candidates_with_hits", sum(1 for c in s if rfam_hits.get(c["id"]))))
         s = kept
         summ.append(("after_rfam_check", len(s)))
-    if a.require_randfold:
-        s = [c for c in s if c["randfold"].lower() not in ("no",)]
+    def rf_no(c):
+        return c["randfold"].lower() == "no"
+    if a.randfold_scope == "all":
+        s = [c for c in s if not rf_no(c)]
     summ.append(("after_randfold_filter", len(s)))
     sel = []
-    n_score = n_rescue = 0
+    n_score = n_rescue = n_rescue_refused = 0
     for c in s:
         best, near = refs.match(c["mature"], a.min_identity)
         c["fam_best"], c["fam_near"] = best, near
@@ -360,11 +369,16 @@ def curate(cands, refs, a, base1=1, genome=None, rfam_hits=None):
             n_score += 1
             sel.append(c)
         elif c["score"] >= a.rescue_min_score and best is not None:
+            if a.randfold_scope == "rescue" and rf_no(c):
+                n_rescue_refused += 1
+                continue
             c["selection"] = "conserved_rescue"
             n_rescue += 1
             sel.append(c)
     summ += [(f"score_ge_{a.min_score:g}", n_score),
              (f"conserved_rescue_score_ge_{a.rescue_min_score:g}", n_rescue),
+             ("conserved_rescue_refused_randfold_no", n_rescue_refused),
+             ("selected_loci_randfold_no", sum(1 for c in sel if rf_no(c))),
              ("selected_loci", len(sel))]
 
     # group by identical mature sequence
@@ -608,7 +622,10 @@ def main(argv=None):
     ap.add_argument("--min-identity", type=float, default=0.75)
     ap.add_argument("--min-star-reads", type=int, default=5)
     ap.add_argument("--min-star-len", type=int, default=18)
-    ap.add_argument("--no-require-randfold", dest="require_randfold", action="store_false")
+    ap.add_argument("--randfold-scope", choices=["rescue", "all", "none"], default="rescue",
+                    help="which loci must not have randfold 'no': rescue = only conserved-rescue loci "
+                         "(default), all = every locus, none = no locus")
+    ap.add_argument("--no-require-randfold", dest="randfold_scope", action="store_const", const="none")
     ap.add_argument("--keep-rfam", action="store_true", help="ignore miRDeep2's own 'rfam alert'")
     ap.add_argument("--rfam-hits", help="rfam_check.py output (mature/star/loop/precursor vs Rfam)")
     ap.add_argument("--rfam-policy", choices=["drop", "flag"], default="drop",
@@ -650,7 +667,7 @@ def main(argv=None):
              (f"mirdeep2_signal_to_noise_at_score_{a.min_score:g}", tp.get("signal_to_noise", "NA")),
              ("params", f"min_score={a.min_score:g};rescue_min_score={a.rescue_min_score:g};"
                         f"min_identity={a.min_identity};min_star_reads={a.min_star_reads};"
-                        f"min_star_len={a.min_star_len};require_randfold={a.require_randfold};"
+                        f"min_star_len={a.min_star_len};randfold_scope={a.randfold_scope};"
                         f"keep_rfam={a.keep_rfam};flank={a.flank if genome else 0};"
                         f"rfam_hits={'yes' if rfam_hits is not None else 'no'};rfam_policy={a.rfam_policy}")]
     write_outputs(a.outdir, records, precs, pmap, summ, table, theader,
