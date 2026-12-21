@@ -1,5 +1,59 @@
 # 11_contrasts
 
-DESeq2 contrasts for RNA and miRNA (5) and fold-change-only MeDIP contrasts (3).
+DESeq2 contrasts for RNA and miRNA (5 each) and fold-change-only MeDIP contrasts (3).
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). Status: not started.
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: scripts written, not yet run on the new data.** Validated on the earlier corrected count tables (below).
+
+## Run
+
+```bash
+THREADS=12 bash 11_contrasts/run.sh
+# optional: BASELINE_DIR=<old deseq_v3 dir> MIRNA_MAP=<mirna→old_id tsv> for compare_baselines.py
+```
+
+Reads `04_…/results/rna_counts.tsv`, `07_…/results/mirna_counts.tsv`, `10_…/results/medip_counts_{element}.tsv`; any missing input is skipped with a note. RNA and miRNA fits run in parallel. Envs: `r` (DESeq2, data.table), `annot` (python/pandas/scipy). Each script can be run alone (see headers).
+
+## Contrasts (Table 1: log2FC = A over B)
+
+| # | Name | A | B | Fit |
+|---|---|---|---|---|
+| 1 | SvC | Change (VM, MV) | Static (VV, MM) | `~ origin + destination + change`, coef `change_Change_vs_Static` |
+| 2 | OvO | origin V (VV, VM) | origin M (MV, MM) | same fit, coef `origin_V_vs_M` |
+| 3 | DvD | destination V (VV, MV) | destination M (VM, MM) | same fit, coef `destination_V_vs_M` |
+| 4 | VMvVV | VM | VV | `~ group` on all 12, contrast VM vs VV |
+| 5 | MVvMM | MV | MM | `~ group` on all 12, contrast MV vs MM |
+
+- The three-term model has 4 parameters for 4 cells (full rank, asserted); each coefficient equals the average of the two matched log ratios, e.g. change = ((VM+MV) − (VV+MM))/2.
+- Contrasts 4–5 are also fitted on the 6-library subsets (`~ group`, earlier approach) → `results/subset_fit/`.
+- Wald test, BH, `alpha = 0.05` for independent filtering. Pre-filter: total count ≥ 10 (`MIN_TOTAL`).
+- `log2FC_shrunk`: `lfcShrink(type = "normal")` for every contrast — works for coefficients and contrasts alike, fast, and matches the earlier work.
+
+**Guards against the historical errors.** Factors are built only from the sample sheet; count columns are matched to library IDs and reordered, with an assertion (any column order on disk is fine, a missing library stops the run); input must be non-negative integers; `resultsNames` are asserted; every contrast runs an orientation check (Spearman between log2FC and the A-over-B group-mean ratio of normalised counts must be > 0.5 and signs of strong hits must agree ≥ 90 %, else the run stops).
+
+## MeDIP (`medip_fold_change.py`)
+
+No p-values (one pooled, unreplicated IP library per group). Median-of-ratios size factors on the 4 IP libraries; genes with mean normalised count ≥ 10 kept; pseudocount 1. Per contrast: the two matched ratios (SvC: VM/VV, MV/MM; OvO: VV/MV, VM/MM; DvD: VV/VM, MV/MM), the pooled ratio (sum A / sum B), and the consistent log2FC (smaller-magnitude matched ratio if same sign, else 0); `listed` = |consistent| ≥ 1. Run under both labellings: `ncbi` (`group`) and `thesis` (`medip_group_per_thesis`; swaps VM and MV, so OvO and DvD exchange). `medip_pair_correlation.tsv` gives the Spearman correlation between the two matched ratios (the honesty check). Input normalisation is not offered: one input serves all four IPs, so it cancels from every IP/IP ratio.
+
+## Outputs (`results/`)
+
+| File | Content |
+|---|---|
+| `{rna,mirna}_{SvC,OvO,DvD,VMvVV,MVvMM}.tsv` | `id, baseMean, log2FC, lfcSE, stat, pvalue, padj, log2FC_shrunk` |
+| `subset_fit/{rna,mirna}_{VMvVV,MVvMM}.tsv` | same, from the 6-library fits |
+| `{assay}_normalised_counts.tsv`, `{assay}_design.tsv`, `{assay}_pca.{pdf,tsv}` | size-factor normalised counts; design used; VST PCA (top 500) |
+| `medip_fc_{contrast}_{element}_{ncbi,thesis}.tsv` | normalised counts per group, matched ratios, pooled, consistent, listed |
+| `medip_pair_correlation.tsv`, `medip_size_factors.tsv` | honesty check; IP size factors |
+| `summary_counts.tsv` | assay × contrast (× element × labelling): tested, p<0.05, hits (padj<0.05 or listed), up, down, pair Spearman |
+| `baseline_comparison.tsv` | optional, from `compare_baselines.py` |
+
+## Validation (2026-12-21, local, DESeq2 1.42.0)
+
+Run on `R3_revision/deseq_v3/rna_fragment_counts.tsv` and `mirna_counts.tsv` (columns renamed via `original_file_stem`, `--stem-columns`). Contrasts 1–3 reproduce the earlier corrected results gene for gene (log2FC r = 1.0000, sign agreement 100 %, identical p-values; p<0.05 counts identical). FDR hit counts differ slightly only because independent filtering now uses `alpha = 0.05`:
+
+| RNA | SvC | OvO | DvD | VMvVV | MVvMM |
+|---|---|---|---|---|---|
+| earlier (6-lib subset for 4–5) | 0 | 180 | 2158 | 505 | 645 |
+| this script, subset fit | 0 | 196 | 2181 | 502 | 643 |
+| this script, 12-library fit | – | – | – | 856 | 691 |
+
+miRNA contrasts 1–3 and subset fits match the earlier counts exactly (7, 163, 577, 205, 454); the 12-library fit gives 273 (VMvVV) and 332 (MVvMM). MeDIP script tested on synthetic counts with a planted 4× origin effect: under `ncbi` 193/293 planted genes listed in OvO and ~0 in SvC/DvD; under `thesis` the same genes move to DvD, as expected from the VM/MV swap. Unplanted matched-pair Spearman ≈ 0.01.
