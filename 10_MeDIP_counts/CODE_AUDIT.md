@@ -1,8 +1,28 @@
 # Code Audit: 10_MeDIP_counts
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 2
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response changes
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| Change after response 1 (2026-12-21, input region flags) | Fixed-bin Input `featureCounts` (`run.sh:60-64, 110-138, 159-167`) and `input_bins.py` writing `input_bins.tsv.gz`, `input_bins_summary.tsv`, and `input_region_flags.tsv` per variant | confirmed sound | `--read2pos 5` counts each input read once at its 5′ base with exact variant MAPQ/primary/duplicate flags; `.params` sidecar guards reuse; `input_bins.py` verifies contiguous grid layout, merges overlapping/adjacent SAF intervals cleanly via `cummax`, computes exact log-space Poisson tails (accurate to ~10 digits at `p = 1e-6`), and writes all 3 outputs atomically with `annotation_tag`. Independently verified on committed `results/` (`62,059` bins, `0` Poisson flag mismatches; `98,381` feature rows, `0` `flagged` mismatches; `annotation_tag = provisional`). |
+| Change after response 2 (2026-12-21, round-1 minor finding) | Stale non-run variant outputs removed when tag differs; `annotation_tag.txt` written only for variants run (`run.sh:145-153, 171-172`) | confirmed fixed | Removes stale count, input-flag, and tag files for any omitted variant whose `annotation_tag.txt` disagrees with `$TAG` while preserving same-tag outputs; prevents relabelling stale primary tables when `VARIANTS=dupkept`. Covered by `tests/test_input_bins.sh:90-96`. |
+| Change after response (2026-12-21, thesis removal) | Documentation note only (stage 10 never read `medip_group_per_thesis`) | confirmed | Confirmed no thesis references in code/tests and 0 thesis files in `results/`. `bash -n` passes on `run.sh` and `tests/*.sh`, and `ast.parse` passes on `input_bins.py`. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. The count path (`featureCounts` per library + `reshape_counts.py`) is unchanged; the committed `results/` and `results/dupkept/` now hold the new `input_bins.tsv.gz`, `input_bins_summary.tsv`, and `input_region_flags.tsv` tables (primary: 75 high / 132 low bins, 46–64 flagged features per element; dupkept: 154 high / 159 low bins, 77–109 flagged features per element), both tagged `provisional`.
 
 ## Change after response — 2026-12-21 (thesis labelling removed)
 

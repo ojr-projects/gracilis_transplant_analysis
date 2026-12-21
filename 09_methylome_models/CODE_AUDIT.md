@@ -1,8 +1,27 @@
 # Code Audit: 09_methylome_models
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 2
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response changes
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| Change after response (2026-12-21, IP-over-Input) | Aggregate IP-over-Input enrichment (`log2((IP + f·IP_global)/(Input + f·Input_global))`) for 180-bin profiles and expression deciles (`renoo2.py:404-498, 545-586, 630-637, 685-728, 847-894`) | confirmed sound | Exact invariance (`IP = k·Input` → `log2 k`), shrinkage toward global ratio, clean handling when no Input library exists, and support/thin flags (`input_nonzero_genebins < 25`) reported in every row and marked in plots. Pre-existing raw profile and decile calculations (`tot`, `fac`, `sd`, `so`, `anchor`) still iterate exclusively over `libs` (excluding `extra_libs`). Independently verified against committed `results/models/mean_depth_profile_by_library{,_over_input}.tsv` and `over_input_settings.txt`: max formula deviation `9.21e-6` (within `%.6g` rounding), min support `11,759` (profiles) and `1,068` (deciles, 1,800 rows). |
+| Change after response (2026-12-21, thesis removal) | `LABELLINGS = {'ncbi': 'group'}` (`renoo2.py:58`), stale `*_thesis*` deletion across `results/` (`run.sh:56-57`), and updated tests (`tests/test_renoo2.py`) | confirmed sound | `renoo2.py` no longer reads `medip_group_per_thesis` or writes `_thesis` outputs while keeping `_ncbi` file names and code paths intact; `run.sh:56-57` deletes stale `*_thesis.*` / `*_thesis_*` across both variants safely under `set -euo pipefail`. `bash -n run.sh` and `ast.parse` on `renoo2.py` and `tests/test_renoo2.py` pass. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. Commit `60167e8` has already regenerated stage 09 on the box: 0 thesis-labelled files remain among all 205 files in `results/`, `over_input_settings.txt` and `*_over_input.tsv` are present for both `primary` and `dupkept`, and the `mean_depth_profile_by_library_over_input.tsv` values match the documented formula exactly.
 
 ## Change after response — 2026-12-21 (thesis labelling removed)
 

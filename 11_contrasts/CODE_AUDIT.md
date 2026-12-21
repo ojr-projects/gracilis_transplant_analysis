@@ -1,8 +1,28 @@
 # Code Audit: 11_contrasts
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 2
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response changes
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| Change after response 1 (2026-12-21, input-filtered MeDIP sensitivity set) | `medip_fold_change.py` (`analyse`, `load_flags`, `--flags`/`--expect-tag`/`--filtered-outdir`, `medip_input_filter_comparison.tsv`) and `run.sh:98-111, 145-150` | confirmed sound | Unfiltered `analyse()` path is unchanged; `load_flags()` validates required columns, `flagged ∈ {yes, no}`, and exact `annotation_tag == --expect-tag` match (skipping with a `NOTE` rather than mixing tags); filtered set drops flagged `gene_id`s per element, re-estimates size factors and `mean >= 10` filter into `input_filtered/`, merges both variants' comparison tables atomically, and leaves `summary_counts.tsv` strictly unfiltered. Verified on committed `results/`: `medip_input_filter_comparison.tsv` has 24 rows (`2 variants × 3 contrasts × 4 elements × ncbi`), `features_dropped` matches stage 10's `input_bins_summary.tsv` for all 8 `(variant, element)` pairs exactly, and 0 flagged exon genes leak into `input_filtered/medip_fc_OvO_exon_ncbi.tsv`. |
+| Change after response 2 (2026-12-21, round-1 minor finding) | `run.sh:56-64` validates `$MED/dupkept/annotation_tag.txt` exists and equals `$MED_TAG` | confirmed fixed | Stops if `dupkept` count tables exist without `dupkept/annotation_tag.txt` or on a different annotation tag than primary, and propagates `DK_TAG` into `MED_TAG` if only `dupkept` exists. |
+| Change after response (2026-12-21, thesis removal) | `LABELLINGS = {"ncbi": "group"}` and `remove_thesis_outputs()` (`medip_fold_change.py:49, 121-123, 157-162`); `tests/test_medip_filter.sh` | confirmed sound | `deseq_contrasts.R` and the RNA/miRNA path are untouched; `medip_fold_change.py` reads only `group` (`ncbi`), keeps `_ncbi` file names and `labelling` column schema stable, and deletes stale `medip_fc_*_thesis.tsv` in standalone runs (`run.sh` wipes `results/` fresh). `bash -n` passes on `run.sh` and `tests/test_medip_filter.sh`; `ast.parse` passes on `medip_fold_change.py`. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. Note that commit `60167e8` has already executed the box re-run mentioned in the thesis-removal entry: 0 thesis files remain among the 95 files in `results/`, and 0 thesis rows remain in `summary_counts.tsv`, `summary_medip.tsv`, `dupkept/summary_medip.tsv`, `medip_pair_correlation.tsv`, and `medip_input_filter_comparison.tsv`.
 
 ## Change after response — 2026-12-21 (thesis labelling removed)
 

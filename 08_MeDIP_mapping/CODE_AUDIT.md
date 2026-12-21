@@ -1,8 +1,26 @@
 # Code Audit: 08_MeDIP_mapping
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation** (plotting script added; no result table changed)
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 3)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 3
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response change
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| Change after response (2026-12-21, label-check figure) | New `plot_genotype_check.py` plotting `loglik_per_read` from `results/genotype_check.tsv` per MeDIP IP library and RNA-seq library (`results/genotype_check_library_match.{png,pdf}`) | confirmed sound | Read-only plotting script; reads groups and `original_file_stem` from `00_setup/sample_sheet.tsv` (`group != "Input"`), matches `genotype_check.tsv` columns (`stratum == "all"`, `query_type == "MeDIP"`, `target_type == "library"`), and uses Okabe-Ito colours plus distinct markers. `ast.parse` passes; `results/genotype_check_library_match.{png,pdf}` exist and are non-empty (150 KB / 30 KB), and top matches in `genotype_check.tsv` align 1-to-1 by file stem (`VV 6F` +0.1481, `VM 10F` +0.0693, `MV 6M` +0.1348, `MM 10M` +0.0760). No existing script or result table changed. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. Only `plot_genotype_check.py`, `README.md`, and the generated PNG/PDF figure were added/updated; no result tables or pipeline scripts changed.
 
 ## Change after response — 2026-12-21 (label-check figure)
 

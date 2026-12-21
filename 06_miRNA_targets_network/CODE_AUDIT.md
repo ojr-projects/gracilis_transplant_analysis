@@ -1,8 +1,26 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 2
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response change
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| Change after response (2026-12-21) | `run_miranda.sh:18-19, 32-34` calls `$MAMBA_ROOT_PREFIX/envs/mirna/bin/miranda` directly instead of `micromamba run -n mirna` inside parallel `xargs` workers | confirmed sound | `00_setup/lib.sh:13` exports `MAMBA_ROOT_PREFIX` (with `$HOME/mamba` fallback), `[ -x "$MIRANDA_BIN" ]` fails loudly if absent, `miranda` is a standalone compiled binary needing no conda activation hooks, and `set -o pipefail` plus exact arguments (`-sc $SC -en $EN -quiet ${MIRANDA_EXTRA:-}`) are preserved. `bash -n` passes on both shell scripts and 20/20 unit tests in `tests/test_stage06.py` pass. (Round-1 minor finding on `docs/INTERFACES.md:33` is also now resolved.) |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. Stage 06 has no committed `results/` yet; the change runs the same `miranda` binary with the same options while avoiding `micromamba` lock contention across parallel workers.
 
 ## Change after response — 2026-12-21
 
