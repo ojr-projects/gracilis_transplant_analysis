@@ -1,8 +1,30 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 3)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 3
+
+VERDICT: ALL CLEAR
+
+### Judgement of post-response change
+
+| Item | Change (short) | Judgement | Reason |
+|---|---|---|---|
+| Change after response (2026-12-21, primary network: 8mer rule) | `build_network.py:255-261, 306-317` (`--primary-rule`, `--out-primary-edges`, `--out-primary-summary`), `run.sh:16, 107-108, 130` (`PRIMARY_RULE=8mer`, `inputs.tsv`), and `tests/test_stage06.py:284-297` | confirmed sound | `--primary-rule` draws strictly from `RULES` and requires `--out-primary-edges`; `prows` preserves exact row order and `EDGE_COLS` from `rows`, writes atomically via `write_table`, leaves the full edge table, site table, summaries and null untouched, and records `primary_rule` in both `network_summary_primary.tsv` and `inputs.tsv`. Independently verified on committed `results/` (commit `6018482`): `inputs.tsv` `mirnas_fa_md5` matches stage 05 (`885` miRNAs); `network_edges_primary.tsv.gz` has `477,476` strictly sorted edges, `885` miRNAs, `21,627` genes, `0` rows with `n_8mer < 1`, and matches every count in `network_summary_primary.tsv` and the `8mer` row of `network_summary_by_rule.tsv` (`199,438` miRanda-supported, `470,811` evidence-only, `523,328` 8mer / `115,243` 7mer-m8 / `120,263` 7mer-A1 sites). 20/20 unit tests and `bash -n` on both shell scripts pass. |
+
+### New findings
+
+None blocking publication; one minor cleanup omission that cannot affect any completed run:
+
+| Severity | File & line | What is wrong | Concrete consequence | Suggested fix |
+|---|---|---|---|---|
+| minor | `06_miRNA_targets_network/run.sh:46-48` | The start-of-run `rm -f` cleanup list was not updated to include `network_edges_primary.tsv.gz` and `network_summary_primary.tsv`. | Cannot affect any completed run (both files are unconditionally overwritten atomically by `build_network.py`, and `inputs.tsv` is deleted at start and written last), but an aborted partial re-run could temporarily leave prior primary-network files alongside the missing `inputs.tsv`. | Add `network_edges_primary.tsv.gz` and `network_summary_primary.tsv` to the `rm -f` list at `run.sh:46-48`. |
+
+### Verification of "Effect on results"
+
+Accurate. Commit `6018482` added `network_edges_primary.tsv.gz`, `network_summary_primary.tsv`, and the `primary_rule` row in `inputs.tsv` without altering `network_summary.tsv`, `network_summary_by_rule.tsv`, or the null tables from commit `142678f`.
 
 ## Change after response — 2026-12-21 (primary network: 8mer rule)
 
