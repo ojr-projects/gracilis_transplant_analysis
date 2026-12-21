@@ -252,7 +252,13 @@ def main(argv=None):
     ap.add_argument("--out-summary", required=True)
     ap.add_argument("--out-rules", help="network_summary_by_rule.tsv")
     ap.add_argument("--out-other-edges")
+    ap.add_argument("--primary-rule", choices=[r[0] for r in RULES],
+                    help="edge rule of the primary network (written to --out-primary-edges)")
+    ap.add_argument("--out-primary-edges", help="edges of --out-edges that pass --primary-rule (.tsv.gz)")
+    ap.add_argument("--out-primary-summary", help="network summary of the primary network")
     a = ap.parse_args(argv)
+    if bool(a.primary_rule) != bool(a.out_primary_edges):
+        ap.error("--primary-rule and --out-primary-edges go together")
 
     utr_len, n_genes, src = None, None, None
     if a.utr3:
@@ -296,6 +302,19 @@ def main(argv=None):
     if a.out_rules:
         null_rules = {r["rule"]: r for r in read_tsv(a.null_rules)} if a.null_rules else None
         write_table(a.out_rules, RULE_COLS, rule_summary(rows, null_rules))
+
+    if a.primary_rule:
+        # the primary network is a row subset of the full edge table: same columns, same order
+        desc, keep = next((d, k) for n, d, k in RULES if n == a.primary_rule)
+        prows = [r for r in rows if keep(r)]
+        write_table(a.out_primary_edges, EDGE_COLS, prows)
+        if a.out_primary_summary:
+            psum = summarise(prows, n_mir, n_genes, src)
+            psum += [("params", "primary_rule", a.primary_rule), ("params", "primary_rule_description", desc),
+                     ("params", "miranda_register_tol", a.register_tol)]
+            write_table(a.out_primary_summary, ["section", "metric", "value"], psum)
+        print(f"[network] primary rule {a.primary_rule}: {len(prows)} edges -> {a.out_primary_edges}",
+              file=sys.stderr)
 
     if a.sites_other and a.out_other_edges:
         oe = build_edges(read_tsv(a.sites_other), {}, a.register_tol)

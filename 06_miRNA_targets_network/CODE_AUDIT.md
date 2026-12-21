@@ -1,8 +1,16 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
+**Status: changed after ALL CLEAR, awaiting re-confirmation**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21 (primary network: 8mer rule)
+
+| Change | Where | Why | Effect on results |
+|---|---|---|---|
+| New options `--primary-rule`, `--out-primary-edges`, `--out-primary-summary`: the edges of the full table that pass one of the existing `RULES` are written as a second table (same columns, same order) with its own summary. The two options must be given together. | `build_network.py` (argument block, check after `parse_args`, block after the by-rule summary) | Oliver chose the 8mer rule as the primary network on 2026-12-21, from `network_summary_by_rule.tsv`: real/null edge ratio 1.08 for 8mer against 1.04 for all canonical sites. | Adds `network_edges_primary.tsv.gz` and `network_summary_primary.tsv`. The full edge table, site table, summaries and null tables are computed exactly as before. |
+| `run.sh` passes `PRIMARY_RULE` (default `8mer`) and the two output paths, and records `primary_rule` in `inputs.tsv`. | `run.sh` (header comment, `build_network.py` call, `inputs.tsv` block) | As above. | `inputs.tsv` gains one line. |
+| Test: the primary table equals the full table filtered by the rule (8mer and ge2_sites), the full table and its summary are unchanged by the new options. | `tests/test_stage06.py` (`test_cli_end_to_end`) | Covers the change. 20/20 tests pass. | None. |
 
 ## Confirmation - 2026-12-21 - round 2
 

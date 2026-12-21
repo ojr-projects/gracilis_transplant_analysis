@@ -120,7 +120,7 @@ Two annotations are produced, in the same file layout, so downstream stages do n
 
 ### 06_miRNA_targets_network
 - **Target region:** 3′UTRs of the stage 02 genes, sense strand only.
-- **Primary edge rule:** canonical seed sites (8mer, 7mer-m8, 7mer-A1) found by exact scan.
+- **Edge rule:** canonical seed sites (8mer, 7mer-m8, 7mer-A1) found by exact scan give the full edge table. **The primary network keeps pairs with at least one 8mer site** (decided 2026-12-21): against the shuffled-seed null it has the best real-to-null edge ratio (1.08, against 1.04 for all canonical sites) with a fifth of the edges. No rule is far above the null, so any use of the network must carry a null.
 - **Supporting evidence:** miRanda score and duplex energy for each site; site count per miRNA–gene pair.
 - **Network:** edge table `miRNA, gene, n_sites, site_types, best_score, best_energy, utr3_source`. Degree distributions compared with the old network (15,381 edges, 1,553 miRNAs, 9,362 genes).
 - **Null for later:** site counts for dinucleotide-shuffled miRNA seeds, stored now so stage 12 has it.
@@ -212,7 +212,9 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 5. Promoter is 1 kb upstream for counts and models; the 34 bp window is kept only for comparison.
 6. Methylome depth is mean CPM coverage, replacing the original breadth × depth score.
 7. MeDIP uses the NCBI labels (label question closed 2026-12-21 on the genotype check, section 3).
-8. Contrasts 4–5 come from a joint 12-library fit, with the subset fit alongside.
+8. miRNA network: primary edge rule is at least one 8mer site (2026-12-21).
+9. miRNA prediction: the split-by-scaffold miRDeep2 run is the final one; the unsplit run is only a reference for comparison (2026-12-21).
+10. Contrasts 4–5 come from a joint 12-library fit, with the subset fit alongside.
 
 ## 9. Sources for this plan
 

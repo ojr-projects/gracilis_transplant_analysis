@@ -281,6 +281,20 @@ class Network(unittest.TestCase):
                              [("a", "g1", "150"), ("c", "g1", "NA")])
             self.assertEqual(list(e[0].keys())[:7], ["mirna", "gene_id", "n_sites", "site_types",
                                                      "best_miranda_score", "best_energy", "utr3_source"])
+            # primary network: a row subset of the full edge table; the full table is unchanged
+            for rule in ("8mer", "ge2_sites"):
+                build_network.main(["--sites", f"{d}/s.tsv.gz", "--miranda", f"{d}/mir.tsv.gz", "--mirnas", f"{d}/m.fa",
+                                    "--utr3", f"{d}/u.fa", "--out-edges", f"{d}/e2.tsv.gz", "--out-summary", f"{d}/sum2.tsv",
+                                    "--primary-rule", rule, "--out-primary-edges", f"{d}/p.tsv.gz",
+                                    "--out-primary-summary", f"{d}/psum.tsv"])
+                self.assertEqual(read_tsv(f"{d}/e2.tsv.gz"), e)
+                keep = (lambda r: int(r["n_8mer"]) >= 1) if rule == "8mer" else (lambda r: int(r["n_sites"]) >= 2)
+                self.assertEqual(read_tsv(f"{d}/p.tsv.gz"), [r for r in e if keep(r)])
+                ps = {(r["section"], r["metric"]): r["value"] for r in read_tsv(f"{d}/psum.tsv")}
+                self.assertEqual(ps["params", "primary_rule"], rule)
+                self.assertEqual(ps["counts", "edges"], str(sum(1 for r in e if keep(r))))
+            self.assertEqual(open(f"{d}/sum2.tsv").read(), open(f"{d}/sum.tsv").read())
+            self.assertTrue(any(int(r["n_8mer"]) >= 1 for r in e))
             null.main(["--mirnas", f"{d}/m.fa", "--utr3", f"{d}/u.fa", "--n", "10", "--out", f"{d}/n.tsv",
                        "--out-controls", f"{d}/c.tsv.gz"])
             n = read_tsv(f"{d}/n.tsv")

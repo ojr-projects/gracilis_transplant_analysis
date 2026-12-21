@@ -11,3 +11,4 @@ include_6mer	0
 miranda	v3.3a sc=140 en=-15 extra=''
 miranda_register_tol	1
 null_n	100
+primary_rule	8mer

@@ -31,6 +31,7 @@ Every stage script follows this contract so stages can be built independently an
 | 04 | `.../results/isoform_fractions.tsv`, `isoform_summary.tsv` | Per-transcript TPM/fraction per library; per-gene isoform count and dominant isoform |
 | 05 | `05_miRNA_prediction/results/mirnas.fa`, `mirna_info.tsv`, `precursors.fa` (10 nt genomic flank each side), `precursors_core.fa` (no flank), `mature_precursor_map.tsv` (arm `start`/`end` on the flanked precursor, plus `core_start`, `core_end`, `flank5`, `flank3`), `rfam_hits.tsv` | Curated mature miRNAs (`Agra-miR-N-5p/3p` or family name where conserved); info: id, sequence, seed (nt 2–8), locus, strand, score, family |
 | 06 | `06_miRNA_targets_network/results/network_edges.tsv.gz` | One row per miRNA-gene pair with at least one canonical site: `mirna, gene_id, n_sites`, per-type site counts, `miranda_supported, best_miranda_score, best_energy, utr3_source, utr3_length` |
+| 06 | `.../results/network_edges_primary.tsv.gz`, `network_summary_primary.tsv` | **Primary network** (use this downstream): rows of `network_edges.tsv.gz` with at least one 8mer site (`PRIMARY_RULE=8mer`), same columns |
 | 06 | `.../results/network_summary_by_rule.tsv`, `null_shuffled_seed_by_rule.tsv`, `inputs.tsv` | Edge, miRNA and gene counts under stricter edge rules against the shuffled-seed null; annotation tag and input checksums |
 | 06 | `.../results/sites.tsv.gz`, `null_shuffled_seed_counts.tsv` | Every site; null site counts |
 | 07 | `07_miRNA_counts/results/mirna_counts.tsv` | `mirna` + one integer column per miRNA library |

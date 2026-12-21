@@ -13,7 +13,7 @@
 #          keyed dir, so an intermediate is only reused for byte-identical inputs.
 #          results/inputs.tsv records the tag, paths and full checksums of this run.
 # Env    : INCLUDE_6MER (0), THREADS (48), MIRANDA_SC (140), MIRANDA_EN (-15), MIRANDA_EXTRA (""),
-#          NULL_N (100), SKIP_MIRANDA (0), REGISTER_TOL (1)
+#          NULL_N (100), SKIP_MIRANDA (0), REGISTER_TOL (1), PRIMARY_RULE (8mer)
 set -euo pipefail
 source "$(dirname "$0")/../00_setup/lib.sh"
 THREADS=${THREADS:-48}
@@ -104,6 +104,8 @@ OTHER_NET=()
     --mirnas "$MIR" --utr3 "$UTR3" --register-tol "${REGISTER_TOL:-1}" --null-rules "$NULLD/by_rule.tsv" \
     --out-edges "$RES/network_edges.tsv.gz" --out-sites "$RES/sites.tsv.gz" \
     --out-summary "$RES/network_summary.tsv" --out-rules "$RES/network_summary_by_rule.tsv" \
+    --primary-rule "${PRIMARY_RULE:-8mer}" --out-primary-edges "$RES/network_edges_primary.tsv.gz" \
+    --out-primary-summary "$RES/network_summary_primary.tsv" \
     "${OTHER_NET[@]}" 2>&1 | tee -a "$LOGF"
 
 cp "$NULLD/counts.tsv" "$RES/null_shuffled_seed_counts.tsv"
@@ -125,6 +127,7 @@ cp "$NULLD/controls.tsv.gz" "$RES/null_shuffled_seed_controls.tsv.gz"
   printf 'miranda\t%s\n' "$([[ ${SKIP_MIRANDA:-0} == 1 ]] && echo skipped || echo "v$MIRANDA_VERSION sc=${MIRANDA_SC:-140} en=${MIRANDA_EN:--15} extra='${MIRANDA_EXTRA:-}'")"
   printf 'miranda_register_tol\t%s\n' "${REGISTER_TOL:-1}"
   printf 'null_n\t%s\n' "$NULL_N"
+  printf 'primary_rule\t%s\n' "${PRIMARY_RULE:-8mer}"
 } > "$RES/inputs.tsv"
 cp "$LOGF" "$RES/run.log"
 echo "[06] done ($KEY)"
