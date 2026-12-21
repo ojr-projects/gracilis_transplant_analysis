@@ -58,7 +58,7 @@ NCBI and the thesis statistics table disagree on which library is VM and which i
 
 - NCBI labels agree with the file names under the naming scheme used for RNA and miRNA (6M = Macela origin at Furnas = MV).
 - The earlier repair inferred its column order from the thesis table, so it inherits the thesis labelling.
-- **Consequence of the swap:** Change vs Static is unaffected. Origin and Destination exchange with each other. The methylome models per library are unaffected apart from their labels.
+- **Consequence of the swap:** Origin and Destination exchange with each other. For Change vs Static the pooled ratio (VM+MV over VV+MM) is unaffected, but its two matched pairs are not: they are VM/VV and MV/MM under the NCBI labels and MV/VV and VM/MM under the thesis labels, so the consistent fold change and the listed genes differ. All three MeDIP contrasts are therefore reported under both labellings. The methylome models per library are unaffected apart from their labels.
 - **How the pipeline handles it:** the working label is the NCBI one. The thesis alternative is carried in the `medip_group_per_thesis` column, and stage 11 writes MeDIP Origin and Destination under both labellings until this is settled.
 - **Possible in-silico check (stage 08):** call origin-discriminating SNPs from the RNA-seq (F vs M libraries), then genotype the 6M and 10F MeDIP libraries. It works only if the two source populations differ genetically; cheap to try.
 

@@ -15,6 +15,7 @@
 #   ~ group within origin written to <outdir>/subset_fit/ (the earlier work's approach).
 # Shrinkage: lfcShrink type "normal" for every contrast (works for coef and contrast alike, fast, and
 #   is what the earlier work used).
+# summary fit labels (no spaces): origin+destination+change | group_12lib | group_6lib_subset
 # Writes: <assay>_<contrast>.tsv (id, baseMean, log2FC, lfcSE, stat, pvalue, padj, log2FC_shrunk),
 #   subset_fit/<assay>_{VMvVV,MVvMM}.tsv, <assay>_normalised_counts.tsv, <assay>_design.tsv,
 #   <assay>_pca.pdf, <assay>_pca.tsv, summary_<assay>.tsv.
@@ -37,6 +38,11 @@ outdir <- opt$outdir
 dir.create(file.path(outdir, "subset_fit"), recursive = TRUE, showWarnings = FALSE)
 if (threads > 1) { suppressPackageStartupMessages(library(BiocParallel)); register(MulticoreParam(threads)) }
 par_ <- threads > 1
+# write to a temporary name and rename, so an interrupted run leaves no partial table
+wtsv <- function(x, f, ...) {
+  write.table(x, paste0(f, ".tmp"), sep = "\t", quote = FALSE, row.names = FALSE, ...)
+  stopifnot(file.rename(paste0(f, ".tmp"), f))
+}
 
 ## ------------------------------------------------------------ design from the sample sheet only
 sh <- fread(opt$sheet, sep = "\t", colClasses = "character")
@@ -72,8 +78,7 @@ if (anyDuplicated(rownames(m))) stop("duplicated ids in count matrix")
 n_in <- nrow(m)
 m <- m[rowSums(m) >= min_total, , drop = FALSE]
 cat(sprintf("[%s] %d rows in, %d with total >= %g\n", assay, n_in, nrow(m), min_total))
-write.table(data.frame(library = rownames(cd), cd, total_count = colSums(m)),
-            file.path(outdir, sprintf("%s_design.tsv", assay)), sep = "\t", quote = FALSE, row.names = FALSE)
+wtsv(data.frame(library = rownames(cd), cd, total_count = colSums(m)), file.path(outdir, sprintf("%s_design.tsv", assay)))
 
 ## ------------------------------------------------------------ fits
 X <- model.matrix(~ origin + destination + change, cd)
@@ -83,8 +88,7 @@ stopifnot(identical(resultsNames(d_main), c("Intercept", "origin_V_vs_M", "desti
 d_grp <- DESeq(DESeqDataSetFromMatrix(m, cd, ~ group), quiet = TRUE, parallel = par_)
 
 nc <- counts(d_main, normalized = TRUE)
-write.table(data.frame(id = rownames(nc), round(nc, 3), check.names = FALSE),
-            file.path(outdir, sprintf("%s_normalised_counts.tsv", assay)), sep = "\t", quote = FALSE, row.names = FALSE)
+wtsv(data.frame(id = rownames(nc), round(nc, 3), check.names = FALSE), file.path(outdir, sprintf("%s_normalised_counts.tsv", assay)))
 
 # group membership for the direction check (A over B)
 CON <- list(
@@ -109,12 +113,13 @@ get_res <- function(dds, cc) {
   tidy(r, s)
 }
 
-# Orientation guard: group-mean log ratio (A over B) of normalised counts must agree with log2FC.
+# Orientation guard: the A-over-B ratio of group means of normalised counts must agree with log2FC.
+# Averaged on the log scale, as the model does: e.g. change = ((VM-VV)+(MV-MM))/2 in log2 units.
 check_direction <- function(res, cc, nc, label) {
   g <- as.character(cd[colnames(nc), "group"])
-  # mean of per-group means, so each group weighs equally as in the model
   gm <- sapply(c("VV", "VM", "MV", "MM"), function(k) rowMeans(nc[, g == k, drop = FALSE]))
-  ref <- log2(rowMeans(gm[, cc$A, drop = FALSE]) + 1) - log2(rowMeans(gm[, cc$B, drop = FALSE]) + 1)
+  lg <- log2(gm + 1)
+  ref <- rowMeans(lg[, cc$A, drop = FALSE]) - rowMeans(lg[, cc$B, drop = FALSE])
   ref <- ref[res$id]
   ok <- !is.na(res$log2FC) & res$baseMean >= 10
   rho <- suppressWarnings(cor(res$log2FC[ok], ref[ok], method = "spearman"))
@@ -137,8 +142,8 @@ for (k in names(CON)) {
   cc <- CON[[k]]
   r <- get_res(if (cc$fit == "main") d_main else d_grp, cc)
   check_direction(r, cc, nc, paste(assay, k))
-  write.table(r, file.path(outdir, sprintf("%s_%s.tsv", assay, k)), sep = "\t", quote = FALSE, row.names = FALSE)
-  S[[k]] <- summ(r, k, if (cc$fit == "main") "origin+destination+change" else "group (12 libraries)")
+  wtsv(r, file.path(outdir, sprintf("%s_%s.tsv", assay, k)))
+  S[[k]] <- summ(r, k, if (cc$fit == "main") "origin+destination+change" else "group_12lib")
 }
 
 ## ------------------------------------------------------------ 6-library subset fits (comparison)
@@ -152,19 +157,18 @@ for (k in c("VMvVV", "MVvMM")) {
   stopifnot(cf %in% resultsNames(d2))
   r <- get_res(d2, list(coef = cf))
   check_direction(r, cc, counts(d2, normalized = TRUE), paste(assay, k, "subset"))
-  write.table(r, file.path(outdir, "subset_fit", sprintf("%s_%s.tsv", assay, k)), sep = "\t", quote = FALSE, row.names = FALSE)
-  s <- summ(r, k, "group (6-library subset)"); s$rows_after_prefilter <- nrow(m2); S[[paste0(k, "_subset")]] <- s
+  wtsv(r, file.path(outdir, "subset_fit", sprintf("%s_%s.tsv", assay, k)))
+  s <- summ(r, k, "group_6lib_subset"); s$rows_after_prefilter <- nrow(m2); S[[paste0(k, "_subset")]] <- s
 }
 S <- do.call(rbind, S)
-write.table(S, file.path(outdir, sprintf("summary_%s.tsv", assay)), sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
+wtsv(S, file.path(outdir, sprintf("summary_%s.tsv", assay)), na = "NA")
 print(S[, c("contrast", "fit", "tested", "p05", "hits", "hits_up", "hits_down")], row.names = FALSE)
 
 ## ------------------------------------------------------------ VST PCA
 vs <- if (nrow(m) >= 1000) vst(d_main, blind = TRUE) else varianceStabilizingTransformation(d_main, blind = TRUE)
 pc <- plotPCA(vs, intgroup = "group", ntop = 500, returnData = TRUE)
 pv <- round(100 * attr(pc, "percentVar"), 1)
-write.table(data.frame(library = rownames(pc), pc[, c("PC1", "PC2", "group")]),
-            file.path(outdir, sprintf("%s_pca.tsv", assay)), sep = "\t", quote = FALSE, row.names = FALSE)
+wtsv(data.frame(library = rownames(pc), pc[, c("PC1", "PC2", "group")]), file.path(outdir, sprintf("%s_pca.tsv", assay)))
 pdf(file.path(outdir, sprintf("%s_pca.pdf", assay)), width = 5.5, height = 5)
 cols <- c(VV = "#1b9e77", VM = "#d95f02", MV = "#7570b3", MM = "#e7298a")
 plot(pc$PC1, pc$PC2, pch = 19, col = cols[as.character(pc$group)], xlab = sprintf("PC1 (%s%%)", pv[1]),

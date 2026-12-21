@@ -4,7 +4,9 @@
 RNA: gene IDs differ between annotations, so only summary numbers are compared (tested, p<0.05,
 padj<0.05 total/up/down per contrast). miRNA: summary numbers, plus a per-miRNA comparison when
 --mirna-map is given (TSV with columns `mirna` = new ID and `old_id` = baseline row name, e.g. built
-by matching mature sequences): overlap of padj<0.05 hits, sign agreement and Pearson r of log2FC.
+by matching mature sequences): overlap of padj<0.05 hits, sign agreement and Pearson r of log2FC,
+per fit (12-library tables for all 5 contrasts; subset_fit/ tables for VMvVV and MVvMM, which is how
+the baseline fitted contrasts 4-5).
 
   compare_baselines.py --new results --baseline /path/to/deseq_v3 [--mirna-map map.tsv] --out results/baseline_comparison.tsv
 """
@@ -42,17 +44,19 @@ S = pd.DataFrame(rows)
 if a.mirna_map:
     mp = pd.read_csv(a.mirna_map, sep="\t", dtype=str)[["mirna", "old_id"]].dropna()
     ext = []
-    for c in CON:
-        n = pd.read_csv(os.path.join(a.new, f"mirna_{c}.tsv"), sep="\t", index_col=0)
+    fits = [(c, "origin+destination+change" if c in ("SvC", "OvO", "DvD") else "group_12lib", f"mirna_{c}.tsv") for c in CON]
+    fits += [(c, "group_6lib_subset", os.path.join("subset_fit", f"mirna_{c}.tsv")) for c in ("VMvVV", "MVvMM")]
+    for c, fit, path in fits:
+        n = pd.read_csv(os.path.join(a.new, path), sep="\t", index_col=0)
         o = pd.read_csv(os.path.join(a.baseline, f"mirna_{c}.tsv"), sep="\t", index_col=0)
         j = mp.join(n[["log2FC", "padj"]], on="mirna").join(o[["log2FoldChange", "padj"]].add_prefix("old_"), on="old_id")
         j = j.dropna(subset=["log2FC", "old_log2FoldChange"])
         hn, ho = j.padj < 0.05, j.old_padj < 0.05
-        ext.append(dict(assay="mirna", contrast=c, mapped=len(j), hits_both=int((hn & ho).sum()),
+        ext.append(dict(assay="mirna", contrast=c, new_fit=fit, mapped=len(j), hits_both=int((hn & ho).sum()),
                         hits_new_only=int((hn & ~ho).sum()), hits_old_only=int((~hn & ho).sum()),
                         sign_agree=round(float((np.sign(j.log2FC) == np.sign(j.old_log2FoldChange)).mean()), 4) if len(j) else np.nan,
                         lfc_r=round(float(np.corrcoef(j.log2FC, j.old_log2FoldChange)[0, 1]), 4) if len(j) > 2 else np.nan))
-    S = S.merge(pd.DataFrame(ext), on=["assay", "contrast"], how="left")
+    S = S.merge(pd.DataFrame(ext), on=["assay", "contrast", "new_fit"], how="left", validate="one_to_one")
 
 S.to_csv(a.out, sep="\t", index=False, na_rep="NA")
 print(S.to_string(index=False))

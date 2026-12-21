@@ -12,7 +12,10 @@ Definitions:
   isoform fraction = transcript TPM / sum of the gene's transcript TPMs in that library (NaN if 0).
   expressed transcript: mean TPM >= --min-tpm (default 1) and mean fraction >= --min-frac (0.1).
   dominant (overall): highest mean isoform fraction over libraries where the gene has TPM > 0.
-  dominant per group: highest summed TPM over the group's libraries.
+  dominant per group: highest summed TPM over the group's libraries (TPM-weighted, unlike the
+    overall call, which weighs every expressing library equally; dominant_differs_between_groups
+    compares only the per-group calls with each other, so it uses one rule throughout).
+All tables are written to a temporary name and renamed, so an interrupted run leaves no partial table.
   Dominant-isoform fields are only filled for genes with mean gene TPM >= --min-tpm.
 """
 import argparse, json, os
@@ -28,6 +31,13 @@ ap.add_argument("--outdir", required=True)
 ap.add_argument("--min-tpm", type=float, default=1.0)
 ap.add_argument("--min-frac", type=float, default=0.1)
 a = ap.parse_args()
+
+
+def write_tsv(df, name, **kw):
+    p = os.path.join(a.outdir, name)
+    df.to_csv(p + ".tmp", sep="\t", **kw)
+    os.replace(p + ".tmp", p)
+
 
 sheet = pd.read_csv(a.sheet, sep="\t", dtype=str)
 sheet = sheet[sheet.assay == "RNA"]
@@ -61,7 +71,7 @@ out["mean_TPM"] = tpm.mean(axis=1).round(4)
 out["mean_frac"] = frac.mean(axis=1).round(4)
 out.index.name = "transcript_id"
 os.makedirs(a.outdir, exist_ok=True)
-out.sort_values(["gene_id"]).to_csv(os.path.join(a.outdir, "isoform_fractions.tsv"), sep="\t")
+write_tsv(out.sort_values(["gene_id", "transcript_id"]), "isoform_fractions.tsv")
 
 # ---- per-gene summary
 gene_tpm = tpm.groupby(genes).sum().mean(axis=1)
@@ -85,10 +95,10 @@ if a.gene_info and os.path.exists(a.gene_info):
     gi = pd.read_csv(a.gene_info, sep="\t", dtype=str).set_index("gene_id")
     summ["rep_transcript"] = gi.rep_transcript.reindex(summ.index)
     summ["dominant_is_rep"] = (summ.dominant_transcript == summ.rep_transcript).astype(object).where(on)
-summ.to_csv(os.path.join(a.outdir, "isoform_summary.tsv"), sep="\t")
-if rates:
-    pd.DataFrame(rates, columns=["library", "num_processed", "percent_mapped", "library_type"]).to_csv(
-        os.path.join(a.outdir, "salmon_mapping_rates.tsv"), sep="\t", index=False)
+write_tsv(summ, "isoform_summary.tsv")
+assert len(rates) == len(libs), f"aux_info/meta_info.json missing for {len(libs) - len(rates)} libraries"
+write_tsv(pd.DataFrame(rates, columns=["library", "num_processed", "percent_mapped", "library_type"]),
+          "salmon_mapping_rates.tsv", index=False)
 
 multi = summ[on & (summ.n_transcripts > 1)]
 print(f"genes {len(summ)}, expressed (mean TPM>={a.min_tpm}) {on.sum()}, multi-isoform expressed {len(multi)}, "

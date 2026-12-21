@@ -11,7 +11,9 @@ THREADS=12 bash 11_contrasts/run.sh
 # optional: BASELINE_DIR=<old deseq_v3 dir> MIRNA_MAP=<mirna→old_id tsv> for compare_baselines.py
 ```
 
-Reads `04_…/results/rna_counts.tsv`, `07_…/results/mirna_counts.tsv`, `10_…/results/medip_counts_{element}.tsv`; any missing input is skipped with a note. RNA and miRNA fits run in parallel. Envs: `r` (DESeq2, data.table), `annot` (python/pandas/scipy). Each script can be run alone (see headers).
+Reads `04_…/results/rna_counts.tsv`, `07_…/results/mirna_counts.tsv`, `10_…/results/medip_counts_{element}.tsv` and, if present, the duplicates-kept variant `10_…/results/dupkept/medip_counts_{element}.tsv`; any missing input is skipped with a note.
+
+**Annotation tags and stale outputs.** RNA and MeDIP tables depend on the annotation. The run stops if `rna_counts.tsv` or the MeDIP tables exist without their stage's `annotation_tag.txt` (stage incomplete), or if stages 04 and 10 carry different tags (override: `ALLOW_MIXED_TAGS=1`). Every run deletes `results/` and rebuilds it (nothing is reused, so tables from an earlier annotation or a now-missing assay cannot survive); `results/input_tags.tsv` records the input tags and `results/annotation_tag.txt` is written last, only after every step succeeded. A failure in any step kills the background DESeq2 jobs. RNA and miRNA fits run in parallel. Envs: `r` (DESeq2, data.table), `annot` (python/pandas/scipy). Each script can be run alone (see headers).
 
 ## Contrasts (Table 1: log2FC = A over B)
 
@@ -32,7 +34,9 @@ Reads `04_…/results/rna_counts.tsv`, `07_…/results/mirna_counts.tsv`, `10_�
 
 ## MeDIP (`medip_fold_change.py`)
 
-No p-values (one pooled, unreplicated IP library per group). Median-of-ratios size factors on the 4 IP libraries; genes with mean normalised count ≥ 10 kept; pseudocount 1. Per contrast: the two matched ratios (SvC: VM/VV, MV/MM; OvO: VV/MV, VM/MM; DvD: VV/VM, MV/MM), the pooled ratio (sum A / sum B), and the consistent log2FC (smaller-magnitude matched ratio if same sign, else 0); `listed` = |consistent| ≥ 1. Run under both labellings: `ncbi` (`group`) and `thesis` (`medip_group_per_thesis`; swaps VM and MV, so OvO and DvD exchange). `medip_pair_correlation.tsv` gives the Spearman correlation between the two matched ratios (the honesty check). Input normalisation is not offered: one input serves all four IPs, so it cancels from every IP/IP ratio.
+No p-values (one pooled, unreplicated IP library per group). Median-of-ratios size factors on the 4 IP libraries; genes with mean normalised count ≥ 10 kept; pseudocount 1. Per contrast: the two matched ratios (SvC: VM/VV, MV/MM; OvO: VV/MV, VM/MM; DvD: VV/VM, MV/MM), the pooled ratio (sum A / sum B), and the consistent log2FC (smaller-magnitude matched ratio if same sign, else 0); `listed` = |consistent| ≥ 1. Run under both labellings: `ncbi` (`group`) and `thesis` (`medip_group_per_thesis`; swaps VM and MV, so OvO and DvD exchange; SvC's pooled log2FC is unchanged but its matched pairs are not — ncbi 10F/6F and 6M/10M, thesis 6M/6F and 10F/10M — so SvC's consistent log2FC, listed genes and pair Spearman do differ between labellings). The pooled log2FC is log2((mean A + 1)/(mean B + 1)), the same pseudocount scale as the matched ratios. Size factors need ≥ 50 genes with all four IP counts > 0 (else the run stops). `discordant` in the summary = genes where both matched ratios reach |log2FC| ≥ 1 with opposite signs; under pure noise a concordant call is as likely, so `discordant` is the empirical noise floor for `hits`.
+
+**Duplicates-kept sensitivity variant.** 63–71 % of MeDIP IP reads are flagged duplicates (1.3–2.2 M usable reads per library), so both versions are reported: primary (duplicates excluded) in `results/`, duplicates kept in `results/dupkept/` with the same file names. `summary_counts.tsv`, `medip_pair_correlation.tsv` and `medip_size_factors.tsv` carry a `variant` column (`primary` / `dupkept`; NA for RNA and miRNA); `results/medip_pair_correlation.tsv` holds both variants. `medip_pair_correlation.tsv` gives the Spearman correlation between the two matched ratios (the honesty check). Input normalisation is not offered: one input serves all four IPs, so it cancels from every IP/IP ratio.
 
 ## Outputs (`results/`)
 
@@ -43,7 +47,9 @@ No p-values (one pooled, unreplicated IP library per group). Median-of-ratios si
 | `{assay}_normalised_counts.tsv`, `{assay}_design.tsv`, `{assay}_pca.{pdf,tsv}` | size-factor normalised counts; design used; VST PCA (top 500) |
 | `medip_fc_{contrast}_{element}_{ncbi,thesis}.tsv` | normalised counts per group, matched ratios, pooled, consistent, listed |
 | `medip_pair_correlation.tsv`, `medip_size_factors.tsv` | honesty check; IP size factors |
-| `summary_counts.tsv` | assay × contrast (× element × labelling): tested, p<0.05, hits (padj<0.05 or listed), up, down, pair Spearman |
+| `dupkept/medip_*`, `dupkept/summary_medip.tsv` | MeDIP duplicates-kept variant, same layout |
+| `summary_counts.tsv` | strict TSV, columns `assay contrast fit element labelling variant rows_after_prefilter tested p05 hit_rule hits hits_up hits_down discordant pair_spearman`; `fit` ∈ `origin+destination+change`, `group_12lib`, `group_6lib_subset`, `fold_change_only_pooled` |
+| `input_tags.tsv`, `annotation_tag.txt` | annotation tag of each input; tag of the complete run |
 | `baseline_comparison.tsv` | optional, from `compare_baselines.py` |
 
 ## Validation (2026-12-21, local, DESeq2 1.42.0)
@@ -53,7 +59,9 @@ Run on `R3_revision/deseq_v3/rna_fragment_counts.tsv` and `mirna_counts.tsv` (co
 | RNA | SvC | OvO | DvD | VMvVV | MVvMM |
 |---|---|---|---|---|---|
 | earlier (6-lib subset for 4–5) | 0 | 180 | 2158 | 505 | 645 |
-| this script, subset fit | 0 | 196 | 2181 | 502 | 643 |
-| this script, 12-library fit | – | – | – | 856 | 691 |
+| this script, subset fit | 0 | 199 | 2182 | 491 | 637 |
+| this script, 12-library fit | – | – | – | 853 | 685 |
+
+(Re-run 2026-12-21 after the audit fixes, same DESeq2 1.42.0 env, `build_de/base_rna.tsv`: the numbers above; the code before the fixes gives byte-identical tables on the same input. An earlier version of this table listed 196 / 2181 / 502 / 643 / 856 / 691, which neither version reproduces.)
 
 miRNA contrasts 1–3 and subset fits match the earlier counts exactly (7, 163, 577, 205, 454); the 12-library fit gives 273 (VMvVV) and 332 (MVvMM). MeDIP script tested on synthetic counts with a planted 4× origin effect: under `ncbi` 193/293 planted genes listed in OvO and ~0 in SvC/DvD; under `thesis` the same genes move to DvD, as expected from the VM/MV swap. Unplanted matched-pair Spearman ≈ 0.01.
