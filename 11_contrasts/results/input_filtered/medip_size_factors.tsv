@@ -1,0 +1,17 @@
+variant	element	library	size_factor	rows_used
+primary	promoter	MeDIP_VV_6F	0.8459	5617
+primary	promoter	MeDIP_VM_10F	0.9737	5617
+primary	promoter	MeDIP_MV_6M	0.9722	5617
+primary	promoter	MeDIP_MM_10M	1.3161	5617
+primary	exon	MeDIP_VV_6F	0.8059	19016
+primary	exon	MeDIP_VM_10F	0.9781	19016
+primary	exon	MeDIP_MV_6M	0.9425	19016
+primary	exon	MeDIP_MM_10M	1.3972	19016
+primary	intron	MeDIP_VV_6F	0.8117	20523
+primary	intron	MeDIP_VM_10F	0.971	20523
+primary	intron	MeDIP_MV_6M	0.9419	20523
+primary	intron	MeDIP_MM_10M	1.3884	20523
+primary	genebody	MeDIP_VV_6F	0.8095	22108
+primary	genebody	MeDIP_VM_10F	0.9723	22108
+primary	genebody	MeDIP_MV_6M	0.9407	22108
+primary	genebody	MeDIP_MM_10M	1.3901	22108

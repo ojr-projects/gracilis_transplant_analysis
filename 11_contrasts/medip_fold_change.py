@@ -25,8 +25,17 @@ log2FC is unchanged but the matched pairs are not (ncbi: 10F/6F and 6M/10M; thes
 
 Input normalisation is not offered: there is one input library for all four IPs, so it cancels
 exactly from every IP/IP ratio (apart from the pseudocount).
+
+Input region filter (sensitivity set, optional): with --flags (stage 10 input_region_flags.tsv) and
+--filtered-outdir, every element table is re-analysed after dropping the features flagged there for
+that element (frac of length in anomalous input bins >= stage 10 threshold; size factors re-estimated
+on the remaining rows) and written to --filtered-outdir with the same file names.
+medip_input_filter_comparison.tsv (in --outdir) lists, per contrast/element/labelling, tested, hits,
+discordant and pair Spearman with and without the filter. The flag table's annotation_tag column must
+equal --expect-tag; if the table is absent or the tag differs, the filtered set is skipped with a note
+(tags are never mixed). The unfiltered outputs do not depend on these options.
 """
-import argparse, os
+import argparse, os, sys
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
@@ -95,6 +104,9 @@ def main():
     ap.add_argument("--min-lfc", type=float, default=1)
     ap.add_argument("--variant", default="primary", choices=["primary", "dupkept"],
                     help="primary = duplicates excluded; dupkept = duplicates kept (sensitivity)")
+    ap.add_argument("--flags", help="stage 10 input_region_flags.tsv (optional sensitivity filter)")
+    ap.add_argument("--expect-tag", help="annotation tag the flag table must carry")
+    ap.add_argument("--filtered-outdir", help="where the input-filtered set is written")
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
 
@@ -108,7 +120,7 @@ def main():
     # the open label question only ever swaps VM <-> MV
     assert maps["ncbi"]["VV"] == maps["thesis"]["VV"] and maps["ncbi"]["MM"] == maps["thesis"]["MM"]
 
-    corr_rows, summ_rows, sf_rows = [], [], []
+    tables = {}
     for el in a.elements.split(","):
         f = os.path.join(a.counts_dir, f"medip_counts_{el}.tsv")
         cts = pd.read_csv(f, sep="\t", index_col=0)
@@ -117,13 +129,59 @@ def main():
         assert not miss, f"{f} lacks {miss}"
         v = cts[libs].to_numpy()
         assert (v >= 0).all() and np.array_equal(v, np.round(v)), f"{f}: not integer counts"
+        tables[el] = cts
+    S, C = analyse(tables, maps, a, a.outdir)
+
+    flags = load_flags(a)
+    if flags is None:
+        return
+    os.makedirs(a.filtered_outdir, exist_ok=True)
+    filt, dropped = {}, {}
+    for el, cts in tables.items():
+        bad = set(flags.loc[(flags.element == el) & (flags.flagged == "yes"), "gene_id"])
+        keep = ~cts.index.isin(bad)
+        filt[el], dropped[el] = cts[keep], int((~keep).sum())
+    print(f"\ninput-filtered set: dropped {dropped}")
+    SF, CF = analyse(filt, maps, a, a.filtered_outdir)
+    k = ["variant", "contrast", "element", "labelling"]
+    cols = ["rows_after_prefilter", "tested", "hits", "discordant", "pair_spearman"]
+    cmp_ = S[k + cols].merge(SF[k + cols], on=k, suffixes=("_unfiltered", "_filtered"), validate="one_to_one")
+    cmp_.insert(4, "features_dropped", cmp_.element.map(dropped))
+    cmp_.insert(4, "flag_tag", a.expect_tag)
+    write_tsv(cmp_, os.path.join(a.outdir, "medip_input_filter_comparison.tsv"), index=False)
+    print(cmp_.to_string(index=False))
+
+
+def load_flags(a):
+    """The stage 10 flag table, or None (with a note) when it is absent or on another annotation."""
+    if not (a.flags and a.filtered_outdir):
+        return None
+    if not os.path.isfile(a.flags):
+        print(f"NOTE: no input flag table {a.flags}: input-filtered set skipped", file=sys.stderr)
+        return None
+    fl = pd.read_csv(a.flags, sep="\t", dtype=str)
+    need = {"gene_id", "element", "flagged", "annotation_tag"}
+    assert need <= set(fl.columns), f"{a.flags} lacks {sorted(need - set(fl.columns))}"
+    tags = sorted(set(fl.annotation_tag))
+    if not a.expect_tag or tags != [a.expect_tag]:
+        print(f"NOTE: {a.flags} carries annotation tag(s) {tags}, counts are on '{a.expect_tag}': "
+              "input-filtered set skipped (tags are never mixed)", file=sys.stderr)
+        return None
+    assert set(fl.flagged) <= {"yes", "no"}, f"{a.flags}: flagged must be yes/no"
+    return fl
+
+
+def analyse(tables, maps, a, outdir):
+    """The contrasts on {element: counts}; writes the per-contrast tables and the three summaries."""
+    corr_rows, summ_rows, sf_rows = [], [], []
+    for el, cts in tables.items():
         for lab, m in maps.items():
             res, corr, sf, n_sf = run(cts, m, a.min_mean, a.min_lfc)
             if lab == "ncbi":
                 sf_rows += [[a.variant, el, l, round(s, 4), n_sf] for l, s in sf.items()]
             for c, df in res.items():
                 df.index.name = "gene_id"
-                write_tsv(df, os.path.join(a.outdir, f"medip_fc_{c}_{el}_{lab}.tsv"))
+                write_tsv(df, os.path.join(outdir, f"medip_fc_{c}_{el}_{lab}.tsv"))
                 n, rho, desc, disc = corr[c]
                 corr_rows.append([a.variant, c, el, lab, desc, n, round(rho, 4)])
                 summ_rows.append(dict(assay="medip", contrast=c, fit="fold_change_only_pooled",
@@ -134,13 +192,14 @@ def main():
                                       hits_down=int((df.listed & (df.log2FC_consistent < 0)).sum()),
                                       pair_spearman=round(rho, 4), discordant=disc))
     C = pd.DataFrame(corr_rows, columns=["variant", "contrast", "element", "labelling", "pairs", "genes", "spearman"])
-    write_tsv(C, os.path.join(a.outdir, "medip_pair_correlation.tsv"), index=False)
+    write_tsv(C, os.path.join(outdir, "medip_pair_correlation.tsv"), index=False)
     write_tsv(pd.DataFrame(sf_rows, columns=["variant", "element", "library", "size_factor", "rows_used"]),
-              os.path.join(a.outdir, "medip_size_factors.tsv"), index=False)
+              os.path.join(outdir, "medip_size_factors.tsv"), index=False)
     S = pd.DataFrame(summ_rows)  # columns of summary_{rna,mirna}.tsv plus variant and discordant
-    write_tsv(S, os.path.join(a.outdir, "summary_medip.tsv"), index=False)
+    write_tsv(S, os.path.join(outdir, "summary_medip.tsv"), index=False)
     print(C.to_string(index=False))
     print(S[["variant", "contrast", "element", "labelling", "tested", "hits", "discordant", "hits_up", "hits_down"]].to_string(index=False))
+    return S, C
 
 
 if __name__ == "__main__":

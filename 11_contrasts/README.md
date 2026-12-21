@@ -38,6 +38,8 @@ No p-values (one pooled, unreplicated IP library per group). Median-of-ratios si
 
 **Duplicates-kept sensitivity variant.** 63–71 % of MeDIP IP reads are flagged duplicates (1.3–2.2 M usable reads per library), so both versions are reported: primary (duplicates excluded) in `results/`, duplicates kept in `results/dupkept/` with the same file names. `summary_counts.tsv`, `medip_pair_correlation.tsv` and `medip_size_factors.tsv` carry a `variant` column (`primary` / `dupkept`; NA for RNA and miRNA); `results/medip_pair_correlation.tsv` holds both variants. `medip_pair_correlation.tsv` gives the Spearman correlation between the two matched ratios (the honesty check). Input normalisation is not offered: one input serves all four IPs, so it cancels from every IP/IP ratio.
 
+**Input-region sensitivity set (added 2026-12-21 at the PI's request).** Stage 10 flags features lying mostly (≥ 50 % of their length) in input bins with anomalously high coverage (collapsed repeats, copy-number artefacts) or near-zero coverage (unmappable); see `10_MeDIP_counts/README.md`. For each variant, `medip_fold_change.py` repeats every MeDIP contrast after dropping the features flagged for that element in the same variant's `input_region_flags.tsv` (size factors and the mean ≥ 10 filter re-applied to the remaining rows) and writes the same file layout to `results/input_filtered/` and `results/dupkept/input_filtered/`, both labellings. `results/medip_input_filter_comparison.tsv` (both variants) gives side by side, per contrast × element × labelling: rows, tested, hits (listed), discordant and matched-pair Spearman, unfiltered and filtered, plus `features_dropped` and `flag_tag`. The flag table's `annotation_tag` must equal the MeDIP tag; if the table is absent or on another annotation, the filtered set is skipped with a `NOTE` in the log (tags are never mixed). The unfiltered outputs are unchanged by this (verified byte-identical, see `CODE_AUDIT.md`). The filtered set is a sensitivity check for artefact regions, not an input normalisation; `summary_counts.tsv` holds only the unfiltered results. The `dupkept` count tables must carry the same annotation tag as the primary ones, or the run stops.
+
 ## Outputs (`results/`)
 
 | File | Content |
@@ -48,6 +50,8 @@ No p-values (one pooled, unreplicated IP library per group). Median-of-ratios si
 | `medip_fc_{contrast}_{element}_{ncbi,thesis}.tsv` | normalised counts per group, matched ratios, pooled, consistent, listed |
 | `medip_pair_correlation.tsv`, `medip_size_factors.tsv` | honesty check; IP size factors |
 | `dupkept/medip_*`, `dupkept/summary_medip.tsv` | MeDIP duplicates-kept variant, same layout |
+| `{,dupkept/}input_filtered/` | MeDIP input-region-filtered sensitivity set, same layout |
+| `medip_input_filter_comparison.tsv` | tested, hits, discordant, pair Spearman with vs without the input filter (both variants) |
 | `summary_counts.tsv` | strict TSV, columns `assay contrast fit element labelling variant rows_after_prefilter tested p05 hit_rule hits hits_up hits_down discordant pair_spearman`; `fit` ∈ `origin+destination+change`, `group_12lib`, `group_6lib_subset`, `fold_change_only_pooled` |
 | `input_tags.tsv`, `annotation_tag.txt` | annotation tag of each input; tag of the complete run |
 | `baseline_comparison.tsv` | optional, from `compare_baselines.py` |
@@ -65,3 +69,5 @@ Run on `R3_revision/deseq_v3/rna_fragment_counts.tsv` and `mirna_counts.tsv` (co
 (Re-run 2026-12-21 after the audit fixes, same DESeq2 1.42.0 env, `build_de/base_rna.tsv`: the numbers above; the code before the fixes gives byte-identical tables on the same input. An earlier version of this table listed 196 / 2181 / 502 / 643 / 856 / 691, which neither version reproduces.)
 
 miRNA contrasts 1–3 and subset fits match the earlier counts exactly (7, 163, 577, 205, 454); the 12-library fit gives 273 (VMvVV) and 332 (MVvMM). MeDIP script tested on synthetic counts with a planted 4× origin effect: under `ncbi` 193/293 planted genes listed in OvO and ~0 in SvC/DvD; under `thesis` the same genes move to DvD, as expected from the VM/MV swap. Unplanted matched-pair Spearman ≈ 0.01.
+
+`tests/test_medip_filter.sh` (synthetic counts and flags): the unfiltered outputs are identical with and without the filter options, and (with `OLD_SCRIPT=`) byte-identical to the script before this change; the filtered set equals a run on counts with exactly the flagged rows removed by hand; flags apply per element; a wrong tag or a missing table skips the filtered set with a note. PASS (pandas 3.1.2, scipy 1.18.1). On the committed provisional stage 10 tables, the new and old scripts give byte-identical outputs for both variants, identical to the committed `results/`.

@@ -37,10 +37,10 @@ Every stage script follows this contract so stages can be built independently an
 | 08 | `$GRAC_WORK/08/bam/{library}.bam` (+`.bai`) | bowtie2, MAPQ≥10, duplicates marked |
 | 08 | `$GRAC_WORK/08/bw/{library}.cpm.bw`, `$GRAC_WORK/08/fragment_length.tsv` | CPM coverage of extended reads, duplicates excluded; `bw_dupkept/` holds the same with duplicates kept |
 | 09 | `09_methylome_models/results/profile_{library}.{depth,occurrence}.tsv.gz` | `gene_id` × 180 bins, columns `{feature}_{01..20}` in template order |
-| 09 | `.../results/models/*.tsv`, `figures/*.pdf` | Aggregated models and plots |
-| 10 | `10_MeDIP_counts/results/medip_counts_{promoter,exon,intron,genebody}.tsv` | `gene_id` + one integer column per MeDIP library, duplicates excluded. The duplicates-kept variant has the same files under `results/dupkept/`, as do stages 09 and 11. |
+| 09 | `.../results/models/*.tsv`, `figures/*.pdf` | Aggregated models and plots. `*_over_input.tsv` (+ `over_input_settings.txt`, `*over_input*.pdf`): aggregate log2 IP/Input enrichment with Input support and a `input_thin` flag; for model shape only, not group differences |
+| 10 | `10_MeDIP_counts/results/medip_counts_{promoter,exon,intron,genebody}.tsv` | `gene_id` + one integer column per MeDIP library, duplicates excluded. The duplicates-kept variant has the same files under `results/dupkept/`, as do stages 09 and 11. Also `input_bins.tsv.gz`, `input_bins_summary.tsv` and `input_region_flags.tsv` (`gene_id element length_bp frac_high frac_low flagged annotation_tag`: input artefact-region flags, one row per feature; per variant; absent if there is no Input library). |
 | 11 | `11_contrasts/results/{rna,mirna}_{SvC,OvO,DvD,VMvVV,MVvMM}.tsv` | `id, baseMean, log2FC, lfcSE, stat, pvalue, padj, log2FC_shrunk` |
-| 11 | `.../results/medip_fc_{SvC,OvO,DvD}_{element}_{ncbi,thesis}.tsv`, `summary_counts.tsv` | MeDIP fold changes under each labelling; counts of hits |
+| 11 | `.../results/medip_fc_{SvC,OvO,DvD}_{element}_{ncbi,thesis}.tsv`, `summary_counts.tsv` | MeDIP fold changes under each labelling; counts of hits. Input-region-filtered sensitivity set in `results/{,dupkept/}input_filtered/` (same names), compared in `medip_input_filter_comparison.tsv` |
 
 ## Annotation directory layout (stage 02)
 

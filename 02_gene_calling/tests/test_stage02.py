@@ -618,6 +618,38 @@ class TestStartAndPhase(unittest.TestCase):
         self.assertEqual(sorted((int(r[3]), r[7]) for r in rows), [(10, "0"), (30, "2")])
         self.assertEqual(al.read_gtf(path)["r.t1"].phase5, 2)
 
+    def test_phase_kept_through_attach_then_trimmed(self):
+        """A 5'-partial phase-1 BRAKER CDS keeps its phase through attach_utrs (BRAKER transcript and
+        braker_fit isoform) and is trimmed into frame by finalize_annotation."""
+        br = os.path.join(self.tmp, "e2e_braker.gtf")
+        stg = os.path.join(self.tmp, "e2e_stringtie.gtf")
+        with open(br, "w") as fh:
+            fh.write(gtf_line("chrS", "exon", 301, 403, "+", "q", "q.1"))
+            fh.write('chrS\ttest\tCDS\t301\t403\t.\t+\t1\tgene_id "q"; transcript_id "q.1";\n')
+        with open(stg, "w") as fh:
+            for tid, ex in (("s.1", [(250, 270), (290, 450)]), ("s.2", [(200, 220), (295, 430)])):
+                for a, b in ex:
+                    fh.write(gtf_line("chrS", "exon", a, b, "+", "s", tid))
+        mid = os.path.join(self.tmp, "e2e_models.gtf")
+        attach_utrs.main(["--braker", br, "--stringtie", stg, "--genome", self.fa, "--out", mid,
+                          "--stats", os.path.join(self.tmp, "e2e_stats.tsv")])
+        txs = al.read_gtf(mid)
+        coding = [t for t in txs.values() if t.cds]
+        self.assertEqual(sorted(t.attrs.get("cds_source") for t in coding), ["braker", "braker_fit"])
+        for t in coding:
+            self.assertEqual(t.phase5, 1, t.tid)
+            self.assertEqual(t.cds, [(301, 403)], t.tid)
+        out = os.path.join(self.tmp, "e2e_ann")
+        fa.main(["--gtf", mid, "--genome", self.fa, "--outdir", out, "--prefix", "Q"])
+        prots = read_fasta(os.path.join(out, "proteins.faa"))
+        self.assertEqual([v[1] for v in prots.values()], ["P" * 33])
+        st = {r["metric"]: r["value"] for r in read_tsv(os.path.join(out, "stats.tsv"))}
+        self.assertEqual(st["cds_5prime_phase_trimmed"], "2")
+
+    def test_projection_refuses_partial_parent(self):
+        t = al.Tx("q.1", "q", "chrS", "+", [(301, 403)], [(301, 403)], phase5=1)
+        self.assertIsNone(attach_utrs.project_cds([(290, 450)], t, self.genome))
+
 
 # ----------------------------------------------------------------------------- transdecoder
 

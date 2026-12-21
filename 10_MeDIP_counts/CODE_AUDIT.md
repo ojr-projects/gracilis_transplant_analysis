@@ -1,8 +1,39 @@
 # Code Audit: 10_MeDIP_counts
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
+**Status: changed after ALL CLEAR, awaiting re-confirmation**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21
+
+Code changed after the round-1 ALL CLEAR, so the stage needs re-confirmation.
+
+### 1. Input region flags (new; requested by Oliver, the PI)
+
+Oliver asked for the gDNA input to be used as an **artefact-region filter**. It is not used to normalise per-gene counts: at ~3.5 M usable reads (~6 reads/kb) it is too thin per gene, and one input shared by all four IPs cancels from every IP/IP ratio.
+
+| What | Where |
+|---|---|
+| Input library = the MeDIP sheet row with `group` = `Input` (at most one, else stop); none → step skipped with a log note, old flag tables removed | `run.sh:60-64`, `run.sh:159-167` |
+| Fixed bins (`INPUT_BIN`, default 10 kb, ≥ 1000) built from the input BAM header; last bin per scaffold is the partial remainder. `featureCounts -F SAF -s 0 -Q 10 --primary --read2pos 5` (+ `--ignoreDup` for primary): each read once at its 5' base, same MAPQ/duplicate handling as the variant. Cached with a `.params` sidecar (variant, bin size, bin-SAF md5, BAM size/mtime) | `run.sh:108-138` |
+| `input_bins.py` (new): rate = median count/length over full-length bins with count > 0; expected = rate × length; `unjudged` if expected < 20; `low` if count ≤ 0.1 × expected and Poisson P(X ≤ count) < 1e-6; `high` if count/expected > max(2, median + 5 × MAD×1.4826 of the ratio over judged non-low bins) and Poisson P(X ≥ count) < 1e-6; a feature (SAF intervals of `gene_id\|element` merged) is flagged when frac_high + frac_low ≥ 0.5. Exact Poisson tails computed in log space without scipy (the `map` env has no direct scipy dependency). Grid contiguity of the featureCounts output asserted | `input_bins.py` (all) |
+| Outputs per variant: `input_bins.tsv.gz`, `input_bins_summary.tsv`, `input_region_flags.tsv` (with an `annotation_tag` column so stage 11 can refuse a mismatched table) | `run.sh:159-167` |
+| Thresholds overridable via `INPUT_OPTS` | `run.sh:32-35` |
+
+### 2. Confirmation round-1 minor finding (stale `results/dupkept` when `VARIANTS=primary` after an annotation switch): fixed
+
+`run.sh:142-153`: for each variant **not** in `VARIANTS`, its outputs (count tables, input flag files, tag) are deleted unless its `annotation_tag.txt` equals the current tag; only the tags of the variants run are removed before reshaping, and `results/annotation_tag.txt` is written only when `primary` ran (`run.sh:172`; previously it was written unconditionally, so `VARIANTS=dupkept` after an annotation switch would have relabelled stale primary tables). Stage 11 now also checks the dupkept tag (see its log).
+
+### 3. Test change
+
+`tests/test_counts.sh:75` counted every `skipping` log line; the new input-bin reuse lines also contain it, so the check now counts only per-library count reuse (`]: counts exist for the same inputs`). New `tests/test_input_bins.sh`: planted high bin → `high`, planted empty bin → `low`, 500 bp scaffold-end bin → `ok`, 200 bp scaffold → `unjudged`; features in them flagged (overlapping intervals merged), a feature with 500/3000 bp in the high bin not flagged, 500/1000 bp flagged; a duplicate stack is `high` only in `dupkept`; reuse of bin counts; stale-variant removal (and keep on same tag); no-Input skip with counts still written.
+
+### Evidence that pre-existing outputs are unchanged
+
+- The count path (featureCounts per library, `reshape_counts.py`, settings, version) is untouched; the input bins are a separate featureCounts run into separate files.
+- `tests/test_counts.sh` run with the code before this change (copy of the committed stage) and after: `diff -r` of the two `results/` directories is empty (all count tables, assignment summaries, settings and tags byte-identical). Both tests PASS (featureCounts 2.1.1, pandas 3.1.2, local scratch env).
+- `bash -n run.sh tests/*.sh`: OK.
+- Not yet run on the real BAMs (box). Expected effect on real results: count tables unchanged; new files only.
 
 ## Confirmation - 2026-12-21 - round 1
 

@@ -1,8 +1,34 @@
 # Code Audit: 11_contrasts
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
+**Status: changed after ALL CLEAR, awaiting re-confirmation**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21
+
+Code changed after the round-1 ALL CLEAR, so the stage needs re-confirmation. `deseq_contrasts.R` and the RNA/miRNA path are untouched.
+
+### 1. Input-region-filtered MeDIP sensitivity set (new; requested by Oliver, the PI)
+
+| What | Where |
+|---|---|
+| `medip_fold_change.py`: the per-element loop is moved unchanged into `analyse(tables, maps, a, outdir)`; `main()` reads/validates all element tables first, then calls it for the unfiltered set (same files as before) | `medip_fold_change.py:122-133`, `174-202` |
+| New options `--flags`, `--expect-tag`, `--filtered-outdir`. `load_flags()` returns None with a `NOTE` when the table is absent or its `annotation_tag` column is not exactly `--expect-tag` (never mixes tags); checks required columns and `flagged` ∈ {yes, no} | `medip_fold_change.py:107-109`, `155-171` |
+| Filtered set: per element, drop the gene_ids flagged for that element, re-run `analyse` (size factors, mean ≥ 10 filter re-applied) into `--filtered-outdir` with the same file names; `medip_input_filter_comparison.tsv`: rows, tested, hits, discordant, pair Spearman unfiltered vs filtered, `features_dropped`, `flag_tag` | `medip_fold_change.py:135-152` |
+| `run.sh`: each variant passes its own stage-10 `input_region_flags.tsv`, `MED_TAG` and `<outdir>/input_filtered`; NOTE lines echoed to the console; the comparison tables of both variants merged into `results/medip_input_filter_comparison.tsv`. `summary_counts.tsv` unchanged (unfiltered only) | `run.sh:8-12`, `93-106`, `143-148` |
+
+Why: Oliver asked for the input to be used as an artefact-region filter (collapsed repeats / copy-number high bins, unmappable empty bins; rules in `10_MeDIP_counts/README.md`). It is a sensitivity check, not an input normalisation (one input cancels from every IP/IP ratio).
+
+### 2. Confirmation round-1 minor finding (dupkept MeDIP annotation tag not checked): fixed
+
+`run.sh:54-62`: when `10_MeDIP_counts/results/dupkept/medip_counts_*.tsv` exist, `dupkept/annotation_tag.txt` must exist (else "stage 10 incomplete") and equal the primary MeDIP tag (else stop: "re-run stage 10"). Stage 10 now also removes stale variant outputs (its own log).
+
+### Evidence that pre-existing outputs are unchanged
+
+- New `tests/test_medip_filter.sh`: unfiltered outputs identical with and without the filter options, with a wrong tag and with a missing flag table (`diff -r`); with `OLD_SCRIPT=` set to the committed script, unfiltered outputs byte-identical to it; filtered set identical (`diff -r`) to a run on counts with exactly the flagged rows removed by hand; flags applied per element; dropped counts in the comparison table as planted. PASS (pandas 3.1.2, scipy 1.18.1).
+- Real data: on the committed provisional `10_MeDIP_counts/results/{,dupkept/}medip_counts_*.tsv`, the new and the committed script give byte-identical outputs for both variants, and these equal the committed `11_contrasts/results/{,dupkept/}medip_fc_*`, `medip_size_factors.tsv`, `summary_medip.tsv` (`cmp`).
+- `bash -n run.sh tests/test_medip_filter.sh`: OK. `run.sh` itself was not run locally (needs the box envs).
+- Expected effect on results: existing files unchanged; new `input_filtered/` directories and `medip_input_filter_comparison.tsv` once stage 10 has produced flag tables.
 
 ## Confirmation - 2026-12-21 - round 1
 

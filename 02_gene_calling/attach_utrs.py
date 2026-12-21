@@ -106,7 +106,12 @@ def extend(exons, cds, strand, lo, hi, max5, max3):
 
 
 def project_cds(s_exons, t, genome):
-    """CDS on s_exons between T's start and stop codon, or None."""
+    """CDS on s_exons between T's start and stop codon, or None.
+
+    A 5'-partial parent CDS (GTF phase 1 or 2) is never projected: its first base is not a codon
+    start, so the frame on another exon chain cannot be checked from offset 0."""
+    if t.phase5:
+        return None
     lo, hi = t.cds[0][0], t.cds[-1][1]
     if not any(a <= lo <= b for a, b in s_exons) or not any(a <= hi <= b for a, b in s_exons):
         return None
@@ -199,7 +204,7 @@ def main(argv=None):
                 if best is None or key < best[0]:
                     best = (key, s, ex, c5, c3)
             nt = Tx(t.tid, g["gid"], t.chrom, strand, t.exons, t.cds,
-                    {"isoform_source": "braker", "cds_source": "braker"})
+                    {"isoform_source": "braker", "cds_source": "braker"}, t.phase5)
             if best:
                 _, s, ex, c5, c3 = best
                 used.add(s.tid)
@@ -225,9 +230,9 @@ def main(argv=None):
             fit = [t for t in g["txs"] if cds_fits(s.exons, t.cds)]
             if fit:
                 t = max(fit, key=lambda x: (x.cds_len(), x.tid))
-                cds, src = t.cds, "braker_fit"
+                cds, src, ph = t.cds, "braker_fit", t.phase5   # same CDS, so same 5' phase
             else:
-                cds, src = None, None
+                cds, src, ph = None, None, 0
                 for t in sorted(g["txs"], key=lambda x: (-x.cds_len(), x.tid)):
                     cds = project_cds(s.exons, t, genome)
                     if cds:
@@ -254,7 +259,8 @@ def main(argv=None):
                 continue
             seen.add(sig)
             k += 1
-            out_txs.append(Tx("%s.st%d" % (g["gid"], k), g["gid"], g["chrom"], strand, ex, cds, attrs))
+            out_txs.append(Tx("%s.st%d" % (g["gid"], k), g["gid"], g["chrom"], strand, ex, cds, attrs,
+                              ph if src == "braker_fit" else 0))
             st["isoform_" + src] += 1
         for t in out_txs:
             write_tx_gtf(out, t, source="attach_utrs")

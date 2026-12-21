@@ -72,5 +72,5 @@ chk intron g1 MeDIP_A 0; chk $D/intron g1 MeDIP_A 0
 grep -qP 'MeDIP_A\tprimary\t49\t49\t0' "$R/featurecounts_settings.tsv" || { echo "FAIL: settings not updated"; fail=1; }
 # re-run unchanged: reused
 RUNIT > "$W/rerun2.log" 2>&1
-[[ $(grep -c 'skipping' "$W/rerun2.log") == 4 ]] || { echo "FAIL: unchanged inputs not reused"; fail=1; }
+[[ $(grep -c '\]: counts exist for the same inputs' "$W/rerun2.log") == 4 ]] || { echo "FAIL: unchanged inputs not reused"; fail=1; }
 [[ $fail == 0 ]] && echo "stage 10 test: PASS" || { echo "stage 10 test: FAIL"; exit 1; }

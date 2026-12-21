@@ -1,8 +1,54 @@
 # Code Audit: 02_gene_calling
 
-**Status: fixes applied, awaiting confirmation audit**
+**Status: round-1 fixes applied, awaiting confirmation audit (round 2)**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Response to confirmation (round 1) — 2026-12-21
+
+| # | Finding | Disposition | What changed | Why |
+|---|---|---|---|---|
+| New major | `attach_utrs.py` reset `phase5` to 0 on BRAKER transcripts and `braker_fit` isoforms; `project_cds()` translated a 5'-partial parent from offset 0 | fixed | `attach_utrs.py`: the BRAKER output `Tx` now carries `t.phase5`; a `braker_fit` isoform carries the phase of the BRAKER transcript whose CDS it reuses (`projected` and `noncoding` stay 0); `project_cds()` returns `None` when the parent has `phase5 != 0`. | The finding is correct: without the phase, `finalize_annotation.py` could not trim a 5'-partial CDS into frame, so its protein would be out of frame. |
+| Required fix 2 | End-to-end test | fixed | `tests/test_stage02.py`: `test_phase_kept_through_attach_then_trimmed` passes a phase-1 BRAKER transcript with two StringTie donors through `attach_utrs.main()` then `finalize_annotation.main()` and asserts phase 1 on both the BRAKER transcript and the `braker_fit` isoform, then an in-frame protein and `cds_5prime_phase_trimmed = 2`; `test_projection_refuses_partial_parent` covers `project_cds()`. 36/36 tests pass. | Requested by the confirmation. |
+| Correction 1 | Stages affected by the provisional rebuild are 06 (`utr3.fa`) and 09 (`utr3.bed`, `flank3.bed`), not 10 and 11 | accepted | No code change. | `elements.saf` is unchanged by fix 1. |
+
+**Effect on results:** none on anything produced. `attach_utrs.py` runs only in the BRAKER3 branch (`finalize_braker.sh`), which has not been run; the provisional annotation does not use it.
+
+## Confirmation - 2026-12-21 - round 1
+
+VERDICT: FURTHER FIXES REQUIRED
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| Pre-audit change | `provisional.sh:90-91` TransDecoder >= 6 single wrapper (`TransDecoder -t tx.fa -m 100 -O td --no_refine_starts [-S]`) | confirmed sound | Matches `transdecoder 7.0.0` in `00_setup/envs/lock/versions.txt` and produced the committed provisional stats (24,817 genes, 79.3% BUSCO metazoa_odb12). |
+| 1 | major: `SpanIndex` ignores neighbours already overlapping `pos` | confirmed fixed | `02_gene_calling/annotlib.py:436-499` replaces `SpanIndex` with `ObstacleIndex` (verified exact against brute force on 500×15 random interval queries); `attach_utrs.py:159-165` clips against other genes' CDS pieces on either strand while guaranteeing `g["lo"] <= g["cs"] <= g["ce"] <= g["hi"]`; `finalize_annotation.py:220-245` clips inferred 3′UTRs against other genes' merged exons on either strand. All 10 new neighbour tests pass. |
+| 2 | major: `project_cds()` does not require an intact start codon | confirmed fixed | `02_gene_calling/attach_utrs.py:123-124` requires `seq[:3] == "ATG"` whenever the parent BRAKER CDS starts with `ATG`; verified by `test_projection_needs_start_codon`. |
+| 3 | major: `braker3.sh` MD5 never checked, HTTP 416 resume, orphaned background fetches | confirmed fixed | `02_gene_calling/braker3.sh:53-113` looks up `$(basename "$url")` in Ensembl's `md5sum.txt` (dying if missing unless `ALLOW_NO_MD5=1`), adds `braker3.sh verify`, handles complete files / fresh retry on failed `curl -C -`, and traps/waits background fetches cleanly. |
+| 4 | major: `FORCE=1` reuses stale BUSCO summaries | confirmed fixed | `02_gene_calling/busco_proteins.sh:22-40` validates `input.stamp` (`md5sum` of `proteins.faa` + lineage) before reusing any summary and writes `busco_<name>.tsv` atomically; `finalize_braker.sh:39` sets `F=--force` whenever `attach_utrs.py` runs. |
+| 5 | minor: `provisional.sh` (a) merge glob, (b) empty `unstranded.ids`, (c) non-atomic gff3, (d) no `FORCE` | confirmed fixed (a); decline accepted (b–d) | `02_gene_calling/provisional.sh:63-64` builds `MERGE_IN` from sample-sheet `LIBS` only, and lines 35–39 fix version extraction and write `results/provisional_versions.txt`. Declining (b–d) is acceptable given the completed provisional run and delete-to-rebuild idempotency rule. |
+| 6 | minor: (a) GTF phase discarded, (b) `cds_without_stop()` no length check | fix incorrect (a); confirmed fixed (b) | (b) `02_gene_calling/finalize_annotation.py:94` now checks `len(seq) % 3` before splitting a stop codon. (a) `annotlib.read_gtf`, `write_tx_gtf`, and `finalize_annotation.build_genes` handle `phase5` correctly, **but `attach_utrs.py` drops `phase5` before calling `write_tx_gtf`**: line 201–202 constructs `nt = Tx(t.tid, g["gid"], t.chrom, strand, t.exons, t.cds, {...})` without `phase5=t.phase5`, and line 257 likewise constructs `braker_fit` isoforms without `phase5=t.phase5` (reproduced directly: a phase-1 BRAKER CDS emerges from `attach_utrs.py` with `phase5 = 0` on both `g1.t1` and `g1.st1`). On the upcoming final BRAKER3 run (`finalize_braker.sh`), every 5′-partial phase-1/2 BRAKER3 gene will still have its phase reset to `0` before reaching `finalize_annotation.py` and will translate out of frame into `proteins.faa`. |
+| 7 | minor: single-exon unstranded fragments become `noncoding_isoform` | confirmed fixed | `02_gene_calling/attach_utrs.py:241-243` drops single-exon fragments (`len(s.exons) < 2`) that hold no complete CDS; verified by `test_single_exon_fragment_not_noncoding_isoform`. |
+| 8 | minor: missing unit tests (a–d) | confirmed fixed (d); decline accepted (a–c) | 13 new tests added (34/34 pass), covering `ObstacleIndex`, overlapping/nested/adjacent neighbours on both strands, start-codon projection, phase trimming/roundtrip, and single-exon fragment dropping. |
+| 9 | minor: stale `genome.sm.fa`, non-atomic TSVs, no `provisional_versions.txt` | confirmed fixed | `braker3.sh:154-156` refreshes `$W/in/genome.sm.fa` on `cmp` mismatch; `attach_utrs.py:267-271`, `compare_models.py:86-90`, `finalize_braker.sh:94-98`, and `busco_proteins.sh:38-39` write TSVs atomically via `.tmp` + rename; `provisional.sh:39` writes `results/provisional_versions.txt`. |
+
+### New findings
+
+| Severity | File & line | What is wrong | Concrete consequence | Suggested fix |
+|---|---|---|---|---|
+| major | `02_gene_calling/attach_utrs.py:108-125, 201-202, 227-228, 257` | `attach_utrs.py` drops `t.phase5` when creating output `Tx` objects for BRAKER transcripts (line 201–202) and `braker_fit` isoforms (line 257), resetting `phase5` to `0` before `write_tx_gtf`. Additionally, `project_cds()` (line 108–125) translates `t.cds` from offset 0 without checking `t.phase5 == 0`. | Every 5′-partial phase-1/2 BRAKER3 coding transcript loses its phase in `final_models.gtf`, bypassing `finalize_annotation.py:169` trimming and producing out-of-frame proteins in final `proteins.faa` (affecting BUSCO and stage 03 eggNOG-mapper) and wrong CDS phases in `genes.gtf`/`genes.gff3`. | Pass `phase5=t.phase5` in `Tx(...)` on line 201–202 and for `braker_fit` isoforms on line 257 (keeping `phase5=0` for `projected`/`noncoding`), and return `None` at the top of `project_cds()` when `t.phase5 != 0`. |
+
+### Required fixes to clear stage 02
+
+1. In `02_gene_calling/attach_utrs.py`, preserve `phase5=t.phase5` when constructing BRAKER output transcripts (`line 201–202`) and `braker_fit` isoforms (`line 227–228, 257`, keeping `phase5=0` for `projected` and `noncoding`), and reject `t.phase5 != 0` in `project_cds()` (`line 108–125`).
+2. Add an end-to-end unit test in `02_gene_calling/tests/test_stage02.py` passing a phase-1 or phase-2 BRAKER transcript (plus a `braker_fit` isoform) through `attach_utrs.main()` → `finalize_annotation.main()`, asserting that `phase5` is preserved out of `attach_utrs.py` and trimmed to an in-frame protein in `proteins.faa`.
+
+### Verification of "Effect on results"
+
+Mostly accurate, with two corrections:
+1. For the already-built provisional annotation (`AgraP`), `provisional_stats.tsv` confirms the counts cited (24,817 genes; 1,008 inferred + 24 none 3′UTRs), and only fix 1 affects provisional outputs (`utr3.bed`, `flank3.bed`, `utr3.fa`, `gene_info.tsv`, `stats.tsv`). Note that the downstream stages affected by those files are **stage 06** (`utr3.fa`) and **stage 09** (`utr3.bed`, `flank3.bed`), whereas stages 10 and 11 depend on `elements.saf`, which is unchanged.
+2. Because fix 6a is incomplete in `attach_utrs.py`, the BRAKER3 final branch (`finalize_braker.sh`) should not be run until the 2 items above are fixed.
 
 ## Response to audit — 2026-12-21
 
