@@ -14,6 +14,7 @@ import enrichment_by_class  # noqa: E402
 import mirna_classes  # noqa: E402
 import null_shuffled_seeds as null  # noqa: E402
 import parse_miranda  # noqa: E402
+import plot_degree_distribution  # noqa: E402
 import scan_seed_sites  # noqa: E402
 import seedlib  # noqa: E402
 
@@ -527,6 +528,38 @@ class ClassTable(unittest.TestCase):
         self.assertIn("mature, conserved, CPM ≥ 10", R0)
         self.assertEqual((R0["all miRNAs"]["min_cpm"], R0["all miRNAs"]["class_cpm"]), (0, 10))
         self.assertEqual({r[16] for r in rows}, {"seedperm"})
+
+
+class DegreeDistribution(unittest.TestCase):
+    counts = [{"mirna": "a", "real_targets_8mer": "50"}, {"mirna": "b", "real_targets_8mer": "500"},
+              {"mirna": "s", "real_targets_8mer": "55"}, {"mirna": "ALL", "real_targets_8mer": "605"}]
+    classes = [{"mirna": "a", "arm_type": "mature"}, {"mirna": "b", "arm_type": "mature"},
+               {"mirna": "s", "arm_type": "star"}]
+    # a: 4 controls, b: 1 control, s: 2 controls -> each miRNA weighs 1 in the null
+    controls = ([{"mirna": "a", "targets_8mer": str(t)} for t in (12, 50, 60, 900)] +
+                [{"mirna": "b", "targets_8mer": "120"}] +
+                [{"mirna": "s", "targets_8mer": str(t)} for t in (55, 70)])
+
+    def test_weights_sum_to_mirnas_and_bin_counts(self):
+        edges, rows, w = plot_degree_distribution.degree_table(self.counts, self.controls, self.classes, 1)
+        self.assertEqual([round(e) for e in edges], [10, 100, 1000])
+        for g, n in (("all", 3), ("mature", 2), ("star", 1)):
+            self.assertAlmostEqual(sum(x for _, x in w[g]), n)
+            gr = [r for r in rows if r[0] == g]
+            self.assertAlmostEqual(sum(r[4] for r in gr), n)
+            self.assertEqual(sum(r[3] for r in gr), n)
+        R = {(r[0], round(r[1])): r for r in rows}
+        # all, bin [10,100): real a, s; null a 3/4 + s 2/2 = 1.75. bin [100,1000): real b; null a 1/4 + b 1
+        self.assertEqual((R[("all", 10)][3], R[("all", 10)][4]), (2, 1.75))
+        self.assertEqual((R[("all", 100)][3], R[("all", 100)][4]), (1, 1.25))
+        self.assertEqual((R[("mature", 10)][3], R[("mature", 10)][4]), (1, 0.75))
+        self.assertEqual(R[("all", 10)][7], 55)            # real median of 50, 55, 500
+        # null weighted median, mature: 12,50,60 (.25 each) reach .75 < 1 -> 120 (b, weight 1)
+        self.assertEqual(R[("mature", 10)][8], 120)
+
+    def test_mismatched_ids_fail(self):
+        with self.assertRaises(SystemExit):
+            plot_degree_distribution.degree_table(self.counts, self.controls, self.classes[:2])
 
 
 if __name__ == "__main__":
