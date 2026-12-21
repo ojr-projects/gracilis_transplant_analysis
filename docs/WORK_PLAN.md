@@ -172,6 +172,9 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 ### 12_functional_enrichment (next phase, to be discussed)
 - Matched backgrounds per data type; eggNOG annotation from stage 03.
 - miRNA differentials propagated over the stage 06 network, tested against a miRNA-resampling null and the shuffled-seed null.
+- **Core test (decided 2026-12-21): do the network edges carry expression signal?** For each contrast, take the miRNAs that change (stage 11) and ask whether their predicted targets shift in the opposite direction in the RNA-seq (stage 11 log2FC) more than the targets of the same miRNAs' composition-matched control seeds do. This is the direct test of whether the stage 06 edges are usable, and it sets how the propagation is built. Background: per edge the 8mer network is close to chance (real/null 1.08 pooled; the typical miRNA has no excess over its controls), so nothing is read from single edges and every network statistic is tested against the control-seed networks.
+- The working network for this stage is the stage 06 **expressed mature-arm network** (mature arms of expressed miRNAs), not the full 8mer network: star arms and rare novel miRNAs add about half the edges and no excess over the null.
+- **Supplementary figure (noted 2026-12-21):** the stage 06 plot of real/null target excess by arm and expression class (`06_miRNA_targets_network/results/network_enrichment_by_class.{png,pdf}`) is a candidate panel for the miRNA network supplementary figure.
 
 ## 6. Execution: tracks and order
 
