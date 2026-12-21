@@ -139,6 +139,34 @@ class StarArms(unittest.TestCase):
         self.assertEqual(summ["emitted_star_arms_additional_sequences"], 1)
         self.assertEqual(sorted((m, p) for m, p, *_ in pmap if m.endswith("3p.2")), [("Agra-miR-N1-3p.2", "Agra-miR-N1.L2")])
 
+    def test_aliased_star_id_not_reused(self):
+        """Confirmation round 1: a star merged into another miRNA as an alias keeps its id; the
+        group's next distinct star takes .2 instead of the same id."""
+        MB = "GGATCCTTAGACGATACGGATC"
+        r, _, summ = self.run_c([mk("a", 9, NOV, S1, 20, start0=0),
+                                 mk("b", 8, MB, NOV, 30, start0=500),     # star == group a's mature
+                                 mk("c", 7, MB, S2, 40, start0=900)])     # a distinct star
+        ids = set(r)
+        aliases = {x for v in r.values() for x in v["aliases"]}
+        self.assertFalse(ids & aliases, ids & aliases)
+        self.assertIn("Agra-miR-N2-3p", aliases)
+        self.assertEqual(r["Agra-miR-N2-3p.2"]["sequence"], S2)
+        self.assertNotIn("Agra-miR-N2-3p", ids)
+
+    def test_core_precursor_header_is_core_interval(self):
+        L5, R5 = "ACGTACGTACGTAC", "TTGACCATGGTACA"
+        with tempfile.TemporaryDirectory() as d:
+            for strand, body in (("+", CORE), ("-", curate.revcomp(CORE))):
+                g = write_genome(f"{d}/g{len(strand + body) % 7}{strand == '+'}.fa", {"c": L5 + body + R5})
+                c = mk("a", 9, LET7, STAR, 20, start0=14)
+                c.update(precursor=CORE, pend=14 + len(CORE), strand=strand)
+                _, precs, _, _, _ = curate.curate([c], curate.RefIndex([]), args(), base1=0, genome=g)
+                pid, desc, seq, core, core_desc = precs[0]
+                self.assertTrue(desc.startswith(f"c:5-{14 + len(CORE) + 10}:{strand} "), desc)
+                self.assertTrue(core_desc.startswith(f"c:15-{14 + len(CORE)}:{strand} "), core_desc)
+                self.assertNotIn("flank5=", core_desc)
+                self.assertEqual(len(core), 14 + len(CORE) - 15 + 1)
+
 
 class Rfam(unittest.TestCase):
     def test_classes(self):

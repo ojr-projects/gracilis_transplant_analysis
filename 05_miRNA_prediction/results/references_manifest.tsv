@@ -1,0 +1,17 @@
+file	url	md5	n_seqs	date
+mirgenedb_efe_mature.fa	https://mirgenedb.org/fasta/efe?mat=1	894f79a38411b35b2d634331d8e54c49	196	2026-12-21
+mirgenedb_efe_pre.fa	https://mirgenedb.org/fasta/efe?pre=1	982e49c14c555e95ab2e06abb9fc0cfb	187	2026-12-21
+mirgenedb_cte_mature.fa	https://mirgenedb.org/fasta/cte?mat=1	b25f5c463aa7bb94e0e4cbfb5a555ac1	130	2026-12-21
+mirgenedb_cte_pre.fa	https://mirgenedb.org/fasta/cte?pre=1	5075872978faaf9dbc5e1f09a4433590	125	2026-12-21
+mirgenedb_ofu_mature.fa	https://mirgenedb.org/fasta/ofu?mat=1	9d89040a76a6ee2709a442bcea2af041	102	2026-12-21
+mirgenedb_ofu_pre.fa	https://mirgenedb.org/fasta/ofu?pre=1	ec5989be46d6e6a005bac7d7ea23209d	98	2026-12-21
+mirgenedb_pdu_mature.fa	https://mirgenedb.org/fasta/pdu?mat=1	17344e182915fdc4a44d85a3f0dc4473	124	2026-12-21
+mirgenedb_pdu_pre.fa	https://mirgenedb.org/fasta/pdu?pre=1	96d9b1828cdf793709c1785f753232b6	119	2026-12-21
+mirgenedb_snu_mature.fa	https://mirgenedb.org/fasta/snu?mat=1	f5b9543779bda9cc5a96362e3522b563	82	2026-12-21
+mirgenedb_snu_pre.fa	https://mirgenedb.org/fasta/snu?pre=1	684180b8d460b03cde80b8cc9ae5edde	81	2026-12-21
+mirgenedb_dgr_mature.fa	https://mirgenedb.org/fasta/dgr?mat=1	653c26bacf311c36f837de49a5a800bc	79	2026-12-21
+mirgenedb_dgr_pre.fa	https://mirgenedb.org/fasta/dgr?pre=1	fc28335a916fb2f452628c2aa1020a1d	78	2026-12-21
+mirgenedb_all_mature.fa	https://mirgenedb.org/fasta/ALL?mat=1	bc5ef67a6b089f7bef209d93e06a0f33	20861	2026-12-21
+mirbase_mature.fa	https://www.mirbase.org/download/mature.fa	151877dd45b8cb3227b1177b3c0861b5	74463	2026-12-21
+mirbase_hairpin.fa	https://www.mirbase.org/download/hairpin.fa	131bc5c2bd7a98b01aa7f1eb62d7baa6	46603	2026-12-21
+mirbase_browse.html	https://www.mirbase.org/browse/	4fd86d06d395a2a5e0c41b198f1cf116	0	2026-12-21

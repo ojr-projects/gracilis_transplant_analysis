@@ -444,8 +444,10 @@ def curate(cands, refs, a, base1=1, genome=None, rfam_hits=None):
                 items = [(g["mature"], sum(c["mature_reads"] for c in g["loci"]), g["loci"], rep["star"])]
             else:
                 items = [(sq, n, cs, g["mature"]) for sq, n, cs in star_variants(g)]
-            k = 0  # star sequences of this group emitted under their own id so far
-            for seq, reads, carriers, other in items:
+            # k = position of the sequence among this group's arms of this phase. It advances for every
+            # variant, also one merged into an already emitted miRNA as an alias, so the id that
+            # alias carries (e.g. the plain -3p) is never given again to a different sequence.
+            for k, (seq, reads, carriers, other) in enumerate(items):
                 arm = arm_of(carriers[0], seq, other)
                 if phase == "star" and arm == g.get("mature_arm"):
                     arm = "3p" if arm == "5p" else "5p"
@@ -465,7 +467,6 @@ def curate(cands, refs, a, base1=1, genome=None, rfam_hits=None):
                     g["arm_ids"][seq] = seq2id[seq]
                     continue
                 n_extra_star += phase == "star" and k > 0
-                k += 1
                 seq2id[seq] = mid
                 g["arm_ids"][seq] = mid
                 top = carriers[0]
@@ -512,8 +513,12 @@ def curate(cands, refs, a, base1=1, genome=None, rfam_hits=None):
             seq, lf, rf, gs, ge = flank_precursor(c, genome, base1, flank)
             n_clipped += genome is not None and flank > 0 and (lf < flank or rf < flank)
             L = len(c["precursor"])
-            precs.append((pid, f"{c['chrom']}:{gs}-{ge}:{c['strand']} mirdeep2_id={c['id']} score={c['score']:g} "
-                               f"flank5={lf} flank3={rf} core={lf + 1}-{lf + L}", seq, c["precursor"]))
+            # genomic interval of the un-flanked core (left/right flank swap on the minus strand)
+            cs, ce = (gs + lf, ge - rf) if c["strand"] != "-" else (gs + rf, ge - lf)
+            tail = f"mirdeep2_id={c['id']} score={c['score']:g}"
+            precs.append((pid, f"{c['chrom']}:{gs}-{ge}:{c['strand']} {tail} "
+                               f"flank5={lf} flank3={rf} core={lf + 1}-{lf + L}", seq, c["precursor"],
+                          f"{c['chrom']}:{cs}-{ce}:{c['strand']} {tail}"))
             for aseq, mid in g.get("arm_ids", {}).items():
                 i = c["precursor"].find(aseq)
                 if mid and i >= 0:
@@ -561,11 +566,11 @@ def write_outputs(outdir, records, precs, pmap, summ, table, theader, rfam_rows=
             row = dict(r, aliases=";".join(r["aliases"]) or "NA", score=f"{r['score']:g}")
             fh.write("\t".join(str(row[c]) for c in INFO_COLS) + "\n")
     with _Atomic(f"{outdir}/precursors.fa") as fh:
-        for pid, desc, seq, _ in precs:
+        for pid, desc, seq, _, _ in precs:
             fh.write(f">{pid} {desc}\n{seq}\n")
     with _Atomic(f"{outdir}/precursors_core.fa") as fh:  # miRDeep2 consensus precursors, no flanks
-        for pid, desc, _, core in precs:
-            fh.write(f">{pid} {desc.split(' flank5=')[0]}\n{core}\n")
+        for pid, _, _, core, core_desc in precs:   # header carries the core's own genomic interval
+            fh.write(f">{pid} {core_desc}\n{core}\n")
     with _Atomic(f"{outdir}/mature_precursor_map.tsv") as fh:
         fh.write("\t".join(MAP_COLS) + "\n")
         for row in pmap:

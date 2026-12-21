@@ -12,7 +12,7 @@ conserved_groups	259
 novel_groups	282
 emitted_mature_arms	541
 emitted_star_arms	344
-emitted_star_arms_additional_sequences	52
+emitted_star_arms_additional_sequences	53
 final_mirnas	885
 precursor_flank_nt	10
 precursors_flank_clipped_at_scaffold_end	0

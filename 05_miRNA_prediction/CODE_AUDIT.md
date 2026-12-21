@@ -1,8 +1,21 @@
 # Code Audit: 05_miRNA_prediction
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
+**Status: changed after ALL CLEAR, awaiting re-confirmation**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-21 (round-1 minor findings; split run final)
+
+| Item | Disposition | What changed, where | Why | Effect on results |
+|---|---|---|---|---|
+| Round-1 minor: `precursors_core.fa` header carried the flanked interval | fixed | `curate.py`: each precursor record now also holds a header with the core's own genomic interval (left/right flank swapped on the minus strand); `write_outputs` uses it for `precursors_core.fa`. Test `test_core_precursor_header_is_core_interval` (both strands). | The header was 20 bp wider than the sequence. | `precursors_core.fa` headers only (665 records). No stage reads this file. |
+| Round-1 minor: `Agra-miR-N28-3p` was both a primary ID and an alias of another sequence | fixed | `curate.py` star-emission loop: the variant index is the position of the star among the group's stars (`enumerate`), so it advances also when a star is merged into an existing record as an alias. Test `test_aliased_star_id_not_reused`. | An ID must name one sequence. | One ID renamed: `Agra-miR-N28-3p` (sequence `GTGGACTTTACTAATTCGTGGA`) is now `Agra-miR-N28-3p.2`; `emitted_star_arms_additional_sequences` 52 → 53. `mirnas.fa`, `mirna_info.tsv`, `mature_precursor_map.tsv` and stage 07 `mirna_counts.tsv` differ in that one name only (same 885 sequences, same counts). The miRNA has 4 reads in total, is below the stage 11 filter, and no contrast table changed. Stage 06 was re-run because the name is in the edge tables. |
+| Round-1 minor: `run.sh` did not run the Rfam check | fixed | `run.sh`: runs `rfam_check.py` and passes `--rfam-hits`, `--rfam-policy`, `--flank` to `curate.py`; `curate.log` is written via a temporary file; new `SOURCE` (`split` default, `unsplit`) selects the miRDeep2 result and is recorded in `results/mirdeep2_source.txt`; the provenance copy `mirdeep2_result.csv.gz` is of the selected result. | The unsplit run that was executing the old `run.sh` has finished, so the script could be edited. | The committed results were re-made with `SOURCE=split bash run.sh`; apart from the items above they are identical to the round-1 confirmed results. |
+| Decision: split run is final | recorded | `run.sh` default `SOURCE=split`; `docs/WORK_PLAN.md` decision 9. | Oliver's decision of 2026-12-21: the split run is the audited one that all results rest on; the unsplit run is a reference only. | See the comparison below. |
+
+**Split against unsplit (`results/split_vs_unsplit.tsv`, loci matched by coordinates):** at score ≥ 4 the split run reports 734 loci and the unsplit run 725; 686 match (Jaccard 0.887), 35 are only in the split run and 29 only in the unsplit run; 92% of matched loci have the same mature sequence. After curation the two sets share 791 mature/star sequences, with 94 only in the split set (885) and 86 only in the unsplit set (877, curated by the old wrapper without the Rfam check). The 94 split-only miRNAs carry 2.0% of assigned reads (880,863 of 43,727,826; median 36 reads each; the largest is `Agra-Mir-10-P5-5p` with 530,156). The cause of the differences has not been traced; the likely one is that each chunk aligns the full read set only to its own precursors, so reads shared between paralogous precursors in different chunks are counted differently from the unsplit run.
+
+When the unsplit run finished, the old `run.sh` it was executing curated from the unsplit result and overwrote `results/` on the box (877 miRNAs). That copy was moved aside (`$GRAC_WORK/05/unsplit_curation`) and never committed or used downstream.
 
 ## Confirmation - 2026-12-21 - round 1
 
