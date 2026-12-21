@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fold-change-only MeDIP contrasts 1-3 (no p-values: one pooled, unreplicated library per group).
 
-For each element table (promoter, exon, intron, genebody) and each labelling of the MeDIP libraries
-(ncbi = sample-sheet `group`; thesis = `medip_group_per_thesis`):
+For each element table (promoter, exon, intron, genebody), with the MeDIP libraries labelled by the
+sample-sheet `group` column (the NCBI labels; labelling = "ncbi" in every table and file name):
   * median-of-ratios size factors on the 4 IP libraries (input excluded);
   * keep genes with mean normalised IP count >= --min-mean (default 10);
   * pseudocount 1 on normalised counts;
@@ -19,9 +19,10 @@ two matched ratios: the honesty check), medip_size_factors.tsv and summary_medip
 (primary = duplicates excluded, dupkept = duplicates kept) is recorded in the summary, correlation and
 size-factor tables.
 
-Labelling note: the ncbi/thesis swap exchanges VM and MV. OvO and DvD exchange; for SvC the pooled
-log2FC is unchanged but the matched pairs are not (ncbi: 10F/6F and 6M/10M; thesis: 6M/6F and
-10F/10M), so SvC's consistent log2FC, listed genes and pair Spearman differ between labellings.
+Labelling note: the VM/MV label question is closed (PI decision 2026-12-21; genotype check, stage 08
+genotype_check_library_match.png): the NCBI labels are correct and the only ones used. The earlier
+second labelling (sheet column medip_group_per_thesis) is no longer read; stale *_thesis.tsv outputs
+in --outdir and --filtered-outdir are deleted on every run. Matched SvC pairs: 10F/6F and 6M/10M.
 
 Input normalisation is not offered: there is one input library for all four IPs, so it cancels
 exactly from every IP/IP ratio (apart from the pseudocount).
@@ -45,7 +46,7 @@ CONTRASTS = {  # name: (A groups, B groups, matched pairs (A, B))
     "OvO": (["VV", "VM"], ["MV", "MM"], [("VV", "MV"), ("VM", "MM")]),
     "DvD": (["VV", "MV"], ["VM", "MM"], [("VV", "VM"), ("MV", "MM")]),
 }
-LABELLINGS = {"ncbi": "group", "thesis": "medip_group_per_thesis"}
+LABELLINGS = {"ncbi": "group"}  # NCBI labels only (label item closed 2026-12-21)
 MIN_SF_ROWS = 50
 
 
@@ -117,8 +118,9 @@ def main():
         m = dict(zip(sh[col], sh.library))
         assert sorted(m) == ["MM", "MV", "VM", "VV"], f"{lab}: groups {sorted(m)}"
         maps[lab] = m
-    # the open label question only ever swaps VM <-> MV
-    assert maps["ncbi"]["VV"] == maps["thesis"]["VV"] and maps["ncbi"]["MM"] == maps["thesis"]["MM"]
+    remove_thesis_outputs(a.outdir)
+    if a.filtered_outdir:
+        remove_thesis_outputs(a.filtered_outdir)
 
     tables = {}
     for el in a.elements.split(","):
@@ -150,6 +152,14 @@ def main():
     cmp_.insert(4, "flag_tag", a.expect_tag)
     write_tsv(cmp_, os.path.join(a.outdir, "medip_input_filter_comparison.tsv"), index=False)
     print(cmp_.to_string(index=False))
+
+
+def remove_thesis_outputs(d):
+    """Delete per-contrast tables of the retired thesis labelling left by an earlier run."""
+    if os.path.isdir(d):
+        for f in sorted(os.listdir(d)):
+            if f.startswith("medip_fc_") and f.endswith("_thesis.tsv"):
+                os.remove(os.path.join(d, f))
 
 
 def load_flags(a):

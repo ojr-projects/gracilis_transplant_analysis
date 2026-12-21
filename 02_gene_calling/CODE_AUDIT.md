@@ -1,8 +1,28 @@
 # Code Audit: 02_gene_calling
 
-**Status: round-1 fixes applied, awaiting confirmation audit (round 2)**
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 2)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-21 - round 2
+
+VERDICT: ALL CLEAR
+
+### Judgement of round-1 required fixes
+
+| # | Round-1 item (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major (6a): `attach_utrs.py` dropped `t.phase5` on BRAKER transcripts and `braker_fit` isoforms; `project_cds()` did not reject `t.phase5 != 0` | confirmed fixed | `02_gene_calling/attach_utrs.py:206-207` passes `t.phase5` into `nt`; lines 233, 235, 262–263 pass `ph` (`t.phase5`) for `braker_fit` isoforms and `0` for `projected` and `noncoding`; lines 113–114 return `None` in `project_cds()` whenever `t.phase5 != 0`. |
+| 2 | End-to-end unit test for phase preservation through `attach_utrs.py` → `finalize_annotation.py` | confirmed fixed | `02_gene_calling/tests/test_stage02.py:621-651` adds `test_phase_kept_through_attach_then_trimmed` (verifying `phase5 == 1` out of `attach_utrs.py` on both `braker` and `braker_fit`, then in-frame `"P" * 33` protein and `cds_5prime_phase_trimmed = 2` from `finalize_annotation.py`) and `test_projection_refuses_partial_parent`. All 36/36 unit tests pass. |
+| Correction 1 | Downstream stages affected by provisional fix 1 are 06 and 09 (not 10 and 11) | confirmed | Accepted in the round-1 response. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate. `attach_utrs.py` is used only in the BRAKER3 branch (`finalize_braker.sh`, not yet run), so no already-produced provisional outputs are affected by these round-1 fixes.
 
 ## Response to confirmation (round 1) — 2026-12-21
 

@@ -52,7 +52,10 @@ CONTRASTS = {'SvC': (['VM', 'MV'], ['VV', 'MM']),
              'OvO': (['VV', 'VM'], ['MV', 'MM']),
              'DvD': (['VV', 'MV'], ['VM', 'MM'])}
 GROUPS = ['VV', 'VM', 'MV', 'MM']
-LABELLINGS = {'ncbi': 'group', 'thesis': 'medip_group_per_thesis'}
+# group outputs carry the suffix _ncbi: libraries are labelled by the sheet's `group` column (NCBI
+# labels) only. The VM/MV label item was closed 2026-12-21 (genotype check); the earlier second
+# labelling (column medip_group_per_thesis) is no longer read or written.
+LABELLINGS = {'ncbi': 'group'}
 
 
 def log(*a):

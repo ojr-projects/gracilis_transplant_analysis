@@ -4,6 +4,26 @@
 
 _Entries are newest first. The first audit is at the bottom._
 
+## Change after response — 2026-12-21 (thesis labelling removed)
+
+Code changed again after the entry below; the stage still needs re-confirmation. `deseq_contrasts.R` and the RNA/miRNA path are untouched.
+
+**Why:** decision by Oliver (PI), 2026-12-21: the MeDIP VM/MV label item is closed. A genotype check showed each MeDIP library matches the RNA-seq library with the same file stem (`08_MeDIP_mapping/results/genotype_check_library_match.png`), so the NCBI labels (sheet column `group`) are correct and the only labels used. The sheet column `medip_group_per_thesis` stays as a record and is no longer read.
+
+| What | Where |
+|---|---|
+| `LABELLINGS = {"ncbi": "group"}`; the per-labelling loop in `analyse()` is unchanged and runs once. The assertion that the two labellings differ only by a VM/MV swap is removed (it needed the thesis column). File names keep the `_ncbi` suffix and the tables keep the `labelling` column (value `ncbi`), so the schemas of `summary_medip.tsv`, `summary_counts.tsv`, `medip_pair_correlation.tsv` and `medip_input_filter_comparison.tsv` stay stable; only the `thesis` rows are gone. | `medip_fold_change.py:4-5, 22-25, 49, 117-123` |
+| New `remove_thesis_outputs()`: deletes stale `medip_fc_*_thesis.tsv` in `--outdir` and `--filtered-outdir` on every run (for standalone runs; `run.sh` already rebuilds `results/` from empty, which covers both variants and both input-filtered sets) | `medip_fold_change.py:157-162`; `run.sh:15-18` (comment only) |
+| Test: comparison table 12 rows (was 24), `labelling` = `ncbi` only in all three summary tables, no `*thesis*` file written, planted stale thesis files deleted from both output dirs; the `OLD_SCRIPT=` check now compares unfiltered and input-filtered outputs with the earlier script's after dropping its thesis files and rows | `tests/test_medip_filter.sh` |
+| README, `docs/INTERFACES.md` stage 11 row | |
+
+**Evidence that the NCBI-labelled outputs are unchanged.**
+- `PY=<pandas 3.1.2, scipy> OLD_SCRIPT=<HEAD medip_fold_change.py> tests/test_medip_filter.sh`: PASS, incl. "NCBI outputs byte-identical to OLD_SCRIPT (thesis files/rows removed)" for unfiltered and input-filtered sets.
+- Real data: on the committed provisional `10_MeDIP_counts/results/{,dupkept/}medip_counts_*.tsv` with their `input_region_flags.tsv` (tag `provisional`), HEAD and new script, both variants: `diff -r` identical once HEAD's thesis files and rows are removed. Against the committed `11_contrasts/results/` (thesis files and rows removed): every `medip_fc_*_ncbi.tsv`, `medip_size_factors.tsv` and `summary_medip.tsv` in `results/`, `dupkept/` and both `input_filtered/` sets is byte-identical (29 + 31 files); the merged `medip_pair_correlation.tsv`, `medip_input_filter_comparison.tsv` and, through the `run.sh` merge code with the committed RNA/miRNA summaries, `summary_counts.tsv` are byte-identical too.
+- `bash -n run.sh tests/test_medip_filter.sh`: OK. `run.sh` itself was not run locally (box envs).
+
+**Effect on results:** none on the `ncbi` outputs. The committed `medip_fc_*_thesis.tsv` (48 files) are retired and are to be removed from git; the committed summary tables still hold the thesis rows until the next box run rewrites them.
+
 ## Change after response — 2026-12-21
 
 Code changed after the round-1 ALL CLEAR, so the stage needs re-confirmation. `deseq_contrasts.R` and the RNA/miRNA path are untouched.

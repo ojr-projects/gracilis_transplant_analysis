@@ -239,20 +239,17 @@ def part2(w, n_genes=400):
     bg = pd.read_csv(f'{md}/expr_decile_depth_bygene.tsv', sep='\t')
     assert not np.allclose(ra.values, bg.values, equal_nan=True)
     # odds ratios recomputed from the stored counts
-    for lab in ('ncbi', 'thesis'):
+    for lab in ('ncbi',):
         orf = pd.read_csv(f'{md}/odds_ratios_{lab}.tsv', sep='\t')
         od = lambda g: (orf[f'nonzero_{g}'] + 0.5) / (orf[f'zero_{g}'] + 0.5)
         oa = lambda gs: (sum(orf[f'nonzero_{g}'] for g in gs) + 0.5) / (sum(orf[f'zero_{g}'] for g in gs) + 0.5)
         assert np.allclose(orf['log2OR_OvO'], np.log2(oa(['VV', 'VM']) / oa(['MV', 'MM'])), equal_nan=True)
         assert np.allclose(orf['log2ROR_interaction'],
                            np.log2(od('VV') / od('VM')) - np.log2(od('MV') / od('MM')), equal_nan=True)
-    a = pd.read_csv(f'{md}/odds_ratios_ncbi.tsv', sep='\t')
-    b = pd.read_csv(f'{md}/odds_ratios_thesis.tsv', sep='\t')
-    # VM/MV swap: SvC unchanged, OvO and DvD exchange
-    assert np.allclose(a['log2OR_SvC'], b['log2OR_SvC'], equal_nan=True)
-    assert np.allclose(a['log2OR_OvO'], b['log2OR_DvD'], equal_nan=True)
+    # NCBI labels only (label item closed 2026-12-21): no thesis-labelled table or figure
+    assert not [x for x in os.listdir(md) if 'thesis' in x]
     figs = sorted(os.listdir(f'{w}/figs'))
-    assert len(figs) == 13, figs       # 9 raw + 4 IP-over-Input
+    assert len(figs) == 9 and not [x for x in figs if 'thesis' in x], figs   # 6 raw + 3 IP-over-Input
     # CpG o/e pooled as a ratio of sums: the genome is uniform random ACGT (true o/e = 1).
     # The mean of per-gene ratios was ~1.5 on the 1.7 bp promoter34 bins (undefined zero-CpG
     # bins dropped); the pooled value must stay near 1 there and everywhere else.
@@ -320,12 +317,12 @@ def part3(w, p2):
     R = f'{repo}/09_methylome_models/results'
     for sub in ('', 'dupkept/'):
         for x in ('models/occurrence_profile_ncbi.tsv', 'models/expr_decile_depth_rankaligned.tsv',
-                  'models_promoter34/odds_ratios_thesis.tsv', 'figures/occurrence_profile_ncbi.pdf',
+                  'models_promoter34/odds_ratios_ncbi.tsv', 'figures/occurrence_profile_ncbi.pdf',
                   'figures/promoter34/odds_ratios_ncbi.pdf', 'profile_inputs.txt',
                   'annotation_tag.txt', 'models/cpg_oe_profile.tsv',
                   'models/mean_depth_profile_ncbi_over_input.tsv',
                   'models_promoter34/expr_decile_over_input_bygene.tsv',
-                  'figures/mean_depth_over_input_thesis.pdf',
+                  'figures/mean_depth_over_input_ncbi.pdf',
                   'figures/promoter34/expr_deciles_rankaligned_over_input.pdf'):
             assert os.path.getsize(f'{R}/{sub}{x}') > 0, sub + x
     assert not os.path.exists(f'{R}/dupkept/cpg_oe.tsv.gz')       # CpG computed once
@@ -340,6 +337,18 @@ def part3(w, p2):
     c = pd.read_csv(f'{p2}/models_same/mean_depth_profile_by_library.tsv', sep='\t')
     assert not np.allclose(a.iloc[:, 3:], b.iloc[:, 3:], equal_nan=True)
     assert np.allclose(b.iloc[:, 3:], c.iloc[:, 3:], equal_nan=True)
+    assert not [os.path.join(d, x) for d, _, fs in os.walk(R) for x in fs if 'thesis' in x]
+    # stale thesis-labelled outputs of an earlier run are deleted in both variants, even when only
+    # one variant is re-run
+    stale = [f'{R}/models/odds_ratios_thesis.tsv', f'{R}/models/mean_depth_profile_thesis_over_input.tsv',
+             f'{R}/figures/promoter34/intron3p_thesis.pdf', f'{R}/dupkept/models_promoter34/occurrence_profile_thesis.tsv',
+             f'{R}/dupkept/figures/mean_depth_over_input_thesis.pdf']
+    for f in stale:
+        open(f, 'w').write('stale\n')
+    r = subprocess.run(['bash', f'{repo}/09_methylome_models/run.sh'], env=dict(env, VARIANTS='primary'),
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and r.stderr.count('removed stale thesis-labelled output') == len(stale), r.stderr[-2000:]
+    assert not [f for f in stale if os.path.exists(f)]
     # unchanged inputs: profiles reused; bigWig remade with another extension: recomputed
     r = run_sh(); assert r.returncode == 0 and r.stderr.count('skipping') == 2, r.stderr[-2000:]
     lib0 = sheet[sheet['assay'] == 'MeDIP']['library'].iloc[0]
@@ -395,11 +404,11 @@ def part4(w, p2):
         if g != 'Input':
             assert np.allclose(bl[lib], np.log2(kk[g]), atol=1e-4), (lib, bl[lib].describe())
     assert bl['input_thin'].sum() == 0 and (bl['input_nonzero_genebins'] > 0).all()
-    for lab, col in (('ncbi', 'group'), ('thesis', 'medip_group_per_thesis')):
-        t = pd.read_csv(f'{w}/m/mean_depth_profile_{lab}_over_input.tsv', sep='\t')
-        for lib, g, gl in zip(med['library'], med['group'], med[col]):
-            if g != 'Input':       # thesis labelling: the column of the relabelled group
-                assert np.allclose(t[gl], np.log2(kk[g]), atol=1e-4), (lab, gl)
+    t = pd.read_csv(f'{w}/m/mean_depth_profile_ncbi_over_input.tsv', sep='\t')
+    for lib, g in zip(med['library'], med['group']):
+        if g != 'Input':
+            assert np.allclose(t[g], np.log2(kk[g]), atol=1e-4), g
+    assert not os.path.exists(f'{w}/m/mean_depth_profile_thesis_over_input.tsv')
     kbar = np.mean([kk[g] for g in GROUPS_IP])
     for mode in ('rankaligned', 'bygene'):
         t = pd.read_csv(f'{w}/m/expr_decile_over_input_{mode}.tsv', sep='\t')
@@ -407,7 +416,7 @@ def part4(w, p2):
         assert np.allclose(t['log2_ip_over_input'], np.log2(kbar), atol=1e-4), mode
         assert (t.groupby('decile')['n_genes'].first() > 0).all()
     figs = sorted(os.listdir(f'{w}/figs'))
-    assert {'mean_depth_over_input_ncbi.pdf', 'mean_depth_over_input_thesis.pdf',
+    assert {'mean_depth_over_input_ncbi.pdf',
             'expr_deciles_rankaligned_over_input.pdf',
             'expr_deciles_bygene_over_input.pdf'} <= set(figs), figs
     # thin flag follows the stated threshold

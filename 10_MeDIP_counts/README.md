@@ -62,6 +62,8 @@ If the sheet has no Input library the step is skipped with a note (old flag tabl
 - `input_region_flags.tsv`: `gene_id element length_bp frac_high frac_low flagged annotation_tag`, one row per SAF meta-feature. Same three files under `dupkept/` for that variant.
 - Raw featureCounts output is kept at `$GRAC_WORK/10/<annotation tag>/fc/`.
 
+**Labels (2026-12-21).** Count tables have one column per library ID and carry no group labels, so the close of the VM/MV label item (NCBI labels only; the `thesis` labelling removed from stages 09 and 11) changes nothing here; the sheet columns read are `library`, `avg_spot_len` and `group` (only to find the Input library); `medip_group_per_thesis` was never read here.
+
 ## Tests
 
 `tests/test_counts.sh` builds a tiny BAM. The reads cover: a dropped MAPQ 5 read, a duplicate and a secondary alignment; 3' extension on both strands; and a promoter of one gene overlapping the exons and intron of another. It checks every count, plus: a library missing from `fragment_length.tsv` is an error; the duplicates-kept tables count the duplicate; a changed `extend_used` without `FORCE` recomputes the counts; unchanged inputs are reused. Result: PASS (featureCounts 2.x from bioconda).

@@ -13,7 +13,9 @@
 #          Any assay whose input is missing is skipped with a note.
 #
 # Every run starts from an empty results/ (nothing is reused), so tables from an earlier run, another
-# annotation or a now-missing assay cannot survive. results/annotation_tag.txt (the stage 04/10
+# annotation or a now-missing assay cannot survive; this includes the retired thesis-labelled MeDIP
+# tables (medip_fc_*_thesis.tsv, all variants and input_filtered sets), which are no longer written:
+# MeDIP libraries carry the NCBI labels (sheet `group`) only (label item closed 2026-12-21). results/annotation_tag.txt (the stage 04/10
 # annotation tag the RNA and MeDIP tables were built on) is written last, only after every step
 # succeeded; results/input_tags.tsv records the tag of each input.
 #

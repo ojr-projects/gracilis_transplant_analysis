@@ -4,6 +4,18 @@
 
 _Entries are newest first. The first audit is at the bottom._
 
+## Change after response — 2026-12-21 (thesis labelling removed)
+
+No code change in this stage; logged for completeness alongside stages 09 and 11. The stage still needs re-confirmation for the entry below.
+
+**Why:** decision by Oliver (PI), 2026-12-21: the MeDIP VM/MV label item is closed. A genotype check showed each MeDIP library matches the RNA-seq library with the same file stem (`08_MeDIP_mapping/results/genotype_check_library_match.png`), so the NCBI labels (sheet column `group`) are correct and the only labels used. The sheet column `medip_group_per_thesis` stays as a record and is no longer read.
+
+Stage 10 never used the thesis labelling: the count tables have one column per library ID and no group labels, and the code reads only the sheet columns `library`, `avg_spot_len` and `group` (`group` only to find the Input library, `run.sh:57-61`). `grep -i thesis` over the stage's code, tests and README finds nothing, and no `_thesis` file exists under `results/` (committed or local). Only `README.md` gained a one-paragraph note saying so.
+
+**Evidence that outputs are unchanged:** no code was changed. `bash -n run.sh tests/*.sh`: OK. The tests (`tests/test_counts.sh`, `tests/test_input_bins.sh`) need featureCounts, which is not installed locally, so they were not re-run; nothing they test was touched.
+
+**Effect on results:** none.
+
 ## Change after response — 2026-12-21
 
 Code changed after the round-1 ALL CLEAR, so the stage needs re-confirmation.

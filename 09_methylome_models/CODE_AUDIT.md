@@ -4,6 +4,23 @@
 
 _Entries are newest first. The first audit is at the bottom._
 
+## Change after response — 2026-12-21 (thesis labelling removed)
+
+Code changed again after the entry below; the stage still needs re-confirmation.
+
+**Why:** decision by Oliver (PI), 2026-12-21: the MeDIP VM/MV label item is closed. A genotype check showed each MeDIP library matches the RNA-seq library with the same file stem (`08_MeDIP_mapping/results/genotype_check_library_match.png`), so the NCBI labels (sheet column `group`) are correct and the only labels used. The sheet column `medip_group_per_thesis` stays as a record and is no longer read.
+
+| What | Where |
+|---|---|
+| `LABELLINGS = {'ncbi': 'group'}` (was also `'thesis': 'medip_group_per_thesis'`). The group-level loops in `cmd_models` (occurrence/mean-depth profiles, `_over_input`, odds ratios, intron 3') and `cmd_plot` are unchanged and now run once. Suffix `_ncbi` kept so surviving files keep their names and bytes. | `renoo2.py:55-58` (loops at l.562, l.811 untouched) |
+| `run.sh` deletes any `*_thesis.*` / `*_thesis_*` file under `results/` (both variants, all model and figure dirs, whatever `VARIANTS` is) and logs each deletion | `run.sh:52-57` |
+| Tests: thesis assertions (VM/MV swap of odds ratios, thesis over-Input columns) removed; part 2 asserts no thesis table and 9 figures (was 13); part 3 plants 5 stale thesis files in both variants, re-runs `run.sh` with `VARIANTS=primary` and checks all are deleted; part 4 checks the ncbi over-Input table only | `tests/test_renoo2.py:242-252, 321-352, 406-415` |
+| README (labels paragraph, file names, tests) | `README.md` |
+
+**Evidence that the NCBI-labelled outputs are unchanged.** The pre-change `renoo2.py` (HEAD) and the new one were run (`models` + `plot`, `SOURCE_DATE_EPOCH` fixed, pandas 3.1.2, matplotlib 3.11.2) and compared with `diff -r` after removing the old run's `_thesis` files: byte-identical on the part-2 fixtures (1 kb and 34 bp promoters, 32 files each), the part-4 fixtures (17 files) and the real primary profiles in `results/` (both promoters, 32 files each, incl. expression deciles on the committed `rna_counts.tsv`). The new `models` TSVs on the real primary profiles also equal the committed `results/models/` and `results/models_promoter34/` byte for byte (`library_depth_summary.tsv`: its primary rows; the committed one also holds the dupkept rows). Committed PDFs differ from local ones only through the matplotlib version on the box. Dupkept profiles are not held locally, so dupkept was not re-run; the code path is the same. `python tests/test_renoo2.py`: ALL PASS. `bash -n run.sh`: OK.
+
+**Effect on results:** none on the `_ncbi` and label-free outputs. The committed `_thesis` tables and figures (36 files under `results/`) are retired and are to be removed from git; the next box run deletes them from the box copy.
+
 ## Change after response — 2026-12-21
 
 **What:** added an IP-over-Input enrichment variant of the model outputs, alongside the raw ones. Requested by the PI (Oliver), who asked whether the gDNA input control should be used.

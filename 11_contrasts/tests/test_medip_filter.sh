@@ -8,7 +8,7 @@ SCRIPT=$HERE/../medip_fold_change.py
 PY=${PY:-python3}   # may be a command, e.g. "micromamba run -n annot python3"
 W=${1:-${TMPDIR:-/tmp}/medip_filter_test}
 rm -rf "$W"; mkdir -p "$W/counts" "$W/counts_dropped"
-printf 'library\tassay\tgroup\tmedip_group_per_thesis\n' > "$W/sheet.tsv"
+printf 'library\tassay\tgroup\tmedip_group_per_thesis\n' > "$W/sheet.tsv"  # the thesis column stays in the sheet (a record) but is ignored
 printf 'MeDIP_VV_6F\tMeDIP\tVV\tVV\nMeDIP_VM_10F\tMeDIP\tVM\tMV\nMeDIP_MV_6M\tMeDIP\tMV\tVM\nMeDIP_MM_10M\tMeDIP\tMM\tMM\nMeDIP_Input\tMeDIP\tInput\t\n' >> "$W/sheet.tsv"
 # counts: 800 genes x 4 elements; flags: every 10th gene flagged for exon, every 7th for promoter,
 # gene 3 flagged for intron only; a flagged gene absent from the counts and an unknown element row
@@ -37,6 +37,8 @@ PY
 FC() { $PY "$SCRIPT" --sheet "$W/sheet.tsv" --variant primary "$@"; }
 fail=0
 FC --counts-dir "$W/counts" --outdir "$W/plain" > "$W/plain.log"
+# stale outputs of the retired thesis labelling are deleted from both output dirs
+mkdir -p "$W/flt/input_filtered"; touch "$W/flt/medip_fc_OvO_exon_thesis.tsv" "$W/flt/input_filtered/medip_fc_SvC_intron_thesis.tsv"
 FC --counts-dir "$W/counts" --outdir "$W/flt" --flags "$W/counts/input_region_flags.tsv" --expect-tag t1 \
    --filtered-outdir "$W/flt/input_filtered" > "$W/flt.log"
 FC --counts-dir "$W/counts_dropped" --outdir "$W/byhand" > "$W/byhand.log"
@@ -53,13 +55,18 @@ for el in promoter exon intron; do
 done
 grep -q '^g0005' "$W/flt/medip_fc_OvO_exon_ncbi.tsv" || { echo "FAIL: g0005 missing unfiltered"; fail=1; }
 grep -q '^g0003' "$W/flt/input_filtered/medip_fc_OvO_exon_ncbi.tsv" || { echo "FAIL: g0003 (intron-only flag) dropped from exon"; fail=1; }
-# 4. comparison table: 24 rows (3 contrasts x 4 elements x 2 labellings), dropped counts per element
+# 3b. NCBI labelling only: no thesis output, the sheet column medip_group_per_thesis is not read
+[[ -z $(find "$W" -name '*thesis*') ]] || { echo "FAIL: thesis-labelled outputs present"; fail=1; }
+# 4. comparison table: 12 rows (3 contrasts x 4 elements, labelling ncbi), dropped counts per element
 $PY - "$W" <<'PY' || fail=1
 import sys, pandas as pd
 w = sys.argv[1]
 c = pd.read_csv(f"{w}/flt/medip_input_filter_comparison.tsv", sep="\t")
 d = c.groupby("element").features_dropped.first().to_dict()
-assert len(c) == 24, len(c)
+assert len(c) == 12, len(c)
+assert (c.labelling == "ncbi").all()
+for f in ["flt/summary_medip.tsv", "flt/medip_pair_correlation.tsv"]:
+    assert set(pd.read_csv(f"{w}/{f}", sep="\t").labelling) == {"ncbi"}, f
 assert d == {"promoter": 115, "exon": 81, "intron": 1, "genebody": 0}, d
 assert (c.rows_after_prefilter_unfiltered - c.rows_after_prefilter_filtered == c.element.map(d)).all()
 for col in ["tested", "hits", "discordant", "pair_spearman"]:
@@ -78,10 +85,30 @@ FC --counts-dir "$W/counts" --outdir "$W/noflags" --flags "$W/none.tsv" --expect
    --filtered-outdir "$W/noflags/input_filtered" > /dev/null 2> "$W/noflags.err"
 grep -q 'NOTE: no input flag table' "$W/noflags.err" || { echo "FAIL: no missing-table note"; fail=1; }
 diff -r "$W/plain" "$W/noflags" || { echo "FAIL: unfiltered outputs differ (no flags)"; fail=1; }
-# 6. optional: unfiltered outputs identical to an earlier version of the script
+# 6. optional: outputs (unfiltered and input-filtered) identical to an earlier version of the script
+#    once that version's thesis-labelled files and rows are removed (OLD_SCRIPT may predate both the
+#    thesis removal and the input filter; without the filter only the unfiltered set is compared)
 if [[ -n ${OLD_SCRIPT:-} ]]; then
-  $PY "$OLD_SCRIPT" --sheet "$W/sheet.tsv" --variant primary --counts-dir "$W/counts" --outdir "$W/old" > /dev/null
-  diff -r --exclude=input_filtered --exclude=medip_input_filter_comparison.tsv "$W/old" "$W/flt" \
-    && echo "unfiltered outputs byte-identical to $OLD_SCRIPT" || { echo "FAIL: differs from $OLD_SCRIPT"; fail=1; }
+  $PY "$OLD_SCRIPT" --sheet "$W/sheet.tsv" --variant primary --counts-dir "$W/counts" --outdir "$W/old" \
+      --flags "$W/counts/input_region_flags.tsv" --expect-tag t1 --filtered-outdir "$W/old/input_filtered" > /dev/null 2>&1 \
+    || $PY "$OLD_SCRIPT" --sheet "$W/sheet.tsv" --variant primary --counts-dir "$W/counts" --outdir "$W/old" > /dev/null
+  $PY - "$W/old" <<'PY'
+import os, sys, pandas as pd
+for r, _, fs in os.walk(sys.argv[1]):
+    for f in fs:
+        p = os.path.join(r, f)
+        if f.endswith("_thesis.tsv"):
+            os.remove(p); continue
+        with open(p) as fh:
+            lines = fh.read().split("\n")
+        h = lines[0].split("\t")
+        if "labelling" in h:
+            i = h.index("labelling")
+            with open(p, "w") as fh:
+                fh.write("\n".join(l for l in lines if not (l and l.split("\t")[i] == "thesis")))
+PY
+  ex=(); [[ -d $W/old/input_filtered ]] || ex=(--exclude=input_filtered --exclude=medip_input_filter_comparison.tsv)
+  diff -r "${ex[@]}" "$W/old" "$W/flt" \
+    && echo "NCBI outputs byte-identical to $OLD_SCRIPT (thesis files/rows removed)" || { echo "FAIL: differs from $OLD_SCRIPT"; fail=1; }
 fi
 [[ $fail == 0 ]] && echo "stage 11 MeDIP input-filter test: PASS" || { echo "stage 11 MeDIP input-filter test: FAIL"; exit 1; }

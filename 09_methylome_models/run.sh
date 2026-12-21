@@ -50,6 +50,12 @@ LOGS=$GRAC_WORK/09/logs
 mkdir -p "$RES" "$LOGS"
 [[ -d $ANNOT/features ]] || die "missing $ANNOT/features"
 
+# Retired labelling: MeDIP groups come from the sheet's `group` column (NCBI labels) only, since the
+# VM/MV label item was closed on 2026-12-21. Delete any *_thesis* model table or figure an earlier
+# run left in results/ or results/dupkept/ (whatever VARIANTS is), so none survives a re-run.
+find "$RES" -type f \( -name '*_thesis.*' -o -name '*_thesis_*' \) -print -delete \
+  | sed 's/^/[stage 09] removed stale thesis-labelled output: /' >&2
+
 mapfile -t LIBS < <(sheet_rows MeDIP library)
 [[ ${#LIBS[@]} -gt 0 ]] || die "no MeDIP libraries in $SHEET"
 FEATSUM=$(cat "$ANNOT"/features/*.bed | md5sum | cut -d' ' -f1)
