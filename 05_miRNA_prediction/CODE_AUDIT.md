@@ -4,6 +4,17 @@
 
 _Entries are newest first. The first audit is at the bottom._
 
+## Change after response — 2026-12-21 (unsplit run is final; supersedes "split run final" below)
+
+| Item | What changed, where | Why | Effect on results |
+|---|---|---|---|
+| Final source switched to the unsplit miRDeep2 run | `run.sh`: default `SOURCE=unsplit` (was `split`); comment explains the split run's bias. `docs/WORK_PLAN.md` decision 9. | Oliver's decision of 2026-12-21, after the cause of the split/unsplit difference was traced (below). The unsplit run is the unmodified tool and it has now finished, so the split run's speed no longer matters. | All stage 05 results re-made from the unsplit run with `SOURCE=unsplit bash run.sh`: 876 miRNAs (540 mature + 336 star; was 885 from the split run), 19 candidates with an Rfam hit. Stage 07 recounted (43,610,510 of 83,607,452 reads assigned, 52.16%; split set 52.30%). Stage 11 miRNA contrasts re-run (814 tested; FDR < 0.05: SvC 0, OvO 19, DvD 123, VMvVV 57, MVvMM 42; subset fits 30 and 63). Stage 06 re-run on the new set. |
+| Survey and probability column for the unsplit result | `run.sh` (unsplit branch): `survey.pl` is re-run on the run's `output.mrd` and `tmp/output_permuted.mrd` with an empty reference (`-b /dev/null -c /dev/null -d <stack cutoff>`), and `split_merge.py` is called with the single unsplit csv and that survey to write `result.with_survey.csv`, which is what is curated and copied to `results/mirdeep2_result.csv.gz`. The run stops if the survey table is incomplete. | Same reason as in `run_mirdeep2_split.sh` step 4: without a this-species reference miRDeep2's own survey has no true-positive estimate and leaves the probability column blank. `split_merge.py` is unchanged. | `mirdeep2_prob` filled in all rows (1,145 candidates); curation summary: 725 reported at score 4, 617 ± 11 estimated true (85 ± 1%), signal-to-noise 6.7. |
+
+**Cause of the split/unsplit difference (traced):** `prepare_signature.pl` aligns reads to the excised precursors with `bowtie -a --best --strata`, so a read is reported only at its best-matching precursors. In a per-scaffold chunk the read's best precursor may be in another chunk; the read is then reported at a worse-matching (paralogous) precursor in this chunk as well. Evidence: both runs excised the same 41,374 precursors, but `signature.arf` has 5,327,372 lines in the unsplit run and 6,962,799 summed over the chunks (+31%); of 1,054 loci matched by coordinates the split score is higher at 233 and lower at 23; 75 matched loci call a different mature sequence (60 length or offset variants, 15 larger changes). The earlier statement in `run_mirdeep2_split.sh` that per-scaffold chunks give the unsplit answer is therefore wrong for reads shared between paralogous precursors in different chunks; the split route stays in the repository as a fast provisional route only (`SOURCE=split`).
+
+The split-based results directory was kept on the box at `$GRAC_WORK/05/split_curation`; its committed form is commit `1445ed8`.
+
 ## Change after response — 2026-12-21 (round-1 minor findings; split run final)
 
 | Item | Disposition | What changed, where | Why | Effect on results |

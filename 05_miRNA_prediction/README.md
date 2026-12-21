@@ -59,6 +59,8 @@ Bulk output goes to `$GRAC_WORK/05/` (refs, bowtie index, collapsed reads, ARF, 
 
 ## Split run (fast, provisional)
 
+**Not the final route.** `run.sh` curates the unsplit run (`SOURCE=unsplit`, the default). The split run over-supports paralogous precursors: a read whose best-matching precursor is in another chunk is also counted at a worse-matching precursor in its own chunk (31% more read-to-precursor alignments; 876 curated miRNAs from the unsplit run against 885 from the split run). The comparison is in `results/split_vs_unsplit.tsv` and the audit log entry of 2026-12-21.
+
 miRDeep2's core is single-threaded. `run_mirdeep2_split.sh` re-runs it split by scaffold, with the chunks running in parallel, and leaves the unsplit run in `$GRAC_WORK/05/mirdeep2` as the reference.
 
 ```bash

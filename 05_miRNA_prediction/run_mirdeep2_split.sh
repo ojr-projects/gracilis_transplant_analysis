@@ -4,10 +4,16 @@
 # Reuses run_mirdeep2.sh steps 1-4 (genome.mirdeep.fa, reads_collapsed.fa, reads_vs_genome.arf,
 # refs/related_mature.fa) and leaves the unsplit run in $GRAC_WORK/05/mirdeep2 untouched.
 #
-# Why per-scaffold chunks give the unsplit answer (miRDeep2 v2.0.1.x source):
-#   * excision, signature, RNAfold, randfold and scoring are per precursor; the reads FASTA is
+# NOT the final route (2026-12-21): the result differs systematically from the unsplit run.
+# prepare_signature.pl aligns reads to the excised precursors with bowtie --best --strata, so a
+# read whose best-matching precursor is in another chunk is also counted at a worse-matching
+# (paralogous) precursor in this chunk: 31% more read-to-precursor alignments, scores higher at
+# 233 of 1,054 matched loci. Use it for a quick first look; run.sh curates the unsplit run.
+#
+# How per-scaffold chunks approximate the unsplit run (miRDeep2 v2.0.1.x source):
+#   * excision, RNAfold, randfold and scoring are per precursor; the reads FASTA is
 #     passed whole to every chunk because prepare_signature.pl re-aligns all reads to the
-#     excised precursors (1 mismatch), not only the reads in the ARF.
+#     excised precursors (1 mismatch), not only the reads in the ARF (but see above).
 #   * Run-global 1: excise_precursors_iterative_final.pl picks the lowest read-stack height z
 #     (1..49) whose precursor count is < -g (50000) over the WHOLE genome. Per-chunk runs would
 #     each pick a lower z. We pin z with miRDeep2.pl -a z, which calls excise_precursors.pl

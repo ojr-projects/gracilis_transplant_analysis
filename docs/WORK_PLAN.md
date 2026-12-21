@@ -213,7 +213,7 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 6. Methylome depth is mean CPM coverage, replacing the original breadth × depth score.
 7. MeDIP uses the NCBI labels (label question closed 2026-12-21 on the genotype check, section 3).
 8. miRNA network: primary edge rule is at least one 8mer site (2026-12-21).
-9. miRNA prediction: the split-by-scaffold miRDeep2 run is the final one; the unsplit run is only a reference for comparison (2026-12-21).
+9. miRNA prediction: the unsplit miRDeep2 run is the final one (2026-12-21). The split-by-scaffold run is a fast provisional route only: a read is counted at a paralogous precursor when its better-matching precursor sits in another chunk, which over-supports paralogues (31% more read-to-precursor alignments; scores higher at 233 of 1,054 matched loci, lower at 23).
 10. Contrasts 4–5 come from a joint 12-library fit, with the subset fit alongside.
 
 ## 9. Sources for this plan

@@ -1,8 +1,8 @@
 assay	contrast	fit	element	labelling	rows_after_prefilter	tested	p05	hit_rule	hits	hits_up	hits_down	pair_spearman
-mirna	SvC	origin+destination+change	NA	NA	817	817	22	padj<0.05	0	0	0	NA
-mirna	OvO	origin+destination+change	NA	NA	817	817	89	padj<0.05	20	11	9	NA
-mirna	DvD	origin+destination+change	NA	NA	817	817	203	padj<0.05	120	60	60	NA
-mirna	VMvVV	group_12lib	NA	NA	817	817	143	padj<0.05	58	28	30	NA
-mirna	MVvMM	group_12lib	NA	NA	817	817	121	padj<0.05	41	20	21	NA
-mirna	VMvVV	group_6lib_subset	NA	NA	695	694	108	padj<0.05	27	11	16	NA
-mirna	MVvMM	group_6lib_subset	NA	NA	723	723	124	padj<0.05	67	42	25	NA
+mirna	SvC	origin+destination+change	NA	NA	814	814	17	padj<0.05	0	0	0	NA
+mirna	OvO	origin+destination+change	NA	NA	814	814	91	padj<0.05	19	10	9	NA
+mirna	DvD	origin+destination+change	NA	NA	814	814	208	padj<0.05	123	63	60	NA
+mirna	VMvVV	group_12lib	NA	NA	814	814	147	padj<0.05	57	28	29	NA
+mirna	MVvMM	group_12lib	NA	NA	814	814	119	padj<0.05	42	21	21	NA
+mirna	VMvVV	group_6lib_subset	NA	NA	689	688	113	padj<0.05	30	12	18	NA
+mirna	MVvMM	group_6lib_subset	NA	NA	716	716	120	padj<0.05	63	39	24	NA

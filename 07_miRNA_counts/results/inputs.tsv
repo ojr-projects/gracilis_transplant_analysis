@@ -1,9 +1,9 @@
 key	value
 mirnas_fa	/home/ubuntu/gracilis_transplant_analysis/05_miRNA_prediction/results/mirnas.fa
-mirnas_fa_md5	f1f61a26cabc73a963add56920461a4a
-n_mirnas	885
-precursors_fa_md5	d8025371f550ef51ecc1a8e7e50b8e53
-mature_precursor_map_md5	1a9a00bc437ce5b57ef68a2e405df1e9
+mirnas_fa_md5	18e4fa45d0a0bdc7538d4d4c3755557b
+n_mirnas	876
+precursors_fa_md5	3c5e40d62e5859656dccfb1ccfd1ad81
+mature_precursor_map_md5	af8320b128136a650aa273ab100f441f
 sample_sheet_md5	885fb6f45dad9e175f3cb99c5e1dcd48
 libraries	miRNA_VV_1F,miRNA_VV_3F,miRNA_VV_6F,miRNA_VM_8F,miRNA_VM_10F,miRNA_VM_12F,miRNA_MV_1M,miRNA_MV_3M,miRNA_MV_6M,miRNA_MM_8M,miRNA_MM_10M,miRNA_MM_12M
 params	up=2;down=5;min_len=18;mismatches=1
