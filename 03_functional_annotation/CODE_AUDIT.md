@@ -1,8 +1,35 @@
 # Stage 03 code audit log
 
-**Status: response to first audit logged, awaiting confirmation**
+**Status: ALL CLEAR** (Confirmation - 2026-12-22 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-22 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major: README and `run.sh` wrongly say CLI defaults match web-server search thresholds | confirmed fixed | `03_functional_annotation/run.sh:11-17, 53-56, 64-65, 106-109` and `README.md:51-82` accurately state that the run uses eggNOG-mapper 2.1.15 CLI defaults (matching the web form in DIAMOND, `--tax_scope auto`, `--target_orthologs all`, and `--go_evidence non-electronic`—now passed explicitly—and not in bit score/identity/coverage filters, which default to none at `-e 0.001`). Optional `MIN_SCORE`/`MIN_PIDENT`/`MIN_QCOV`/`MIN_SCOV` passthroughs and `run_metadata.tsv` recording are implemented and tested. Keeping CLI defaults is the project owner's documented decision. All numbers in the README threshold-loss table (`README.md:66-74`) reproduce exactly from `results/AgraG.emapper.seed_orthologs.gz` and `results/AgraG.emapper.annotations.gz`: bit score < 60: 1,681 (822 GO, 866 KO); identity < 40%: 8,936 (5,269 GO, 5,203 KO); qcov < 20%: 1,375 (781 GO, 788 KO); scov < 20%: 2,969 (1,749 GO, 1,825 KO); any of the four: 10,999 / 24,523 (44.85% → 44.9%; 6,593 of 17,418 GO, 6,546 of 16,984 KO); pass all four: 13,524 (55.15% → 55.1%; max seed e-value 0.000987 ≤ 0.001). |
+| 2 | major: `run.sh` publishes before checking; stale results; `AgraP`/`AgraG` mixing | confirmed fixed | `run.sh:34, 51, 60-62` refuses to run when `results/` holds output of the other prefix (`AgraP`/`AgraG`), clears stale `$OUT/$PREFIX.emapper.*`, `$OUT/tmp`, `$RES/$PREFIX.emapper.*.gz`, and `$RES/run_metadata.tsv` before invoking `emapper.py`, and traps `$RES/.*.tmp` on EXIT. Lines 70–94 run every check exclusively on `$OUT`, and lines 96–122 stage gzipped files and metadata to hidden `.tmp` names in `$RES` before atomic `mv` (metadata last), adding `prefix` to `run_metadata.tsv`. |
+| 3 | major: `setup.sh` partial-download recovery, orphaned downloads, `traverse.pkl` unchecked | confirmed fixed | `setup.sh:32-54` downloads into explicit `<archive>.part` paths, removes stale `*.part`/`*.tmp` first, unpacks `.gz` via `.tmp` + `mv`, skips already-unpacked targets, waits on all three PIDs without short-circuiting while collecting every failure, installs an EXIT trap killing background jobs on interruption, and verifies `eggnog.taxa.db.traverse.pkl` via MD5 (`setup.sh:20, 58`) and non-empty check (`run.sh:43-44`). (If a `tar xzf` interruption left `eggnog.taxa.db` non-empty without `traverse.pkl`, `md5sum -c` on line 58 still catches it and prints explicit recovery instructions.) |
+| 4 | major: no checksum verification; `eggnog_data_md5.txt` silently not written; plain HTTP | confirmed fixed | `setup.sh:16-21, 56-61` uses `https://`, pins the four unpacked eggNOG 5.0.2 MD5 digests (matching both external-audit digests), creates `$HERE/results` first, runs `md5sum -c` on every run (failing on mismatch), writes `results/eggnog_data_md5.txt` atomically, and sets `.download_ok` only after verification. Committed `results/eggnog_data_md5.txt` matches `setup.sh:17-20`. |
+| 5 | minor: weak guards (`.dmnd` glob, taxa db, `.ready`, version, id prefix) | confirmed fixed | `run.sh:41-50` checks all four DB files by exact name and `[ -s ]`, `.download_ok`, env `.ready` (written by `setup.sh:26`), `emapper.py --version` matching `emapper-2.1.*` and reporting DIAMOND, and all FASTA headers starting with `>$PREFIX`. |
+| 6 | minor: `n_ann > 0` unchecked; `col()` silent on missing header; `seed_orthologs` unchecked; GNU `[ \t]`; unchecked `grep -m1` | confirmed fixed | `run.sh:73-94` checks both `$ANN` and `$SEED` non-empty, `n_ann > 0`, `n_dup == 0`, exact multiset query equality `cmp -s <(ids "$ANN") <(ids "$SEED")`, POSIX `[[:space:]]` in `sed`, `col()` dying on missing header column, and captures all metadata counts/version/command lines into variables under `set -euo pipefail` before publishing. |
+| 7 | minor: loose pins; non-atomic env export; env spec outside `00_setup/envs/` | confirmed fixed (pins, atomic export); decline accepted (location) | `setup.sh:25, 28-29` pins `eggnog-mapper=2.1.15 diamond=2.0.15 python=3.10` (matching `env_eggnog.yml`) and exports `env_eggnog.yml` via `.tmp` + `mv`. Keeping the spec inside `03_functional_annotation/` is justified because `00_setup/bootstrap.sh` builds `00_setup/envs/*.yml` and `eggnog2` belongs with the 50 GB database setup; `docs/INTERFACES.md:30` documents its path and `results/eggnog_data_md5.txt`. |
+| 8 | minor: README out of step with scripts | confirmed fixed | `README.md` matches the updated `setup.sh`, `run.sh`, `tests/test_run.sh`, guards, settings, atomic publishing, and committed results. (Non-blocking note: `docs/WORK_PLAN.md:110` outside stage 03 still refers to "the web-server defaults" when listing the four matching annotation settings.) |
+
+### New findings
+
+None.
+
+### Independent verification of tests and committed results
+
+- **Tests & syntax:** `bash -n` passes on `setup.sh`, `run.sh`, and `tests/test_run.sh`; `bash 03_functional_annotation/tests/test_run.sh` passes 8/8 (0 failed).
+- **Committed results vs `results/run_metadata.tsv` and stage 02/04 final annotation:** independently re-derived from `results/AgraG.emapper.annotations.gz` and `results/AgraG.emapper.seed_orthologs.gz`: 30,429 submitted (matches `02_gene_calling/results/annotation_summary.tsv` and `04_RNAseq_counts_isoforms/results/rna_counts.tsv`), 24,523 annotated (80.59% → 80.6%; 0 duplicates, 0 malformed rows, 0 IDs outside the 30,429 final gene IDs, exact 24,523-query match with `seed_orthologs.gz`), 17,418 with GO (57.2%), 16,984 with KEGG KO (55.8%), 23,610 with COG category (5,726 `S`), 23,196 with PFAM, 23,610 with description.
+- **Effect on results:** verified accurate. Comparing `git show c11cc38:...` against `HEAD`, decompressed data rows (excluding `##` header/footer lines) have identical MD5s for both `AgraG.emapper.annotations.gz` (`c300124b1d884a595dc9dc49a6b78c45`) and `AgraG.emapper.seed_orthologs.gz` (`af33dc114bda367eeab723e585531f9c`), and all `run_metadata.tsv` counts are unchanged.
 
 ## Response to audit — 2026-12-22
 
