@@ -1,0 +1,5 @@
+source	sets	genes_annotated	sets_without_name
+GO	18887	17418	0
+KEGG	387	10761	5
+COG	24	23610	0
+Pfam	5032	23196	0

@@ -1,0 +1,13 @@
+# R environment for stage 12: DESeq2 (variance-stabilised counts), limma (inter-gene correlation; the
+# reference the Python CAMERA is tested against) and fgsea (pre-ranked GSEA).
+# DESeq2 and R are the versions of stage 11's `r` environment (00_setup/envs/lock/r.lock.yml).
+name: enrich_r
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.4.3
+  - bioconductor-deseq2=1.46.0
+  - bioconductor-limma=3.62.1
+  - bioconductor-fgsea=1.32.2
+  - r-data.table

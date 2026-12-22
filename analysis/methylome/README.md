@@ -2,7 +2,7 @@
 
 Manuscript analysis, not an audited pipeline stage. Plots of the stage 09 gene-model methylome tables; free to change.
 
-Scripts read `09_methylome_models/results/models/` (duplicates excluded, 1 kb promoter; tables defined in the [stage 09 README](../../09_methylome_models/README.md)), and figure 7 also reads library sizes from stage 08. They write only here. No subdirectories; intermediates would be named `_*` and are not committed (there are none at present).
+Scripts read `09_methylome_models/results/models/` (duplicates excluded, 1 kb promoter; tables defined in the [stage 09 README](../../09_methylome_models/README.md)), figure 7 also reads library sizes from stage 08, and figure 8 reads the inputs listed for `cpg_deciles.py`. They write only here. No subdirectories; intermediates are named `_*` and are not committed (at present only `_cpg_counts.npz`, rebuilt in about 20 s if absent).
 
 ```bash
 cd analysis/methylome && for f in fig*.py; do micromamba run -n analysis python $f; done
@@ -20,6 +20,8 @@ cd analysis/methylome && for f in fig*.py; do micromamba run -n analysis python 
 | `fig5_cpg_oe.py` | `cpg_oe_profile.tsv` | figure 5 |
 | `fig6_intron_3prime.py` | `intron3p_occurrence_ncbi.tsv` | figure 6 |
 | `fig7_group_differences_depth_adjusted.py` | `occurrence_profile_by_library.tsv`, `mean_depth_profile_ncbi_over_input.tsv` (printed cross-check), `08_MeDIP_mapping/results/mapping_summary.tsv` (`nondup_reads`) | figure 7; writes `depth_adjusted_differences.tsv` and prints the summaries |
+| `cpg_deciles.py` | per-gene depth profiles (`handoff/methylome/run_details/per_gene_profiles/`), genome and feature BEDs (`handoff/genome/`), `rna_counts.tsv`, stage 09 CpG tables and `renoo2.py` (binning functions) | nothing; rebuilds the per-gene decile model and CpG counts for figure 8 and stops if they do not match stage 09 |
+| `fig8_expression_deciles_cpg_normalised.py` | through `cpg_deciles.py` | figure 8 and its stratified companion; prints the descriptive tables |
 | `fig_composite.py` | through scripts 1, 2, 4 and 5 | composite |
 
 ## Figures (PNG at 300 dpi and PDF)
@@ -34,6 +36,8 @@ cd analysis/methylome && for f in fig*.py; do micromamba run -n analysis python 
 | `fig5_cpg_oe` | CpG observed/expected from the genome; same x axis and width as figures 1 and 2. |
 | `fig6_intron_3prime` | Per-base occurrence over the last 200 bp of introns longer than 200 bp; introns 1 and 2 are pooled in the table. |
 | `fig7_group_differences_depth_adjusted` | The contrasts of figure 3 on the complementary log-log scale: unadjusted, with library depth as a fixed offset, and with one fitted depth slope. |
+| `fig8_expression_deciles_cpg_normalised` | log2 MeDIP over Input by expression decile (per gene): a, as in figure 4a; b, divided by CpG density. Same y scale. |
+| `fig8_expression_deciles_cpg_stratified` | log2 MeDIP over Input against expression decile within tertiles of local CpG density, one panel per feature. |
 | `fig_composite` | a, figure 1; b, figure 2; c, figure 4a; d, figure 5. 180 mm wide. |
 
 ## Reading them
@@ -53,3 +57,11 @@ With occurrence p per library and bin, y = ln(−ln(1 − p)); under a Poisson m
 On this scale the interaction is exactly −2 × Change vs Static, so panels c and d carry the same information.
 
 `depth_adjusted_differences.tsv`: one row per bin; columns are `{contrast}_{unadjusted,fixed_offset,fitted_slope}` in log2 units, with OvO = Origin, DvD = Destination and SvC = Change vs Static.
+
+## CpG normalisation (figure 8)
+
+The stage 09 per-gene CpG table holds observed/expected ratios only, so CpG counts and bin lengths are recounted from the genome with stage 09's binning functions. They reproduce its pooled sums and per-gene ratios.
+
+- **Normalised profile.** log2 of the over-Input ratio (stage 09 pseudocount rule) minus log2 of the cell's CpG density (CpGs per bp, summed over the decile's genes) relative to the whole template. This assumes signal is proportional to CpG density. MeDIP enrichment is not linear in CpG density, and here signal does not rise steadily with density in any feature, so the panel is an approximation: read it as signal per CpG, not as corrected methylation.
+- **Stratified view.** Makes no such assumption. Gene-bins are split into tertiles of local CpG density, with cut points per feature pooled over deciles. Local density is the density in the 201 bp around each base, averaged over the bin, because CDS bins are only about 7-10 bp long and roughly half or more hold no CpG. Each point is a ratio of mean depths over its cell, with the stage 09 pseudocount, not a mean of per-bin ratios.
+- **Thin cells.** A stratified cell is left out if it has fewer than 25 gene-bins (the stage 09 threshold) or fewer than 25 distinct genes with Input coverage. None is: the smallest has 3,336 gene-bins and 346 genes.
