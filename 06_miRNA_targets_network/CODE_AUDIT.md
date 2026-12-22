@@ -1,8 +1,31 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation** (Change after response - 2026-12-22, control networks written as edge tables; last confirmation: ALL CLEAR, 2026-12-21 round 4)
+**Status: ALL CLEAR** (Confirmation - 2026-12-22 - round 5)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-22 - round 5
+
+VERDICT: ALL CLEAR
+
+Scope: re-confirmation of the 2026-12-22 control-network export change (`null_shuffled_seeds.py`, step 4b and cleanup/inputs wiring in `run.sh`, `ControlNetworkTables` in `tests/test_stage06.py`, `.gitignore`, `README.md`, `docs/INTERFACES.md`, `docs/WORK_PLAN.md`, and `results/control_network_edge_counts.tsv`).
+
+### Verification of the change
+
+| Check | Judgement | Reason |
+|---|---|---|
+| 1. Control selection (`((k-1) mod n)+1`) & 8mer edge rule | confirmed sound | `null_shuffled_seeds.py:247-256` (`UTRIndex.edges_8mer`) scans the exact same positional 8-mer index as `profile()`, returning `{g: (n_8mer, n_7mer_m8, n_7mer_A1)}` for every gene with `n_8mer >= 1` (identical keys to `profile()[1]["8mer"]` and `build_network.py`'s `8mer` rule). `ControlNetworks.add()` (`lines 343-357`) formats `n_sites`, `site_types` (`8mer,7mer-m8,7mer-A1` order), `utr3_source` (first record), and `utr3_length` (max over records) identically to `build_network.py`, skips `n == 0` identically to `_Net.add()`, and assigns network `k` (0-based) control `j = k % len(per_ctl)` with 1-based label `j + 1 = ((K - 1) mod n) + 1`, matching `_Net.add()` (`lines 305-306`) and `null_shuffled_seed_controls.tsv.gz`. |
+| 2. Hard checks & failure safety | confirmed sound | `ControlNetworks.write()` (`null_shuffled_seeds.py:359-393`) writes `path + ".tmp"` (deterministic gzip `mtime=0`, rows sorted by `network, mirna, gene_id`), checks `e == null_edges[k - 1]` for every network, and on any exception removes `path + ".tmp"` before re-raising, so neither `control_networks.tsv.gz` nor `control_network_edge_counts.tsv` is written on failure (`test_mismatch_fails_and_needs_subset` verifies this). `run.sh` (`lines 66, 95-105, 153-181`) cleans both the old `control_networks/` dir and the new files at start, re-runs the null if any of `by_rule.tsv`, `control_networks.tsv.gz`, or `control_network_edge_counts.tsv` is missing, and in step 4b independently streams `control_networks.tsv.gz` via `LC_ALL=C awk` (where `cur = $2 "\t" $3` is order-isomorphic to `(mirna, gene_id)` tuples since `0x09` precedes all printable ASCII) checking strict sort order, 0 miRNAs outside `working_mirnas.txt`, `NULL_N` networks present, per-network `rows == edges == null_edges` and distinct miRNAs `== N_WORK` (591), and `sum(edges)/NULL_N` within `±0.006` of `null_edges_mean` in `network_summary_working.tsv`. (Non-blocking note: step 4b runs after copying from `$NULLD` into `$RES`, so if step 4b itself ever failed, `inputs.tsv` would not be written while the copied files would remain in `$RES` until the next run's start-of-run cleanup; `ControlNetworks.write` already prevents mismatched files from being created in `$NULLD`.) |
+| 3. `control_network_edge_counts.tsv` vs working null & summary | confirmed sound | Independently verified: 100 networks (`1..100`), all `null_method = seedperm`, all `mirnas = 591`, all `edges == null_edges`; total `29,045,766` edges (min `278,494`, max `305,190`, mean `290,457.66`, SD `5,907.151`), genes mean `27,844` (`27,742–27,952`) — matching `null_shuffled_seed_by_rule_working.tsv` (`8mer` row), `network_summary_working.tsv` (`null` section), and `inputs.tsv` (`control_networks` row) identically. Additionally, all 100 per-network edge totals reproduce identically when summed directly from committed `results/null_shuffled_seed_controls.tsv.gz` + `results/mirna_classes.tsv` under `((k-1) mod n)+1`. |
+| 4. Invariance of earlier outputs, docs, & tests | confirmed sound | In `null_shuffled_seeds.py:445-446`, `cn.add(...)` runs strictly after control generation, `profile()`, and `_Net.add()` without mutating RNG state or existing tables; git history (`3b18fcd`, `8dad8aa`) confirms no pre-existing result file changed except the single new `control_networks` line in `inputs.tsv`. `README.md`, `docs/INTERFACES.md:39`, `docs/WORK_PLAN.md:128, 177`, and `.gitignore:236` accurately describe the single-table schema, sort order, gitignore status, and stage 12 consumption. `bash -n 06_miRNA_targets_network/run.sh` passes and `python3 -m unittest discover -s tests -v` passes **35/35** (including all 3 `ControlNetworkTables` tests). |
+
+### New findings
+
+None.
+
+### Could not assess
+
+- `06_miRNA_targets_network/results/control_networks.tsv.gz` (~189 MB) is gitignored and kept on the EC2 box, so I could not directly verify its file size (`188,888,218` bytes), MD5 (`0dbdb5362824af8e65934622b0f019fc`), SHA-256 (`99adfd9a…`), actual per-row contents/ordering on disk, live execution of step 4b against it, or the on-box before/after MD5 comparisons against the earlier run and superseded 100-file form.
 
 ## Change after response — 2026-12-22 (control networks written as edge tables)
 
