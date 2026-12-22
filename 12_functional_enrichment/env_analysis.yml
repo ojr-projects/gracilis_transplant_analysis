@@ -1,0 +1,13 @@
+# Local Python environment for stage 12 (and for stage 11's Python steps: ENV_PY=analysis).
+# Core packages are pinned to the versions of the box's `annot` environment
+# (00_setup/envs/lock/annot.lock.yml), so stage 11 gives the same numbers locally.
+name: analysis
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.16
+  - numpy=2.5.5
+  - pandas=3.1.2
+  - scipy=1.18.1
+  - matplotlib-base=3.11.2
+  - statsmodels

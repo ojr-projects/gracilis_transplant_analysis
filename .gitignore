@@ -238,3 +238,4 @@ source_data/
 # Transfer archive built by extract_handoff.sh (never committed)
 /handoff/
 /handoff.tmp/
+/gracilis_transfer_archive_*
