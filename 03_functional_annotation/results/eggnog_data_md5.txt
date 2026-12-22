@@ -1,0 +1,4 @@
+065763df8f1593dc6d08c5ce06401fcf  eggnog.db
+64fefa838833a6f3e220a06fb9d403cd  eggnog_proteins.dmnd
+07f200b77e4741b1aadb5df9c39f4c77  eggnog.taxa.db
+73429f021137006f81ba5482b1b4293c  eggnog.taxa.db.traverse.pkl
