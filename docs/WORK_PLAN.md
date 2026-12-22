@@ -201,7 +201,7 @@ Stage 12 (numbered, audited, final once ALL CLEAR) stops where the enrichments a
 - Multiple testing: Benjamini–Hochberg within contrast × data type × annotation source × direction. All five contrasts are run; the write-up focuses on the three factorial contrasts.
 - Every random step is seeded.
 
-**Run note (2026-12-22, added after the run; the design above is unchanged).** Parts A and B were run locally on the final annotation. The network signal test fails the gate in all five contrasts (smallest Holm p 0.495, OvO), so miRNA-target enrichment and co-enrichment are negative results and are not interpreted. RNA enrichment by the primary test gives significant sets in every contrast, but nearly all of them are lost when the inter-gene correlation is estimated per set. Numbers, the choices made where the text left one open, and deviations (none): `12_functional_enrichment/README.md`. Awaiting the first code audit.
+**Run note (2026-12-22, added after the run; the design above is unchanged).** Parts A and B were run locally on the final annotation. The network signal test fails the gate in all five contrasts (smallest Holm p 0.495, OvO), so miRNA-target enrichment and co-enrichment are negative results and are not interpreted. RNA enrichment by the primary test gives significant sets in every contrast, but nearly all of them are lost when the inter-gene correlation is estimated per set. Numbers, the choices made where the text left one open, and deviations (none): `12_functional_enrichment/README.md`. Audit: ALL CLEAR (round 1, 2026-12-22); the fixes changed no statistic.
 
 ## 6. Execution: tracks and order
 
