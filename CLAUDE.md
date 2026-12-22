@@ -16,6 +16,7 @@ Re-analysis of the *Amynthas gracilis* Azores transplant experiment from raw rea
   2. When the audit is back, act on it and insert a dated `## Response to audit` entry at the top: one row per finding with disposition (fixed / declined / not applicable), what was changed, and why, plus the effect on results already produced. Any later code change to a stage gets a `## Change after response` entry.
   3. Tell Oliver the stage is ready for confirmation. A fresh external model verifies and inserts a `## Confirmation` entry at the top: ALL CLEAR, or further fixes (another round).
   4. A stage's results are final only once its Status is ALL CLEAR.
+- Numbered stage directories are the final, audited runs. Manuscript analysis lives under `analysis/<topic>/` (for example `analysis/methylome/`): plotting and final-table scripts and their plots and tables, in a flat directory with no subdirectories. Intermediate files there are named with a leading underscore and are not committed. `analysis/` is free to change and is not audited; it only reads the numbered stages' results and never writes into them. Stage 12 ends where the enrichments are arrived at; co-enrichment and anything else downstream of them goes in `analysis/`.
 - Bulk outputs (reads, BAMs, indexes) stay on the box. Commit scripts, environment specs, small result tables, logs and figures.
 
 ## Compute

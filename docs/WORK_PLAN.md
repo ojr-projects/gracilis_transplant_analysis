@@ -171,12 +171,35 @@ One Python script, `renoo2.py`, driven by the stage 02 feature BEDs.
 - **MeDIP:** no p-values. Median-of-ratios size factors on the count tables; per gene and element type, the two matched 1-vs-1 log2 ratios and a consistent fold change (same sign in both pairs, smaller magnitude reported). Matched-pair correlation is reported as the honesty check: the earlier audit found it near zero.
 - **Comparison baselines:** corrected tables in `R3_revision/deseq_v3/` and the December STAR-based run. The 2018 `deseqOut/` files are not baselines.
 
-### 12_functional_enrichment (next phase, to be discussed)
+### 12_functional_enrichment (design agreed 2026-12-22)
 - Matched backgrounds per data type; eggNOG annotation from stage 03.
 - miRNA differentials propagated over the stage 06 network, tested against a miRNA-resampling null and the shuffled-seed null.
 - **Core test (decided 2026-12-21): do the network edges carry expression signal?** For each contrast, take the miRNAs that change (stage 11) and ask whether their predicted targets shift in the opposite direction in the RNA-seq (stage 11 log2FC) more than the targets of the same miRNAs' composition-matched control seeds do. This is the direct test of whether the stage 06 edges are usable, and it sets how the propagation is built. Background: per edge the 8mer network is close to chance (real/null 1.14 pooled against composition-matched control seeds; 7.8% of miRNAs beat their own controls at p < 0.05; final annotation with the rescued genes, 2026-12-22), so nothing is read from single edges and every network statistic is tested against the control-seed networks, read from the stage 06 table `06_miRNA_targets_network/results/control_networks.tsv.gz` (not rebuilt in stage 12).
 - The working network for this stage is the stage 06 **mature-arm working network** (all mature arms, decided 2026-12-21), not the full 8mer network. Against the composition-matched null the target excess follows the arm, not expression: mature arms are at 1.14–1.29 at every expression level, star arms are at about 1.0, except low-expression novel star arms (1.12, cause not established; repeat-derived hairpins are one possible confound). The working set (591 miRNAs, 343,667 edges, 63% of the 8mer network) is at 1.18; star arms together are at 1.07. An expression cut-off (mean CPM ≥ 10: 250 miRNAs, 1.20) adds almost nothing and is not used. (Final annotation with the rescued genes, 2026-12-22; on the BRAKER-only final annotation the working set had 319,044 edges at 1.18, on the provisional annotation 330,631 edges at 1.19.)
 - **Supplementary figure (noted 2026-12-21):** the stage 06 plot of real/null target excess by arm and expression class (`06_miRNA_targets_network/results/network_enrichment_by_class.{png,pdf}`) is a candidate panel for the miRNA network supplementary figure.
+
+#### Pre-registered design (2026-12-22, written before any stage 12 result was computed)
+
+Stage 12 (numbered, audited, final once ALL CLEAR) stops where the enrichments are arrived at. Everything downstream of that (co-enrichment, methylation against expression, MeDIP coverage of enriched groups, plots and manuscript tables) lives under `analysis/` and is not audited. Stage 12 runs on the local machine (env `analysis`), from the same files as the transfer archive.
+
+**A. Network signal test (the gate).**
+- Genes: those tested in the RNA-seq contrast whose 3′UTR was scanned. miRNAs: those in the working network that were tested in the miRNA contrast.
+- Primary statistic, per contrast: each gene's miRNA pressure = sum over its network edges of the miRNA's DESeq2 Wald statistic (genes without an edge score 0); the statistic is the Spearman correlation between pressure and the gene's RNA Wald statistic. The expected direction is negative.
+- Null: the same statistic in each of the 100 control networks. One-sided empirical p = (1 + number of control networks with a statistic ≤ the real one) / 101; a z-score against the control distribution is reported beside it.
+- Gate: a contrast passes if its Holm-adjusted p over the five contrasts is < 0.05. For a contrast that does not pass, miRNA-target enrichment and co-enrichment are reported as negative results and are not interpreted.
+- Secondary (reported, not part of the gate): targets of significantly up and of significantly down miRNAs (padj < 0.05), mean RNA Wald statistic of targets minus non-targets, against the control networks.
+
+**B. Enrichment per data type.**
+- Gene sets from the stage 03 eggNOG table: GO (propagated up the ontology from a pinned `go-basic.obo`), KEGG pathways, COG categories, Pfam. Size bounds after restriction to the background: 10–2,000 genes (Pfam 5–2,000).
+- Background per test: the genes tested in that contrast that carry at least one annotation from that source.
+- RNA-seq, all five contrasts:
+  - **Primary: the correlation-corrected rank-based test** (CAMERA, pre-ranked form on the DESeq2 Wald statistic, inter-gene correlation 0.01), two-sided with direction reported.
+  - Also run and compared with the primary: standard pre-ranked GSEA (gene permutation), expected to be anti-conservative here; and over-representation (hypergeometric) on the padj < 0.05 lists, up, down and both.
+  - Sensitivity: CAMERA with the inter-gene correlation estimated per set.
+- miRNA targets: for each contrast, the targets of up and of down miRNAs; over-representation per gene set, calibrated against the control networks (z-score of the real overlap against the 100 control overlaps, normal-approximation p), never against a plain hypergeometric background. With 100 control networks a per-set empirical p cannot fall below 1/101, so a global statistic is also reported (number of sets beyond a fixed z in the real network against the control networks).
+- MeDIP-seq: one exploratory run on the stage 11 consistent-fold-change lists, labelled exploratory, not interpreted and not carried into co-enrichment (the two matched pairs do not agree: pair correlation about zero).
+- Multiple testing: Benjamini–Hochberg within contrast × data type × annotation source × direction. All five contrasts are run; the write-up focuses on the three factorial contrasts.
+- Every random step is seeded.
 
 ## 6. Execution: tracks and order
 
