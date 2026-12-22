@@ -11,7 +11,7 @@ Analyse the *Amynthas gracilis* reciprocal-transplant experiment (RNA-seq, miRNA
 - Report every contrast in Table 1 orientation: log2 fold change = group A over group B.
 - Define differential lists at BH-adjusted p < 0.05 for RNA-seq and miRNA-seq.
 - MeDIP-seq has four pooled IP libraries and one Input, with no replication: treat it as an exploratory fold-change screen, with no p-values.
-- The miRNA–target network is `network/edges.tsv.gz`. Its null is the set of control networks in `network/control_networks/`. Use both as given.
+- The miRNA–target network is `network/edges.tsv.gz`. Its null is the set of control networks in `network/control_networks.tsv.gz`. Use both as given.
 - Functional annotation is the eggNOG table in `genome/`.
 - Fix a seed for every random step. Record software versions.
 

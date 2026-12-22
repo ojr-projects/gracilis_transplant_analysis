@@ -232,8 +232,8 @@ source_data/
 09_methylome_models/results/profile_*
 09_methylome_models/results/**/profile_*
 
-# Stage 06 control networks (100 gzipped edge tables, ~190 MB): kept on the box
-06_miRNA_targets_network/results/control_networks/
+# Stage 06 control networks (one gzipped long edge table, ~180 MB): kept on the box
+06_miRNA_targets_network/results/control_networks.tsv.gz
 
 # Transfer archive built by extract_handoff.sh (never committed)
 /handoff/

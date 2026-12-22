@@ -19,4 +19,4 @@ class_cpm	10
 working_n_mirnas	591
 working_mirnas_md5	796e630f22b84012c74eb16705ee9c62
 primary_rule	8mer
-control_networks	100 tables, 29045766 edges, edge_counts.tsv md5 ed1b13a418a5f976aaa0c86d5437a3d8
+control_networks	100 networks, 29045766 edges, control_networks.tsv.gz md5 0dbdb5362824af8e65934622b0f019fc

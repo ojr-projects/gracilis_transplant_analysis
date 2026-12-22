@@ -8,8 +8,8 @@
 #          network_summary_primary.tsv,network_edges_working.tsv.gz,network_summary_working.tsv,
 #          mirna_classes.tsv,null_shuffled_seed_counts.tsv,null_shuffled_seed_by_rule.tsv,
 #          null_shuffled_seed_by_rule_working.tsv,null_shuffled_seed_controls.tsv.gz,
-#          control_networks/{control_001..NNN.tsv.gz,edge_counts.tsv} (working-set null networks
-#          as edge tables; gitignored, too big to commit),
+#          control_networks.tsv.gz (working-set null networks as one long edge table; gitignored,
+#          too big to commit), control_network_edge_counts.tsv,
 #          network_enrichment_by_class.{tsv,png,pdf},
 #          sites_other_regions.tsv.gz,network_edges_other_regions.tsv,run.log}
 # Bulk   : $GRAC_WORK/06/<KEY>/ (raw scan, miRanda hits, null), where KEY = annotation tag
@@ -63,7 +63,7 @@ rm -f "$RES"/{inputs.tsv,sites.tsv.gz,network_edges.tsv,network_edges.tsv.gz,net
       "$RES"/{network_edges_primary.tsv.gz,network_summary_primary.tsv} \
       "$RES"/{network_edges_working.tsv.gz,network_summary_working.tsv,null_shuffled_seed_by_rule_working.tsv} \
       "$RES"/{mirna_classes.tsv,network_enrichment_by_class.tsv,network_enrichment_by_class.png,network_enrichment_by_class.pdf}
-rm -rf "$RES/control_networks"
+rm -rf "$RES"/{control_networks,control_networks.tsv.gz,control_network_edge_counts.tsv}
 LOGF=$W/run.$(date +%Y%m%d_%H%M%S).log
 echo "[06] annotation: $(readlink -f "$ANNOT") (tag $TAG); work dir $W" | tee "$LOGF"
 
@@ -88,16 +88,18 @@ fi
 
 # 2. Control-seed null, in the background while miRanda runs (single core, a few min); keyed on
 #    method, N and the working set. Also writes the working-set null networks (8mer rule) as
-#    edge tables (control_networks/), failing unless each one's edge count equals the null's.
+#    one long edge table (control_networks.tsv.gz), failing unless each network's edge count
+#    equals the null's.
 NULLD=$W/null_${NULL_METHOD}_n${NULL_N}_w${WORK_MD5:0:10}
 NULL_PID=""
-if [[ ! -s $NULLD/by_rule.tsv || ! -s $NULLD/control_networks/edge_counts.tsv ]]; then
+if [[ ! -s $NULLD/by_rule.tsv || ! -s $NULLD/control_networks.tsv.gz || ! -s $NULLD/control_network_edge_counts.tsv ]]; then
   mkdir -p "$NULLD"
-  rm -rf "$NULLD/control_networks"
+  rm -rf "$NULLD"/{control_networks,control_networks.tsv.gz,control_network_edge_counts.tsv}
   "${PY[@]}" "$HERE/null_shuffled_seeds.py" --mirnas "$MIR" --utr3 "$UTR3" --n "$NULL_N" \
       --null-method "$NULL_METHOD" --out "$NULLD/counts.tsv" --out-controls "$NULLD/controls.tsv.gz" \
       --subset "$W/working_mirnas.txt" --out-rules-subset "$NULLD/by_rule_working.tsv" \
-      --out-control-networks "$NULLD/control_networks" \
+      --out-control-networks "$NULLD/control_networks.tsv.gz" \
+      --out-control-network-counts "$NULLD/control_network_edge_counts.tsv" \
       --out-rules "$NULLD/by_rule.tsv.tmp" > "$W/null.log" 2>&1 \
     && mv "$NULLD/by_rule.tsv.tmp" "$NULLD/by_rule.tsv" &
   NULL_PID=$!
@@ -145,27 +147,38 @@ cp "$NULLD/counts.tsv" "$RES/null_shuffled_seed_counts.tsv"
 cp "$NULLD/by_rule.tsv" "$RES/null_shuffled_seed_by_rule.tsv"
 cp "$NULLD/controls.tsv.gz" "$RES/null_shuffled_seed_controls.tsv.gz"
 cp "$NULLD/by_rule_working.tsv" "$RES/null_shuffled_seed_by_rule_working.tsv"
-cp -r "$NULLD/control_networks" "$RES/control_networks"
+cp "$NULLD/control_networks.tsv.gz" "$RES/control_networks.tsv.gz"
+cp "$NULLD/control_network_edge_counts.tsv" "$RES/control_network_edge_counts.tsv"
 
-# 4b. Hard check of the control networks, independent of the Python one: per network, the rows
-#     of its table equal edge_counts.tsv and the null's count; the mean over networks equals
-#     null_edges_mean of the working summary; miRNAs are the working set.
-CN=$RES/control_networks
-[[ $(ls "$CN"/control_*.tsv.gz | wc -l) == "$NULL_N" ]] || die "expected $NULL_N control networks in $CN"
+# 4b. Hard check of the control networks, independent of the Python one, from the files: rows
+#     sorted by network, mirna, gene_id; per network, the rows equal control_network_edge_counts
+#     and the null's count, and the miRNAs are exactly the working set; the mean over networks
+#     equals null_edges_mean of the working summary.
+CN=$RES/control_networks.tsv.gz
+CNC=$RES/control_network_edge_counts.tsv
+CN_STATS=$W/control_networks.check.tsv
+N_WORK=$(grep -c . "$W/working_mirnas.txt")
+zcat "$CN" | LC_ALL=C awk -F'\t' 'NR == FNR {w[$1] = 1; next} FNR == 1 {next}
+    { if (!($2 in w)) out++; k = $1 + 0; cur = $2 "\t" $3
+      if (k < pk || (k == pk && cur <= prev)) uns++
+      pk = k; prev = cur; n[k]++; if (!seen[k "\t" $2]++) m[k]++ }
+    END { for (k in n) print k "\t" n[k] "\t" m[k]; print "outside\t" out + 0 "\t" uns + 0 }' \
+    "$W/working_mirnas.txt" - > "$CN_STATS"
+read -r _ CN_OUT CN_UNS < <(grep '^outside' "$CN_STATS")
+[[ $CN_OUT == 0 && $CN_UNS == 0 ]] || die "control networks: $CN_OUT rows outside the working set, $CN_UNS rows out of order"
+[[ $(grep -vc '^outside' "$CN_STATS") == "$NULL_N" ]] || die "control networks: expected $NULL_N networks in $CN"
 CN_SUM=0
 while IFS=$'\t' read -r k e _ _ ne _; do
   [[ $k == network ]] && continue
-  rows=$(zcat "$CN/control_$(printf %03d "$k").tsv.gz" | tail -n +2 | wc -l)
-  [[ $rows == "$e" && $e == "$ne" ]] || die "control network $k: $rows rows, edge_counts $e, null $ne"
+  read -r _ rows nm < <(awk -F'\t' -v k="$k" '$1 == k' "$CN_STATS")
+  [[ $rows == "$e" && $e == "$ne" ]] || die "control network $k: $rows rows, edge counts $e, null $ne"
+  [[ $nm == "$N_WORK" ]] || die "control network $k: $nm miRNAs, working set has $N_WORK"
   CN_SUM=$((CN_SUM + e))
-done < "$CN/edge_counts.tsv"
+done < "$CNC"
 WANT_MEAN=$(awk -F'\t' '$1 == "null" && $2 == "null_edges_mean" {print $3}' "$RES/network_summary_working.tsv")
 awk -v s="$CN_SUM" -v n="$NULL_N" -v w="$WANT_MEAN" 'BEGIN {d = s / n - w; exit !(d < 0.006 && d > -0.006)}' \
   || die "control networks: mean edges $CN_SUM/$NULL_N != null_edges_mean $WANT_MEAN"
-CN_OUTSIDE=$(zcat "$CN"/control_*.tsv.gz | awk -F'\t' 'NR == FNR {if (FNR > 1 && $7 == 1) w[$1] = 1; next}
-    $1 != "mirna" && !($1 in w) && !s[$1]++ {n++} END {print n + 0}' "$RES/mirna_classes.tsv" -)
-[[ $CN_OUTSIDE == 0 ]] || die "control networks: $CN_OUTSIDE miRNAs outside the working set"
-echo "[06] control networks: $NULL_N tables, $CN_SUM edges in all, mean $(awk -v s="$CN_SUM" -v n="$NULL_N" 'BEGIN {printf "%.2f", s / n}') = null_edges_mean $WANT_MEAN" | tee -a "$LOGF"
+echo "[06] control networks: $NULL_N networks, $CN_SUM edges in all, mean $(awk -v s="$CN_SUM" -v n="$NULL_N" 'BEGIN {printf "%.2f", s / n}') = null_edges_mean $WANT_MEAN; every network has the $N_WORK working miRNAs" | tee -a "$LOGF"
 
 # 5. Real/null excess by miRNA class (table + supplementary-figure candidate; matplotlib from 'annot')
 wait_env annot
@@ -198,7 +211,7 @@ mrun annot python3 "$HERE/enrichment_by_class.py" --counts "$RES/null_shuffled_s
   printf 'working_n_mirnas\t%s\n' "$(grep -c . "$W/working_mirnas.txt")"
   printf 'working_mirnas_md5\t%s\n' "$WORK_MD5"
   printf 'primary_rule\t%s\n' "${PRIMARY_RULE:-8mer}"
-  printf 'control_networks\t%s\n' "$NULL_N tables, $CN_SUM edges, edge_counts.tsv md5 $(md5 "$CN/edge_counts.tsv")"
+  printf 'control_networks\t%s\n' "$NULL_N networks, $CN_SUM edges, control_networks.tsv.gz md5 $(md5 "$CN")"
 } > "$RES/inputs.tsv"
 cp "$LOGF" "$RES/run.log"
 echo "[06] done ($KEY)"

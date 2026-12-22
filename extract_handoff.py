@@ -38,7 +38,7 @@ DOCS = {"ANALYSIS_PLAN.md": PLAN, "METHODS.md": METHODS}
 SSH_KEY = os.path.expanduser("~/.ssh/motif-claude.pem")
 BOX_REPO = "gracilis_transplant_analysis"          # repo copy, relative to the box home
 GENOME_ACCESSION = "GCA_056882515.1"
-GENOME_BOX = ["data/genome/GCA_056882515.1_AgraXX_Gv1_190317_genomic.fna.gz", "data/genome/genome.fa"]
+GENOME_BOX = ["data/genome/GCA_056882515.1_AgraXX_Gv1_190317_genomic.fna.gz"]  # provenance checksum only
 STAGES = ["00_setup", "01_RNAseq_mapping", "02_gene_calling", "03_functional_annotation",
           "04_RNAseq_counts_isoforms", "05_miRNA_prediction", "06_miRNA_targets_network",
           "07_miRNA_counts", "08_MeDIP_mapping", "09_methylome_models", "10_MeDIP_counts"]
@@ -123,6 +123,8 @@ def spec(tag, rna_libs, salmon_decoy, medip_libs):
         R("METHODS.md", METHODS),
         R("sample_sheet.tsv", "00_setup/sample_sheet.tsv"),
         # genome
+        B("genome/genome.fa", "data/genome/genome.fa"),
+        B("genome/genome.fa.fai", "data/genome/genome.fa.fai"),
         B("genome/genes.gtf", f"{A}/genes.gtf"),
         B("genome/gene_info.tsv", f"{A}/gene_info.tsv"),
         B("genome/tx2gene.tsv", f"{A}/tx2gene.tsv"),
@@ -221,8 +223,8 @@ def spec(tag, rna_libs, salmon_decoy, medip_libs):
         # network: the working network and its control networks
         R("network/edges.tsv.gz", f"{S06}/network_edges_working.tsv.gz"),
         R("network/nodes_mirna.tsv", f"{S06}/mirna_classes.tsv"),
-        BG("network/control_networks/", f"{B06}/control_networks/control_*.tsv.gz"),
-        B("network/control_networks/edge_counts.tsv", f"{B06}/control_networks/edge_counts.tsv"),
+        B("network/control_networks.tsv.gz", f"{B06}/control_networks.tsv.gz"),
+        R("network/run_details/control_network_edge_counts.tsv", f"{S06}/control_network_edge_counts.tsv"),
         R("network/run_details/edges_8mer_all_mirnas.tsv.gz", f"{S06}/network_edges_primary.tsv.gz"),
         B("network/run_details/edges_all_rules.tsv.gz", f"{B06}/network_edges.tsv.gz"),
         B("network/run_details/sites.tsv.gz", f"{B06}/sites.tsv.gz"),
@@ -592,7 +594,7 @@ def _fake_tree(root, real_repo):
         put(repo, f"{s}/CODE_AUDIT.md", "# x\n\n**Status: ALL CLEAR** (test)\n")
     genes = "gene_id\tchrom\nG1\tc\nG2\tc\n"
     tag, _, decoy, mlibs, _ = preflight(repo)
-    box_names = (("control_*", "001"),)
+    box_names = ()
     srcs = []
     for it in spec(tag, libs, decoy, mlibs):
         base = repo if it.origin == "repo" else boxr
@@ -641,7 +643,7 @@ def self_test():
             for d in ("genome", "medip", "mirna", "rnaseq", "methylome", "network", "isoforms"):
                 self.assertTrue(os.path.isdir(os.path.join(self.out, d, "run_details")), d)
             for f in ("README.md", "ANALYSIS_PLAN.md", "METHODS.md", "MANIFEST.tsv", "VERSION", "sample_sheet.tsv",
-                      "rnaseq/counts.tsv", "network/edges.tsv.gz", "network/control_networks/control_001.tsv.gz",
+                      "rnaseq/counts.tsv", "network/edges.tsv.gz", "network/control_networks.tsv.gz", "genome/genome.fa",
                       "isoforms/salmon/RNA_MM_8M.quant.sf", "medip/counts_promoter.tsv"):
                 self.assertTrue(os.path.isfile(os.path.join(self.out, f)), f)
             rows = [ln.rstrip("\n").split("\t") for ln in open(os.path.join(self.out, "MANIFEST.tsv"))][1:]
@@ -660,7 +662,7 @@ def self_test():
         def test_no_box(self):
             self.run_build(no_box=True)
             self.assertFalse(os.path.exists(os.path.join(self.out, "genome/genes.gtf")))
-            self.assertIn("`genome/genes.gtf`", open(os.path.join(self.out, "README.md")).read().split("Not included in this build")[1])
+            self.assertIn("`genome/genes.gtf`", open(os.path.join(self.out, "README.md")).read().split("Not included in this build")[1].split("## ")[0])
 
         def test_stage11_guard(self):
             def hook(items):
@@ -686,7 +688,7 @@ def self_test():
                 self.run_build()
             self.run_build(allow_missing_docs=True)
             self.assertFalse(os.path.exists(os.path.join(self.out, "METHODS.md")))
-            self.assertIn("`METHODS.md`", open(os.path.join(self.out, "README.md")).read().split("Not included in this build")[1])
+            self.assertIn("`METHODS.md`", open(os.path.join(self.out, "README.md")).read().split("Not included in this build")[1].split("## ")[0])
 
         def test_refusals(self):
             open(os.path.join(self.repo, "10_MeDIP_counts/results/annotation_tag.txt"), "w").write("provisional\n")

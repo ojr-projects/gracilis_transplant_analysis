@@ -44,11 +44,12 @@ Outputs
                   every miRNA that has controls (its expected contribution is unbiased).
   --subset/--out-rules-subset  the same network-level table restricted to the miRNA ids
                   in --subset (one per line), e.g. the expressed mature-arm working network.
-  --out-control-networks  directory: the --subset null networks under the 8mer rule written
-                  as edge tables (control_001.tsv.gz ... one per network k, built with the
-                  same ((k-1) mod n)+1 rule; columns NET_COLS) and edge_counts.tsv. The run
-                  fails unless each network's edge count equals the 8mer null count for k in
-                  --out-rules-subset's computation. These are the control networks stage 12
+  --out-control-networks  .tsv.gz: the --subset null networks under the 8mer rule written
+                  as one long edge table (column 'network' = k; built with the same
+                  ((k-1) mod n)+1 rule; columns NET_COLS; rows sorted by network, mirna,
+                  gene_id); --out-control-network-counts gets the edges, miRNAs and genes
+                  per network. The run fails unless each network's edge count equals the
+                  8mer null count for k in --out-rules-subset's computation. These are the control networks stage 12
                   uses; nothing downstream rebuilds them.
 """
 import argparse
@@ -319,8 +320,8 @@ class _Net:
         return out
 
 
-NET_COLS = ["mirna", "gene_id", "n_sites", "site_types", "utr3_source", "n_8mer", "n_7mer_m8",
-            "n_7mer_A1", "utr3_length", "network", "control"]
+NET_COLS = ["network", "mirna", "gene_id", "n_sites", "site_types", "utr3_source", "n_8mer", "n_7mer_m8",
+            "n_7mer_A1", "utr3_length", "control"]
 NET_COUNT_COLS = ["network", "edges", "mirnas", "genes", "null_edges", "null_method"]
 
 
@@ -355,35 +356,40 @@ class ControlNetworks:
             j = k % len(per_ctl)
             self.blocks[k].append((mid, j + 1, per_ctl[j]))
 
-    def write(self, outdir, method):
-        """One gzipped TSV per network (control_NNN.tsv.gz, rows sorted by mirna, gene_id) and
-        edge_counts.tsv. Fails unless every network's edge count equals null_edges[k], the count
-        the network-level null (_Net) computed for it (set by run() as self.null_edges)."""
+    def write(self, path, counts_path, method):
+        """All networks in one gzipped long table (columns NET_COLS, rows sorted by network,
+        mirna, gene_id; gzip mtime 0, so identical inputs give identical bytes) and the edge
+        counts per network (NET_COUNT_COLS). Fails, writing neither file, unless every network's
+        edge count equals null_edges[k], the count the network-level null (_Net) computed for it
+        (set by run() as self.null_edges)."""
         null_edges = self.null_edges
-        os.makedirs(outdir, exist_ok=True)
         counts = []
-        for k, blocks in enumerate(self.blocks, 1):
-            path = os.path.join(outdir, f"control_{k:03d}.tsv.gz")
-            e, genes, mirnas = 0, set(), 0
+        try:
             with open(path + ".tmp", "wb") as raw, \
                     gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
                 fh = io.TextIOWrapper(gz, encoding="ascii", newline="\n")
                 fh.write("\t".join(NET_COLS) + "\n")
-                for mid, j, lines in sorted(blocks, key=lambda b: b[0]):
-                    tail = f"\t{k}\t{j}\n"
-                    for ln in lines:
-                        fh.write(ln + tail)
-                    if lines:
-                        mirnas += 1
-                        genes.update(ln.split("\t", 2)[1] for ln in lines)
-                    e += len(lines)
+                for k, blocks in enumerate(self.blocks, 1):
+                    e, genes, mirnas = 0, set(), 0
+                    for mid, j, lines in sorted(blocks, key=lambda b: b[0]):
+                        head, tail = f"{k}\t", f"\t{j}\n"
+                        for ln in lines:
+                            fh.write(head + ln + tail)
+                        if lines:
+                            mirnas += 1
+                            genes.update(ln.split("\t", 2)[1] for ln in lines)
+                        e += len(lines)
+                    if e != null_edges[k - 1]:
+                        raise SystemExit(f"control network {k}: {e} edges written, null counted {null_edges[k - 1]}")
+                    counts.append([k, e, mirnas, len(genes), null_edges[k - 1], method])
                 fh.flush()
                 fh.detach()
-            os.replace(path + ".tmp", path)
-            if e != null_edges[k - 1]:
-                raise SystemExit(f"control network {k}: {e} edges written, null counted {null_edges[k - 1]}")
-            counts.append([k, e, mirnas, len(genes), null_edges[k - 1], method])
-        write(os.path.join(outdir, "edge_counts.tsv"), NET_COUNT_COLS, counts)
+        except BaseException:
+            if os.path.exists(path + ".tmp"):
+                os.remove(path + ".tmp")
+            raise
+        os.replace(path + ".tmp", path)
+        write(counts_path, NET_COUNT_COLS, counts)
         return counts
 
 
@@ -525,13 +531,14 @@ def main(argv=None):
     ap.add_argument("--subset", help="miRNA ids, one per line: also write the network-level null for them")
     ap.add_argument("--out-rules-subset", help="network-level null per rule for --subset")
     ap.add_argument("--out-control-networks",
-                    help="directory: the --subset null networks under the 8mer rule as edge tables, "
-                         "control_NNN.tsv.gz per network + edge_counts.tsv (needs --subset)")
+                    help=".tsv.gz: the --subset null networks under the 8mer rule as one long edge table "
+                         "(needs --subset and --out-control-network-counts)")
+    ap.add_argument("--out-control-network-counts", help="edges, miRNAs and genes per control network")
     a = ap.parse_args(argv)
     if bool(a.subset) != bool(a.out_rules_subset):
         ap.error("--subset and --out-rules-subset go together")
-    if a.out_control_networks and not a.subset:
-        ap.error("--out-control-networks needs --subset")
+    if a.out_control_networks and not (a.subset and a.out_control_network_counts):
+        ap.error("--out-control-networks needs --subset and --out-control-network-counts")
     targets = seedlib.load_targets(a.utr3)
     if a.utr3_source == "evidence":
         targets = [t for t in targets if t[1] == "evidence"]
@@ -554,7 +561,7 @@ def main(argv=None):
     if a.out_controls:
         write(a.out_controls, CTL_COLS, controls)
     if a.out_control_networks:
-        cnt = res[5].write(a.out_control_networks, a.null_method)
+        cnt = res[5].write(a.out_control_networks, a.out_control_network_counts, a.null_method)
         e = [r[1] for r in cnt]
         print(f"[null] control networks: {len(e)} written to {a.out_control_networks}, edges per network "
               f"min {min(e)} mean {_r(_mean(e))} max {max(e)}; each equals the null count", file=sys.stderr)

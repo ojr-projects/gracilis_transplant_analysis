@@ -21,10 +21,15 @@ Tables are tab-separated text with a header line. Files ending in `.gz` are gzip
 ## What is deliberately left out
 
 - All contrast and enrichment results of our own analysis, so that the two analyses stay independent until they are compared.
-- Reads, alignments, coverage tracks, the genome sequence and other bulky files. They are held by Oliver. The genome is NCBI assembly {{ACCESSION}}, and the scaffold names in every coordinate column are its accessions. Checksums of the copies used:
-{{GENOME_CHECKSUMS}}
-- Not included in this build (empty when the build is complete):
+- Reads, alignments, coverage tracks and other bulky files. They are held by Oliver.
+
+Files left out of this particular build, if any (none when the build is complete). Not included in this build:
 {{NOT_INCLUDED}}
+
+## The genome sequence
+
+The genome sequence is included as `genome/genome.fa`, uncompressed, so that it sits beside the annotation. It is NCBI assembly {{ACCESSION}} with the scaffold names cut to their accessions (for example `JBTVQG010000001.1`), which are the names used in every coordinate column of the archive. The NCBI download it was made from:
+{{GENOME_CHECKSUMS}}
 
 ## Checking the files
 
@@ -53,6 +58,8 @@ tail -n +2 MANIFEST.tsv | awk -F'\t' '{print $3"  "$1}' | sha256sum -c
 
 ### genome/
 
+- `genome/genome.fa` — The genome sequence that every coordinate in the archive refers to.
+- `genome/genome.fa.fai` — The index of the genome sequence.
 - `genome/genes.gtf` — All genes and transcripts of the final annotation.
 - `genome/gene_info.tsv` — One row per gene: position, strand, representative transcript, number of transcripts, CDS length and whether its UTRs come from transcript evidence.
 - `genome/tx2gene.tsv` — Transcript id to gene id.
@@ -186,8 +193,7 @@ The miRNA–target network and the control networks it is tested against. Single
 
 - `network/edges.tsv.gz` — The network: one row per miRNA–gene pair, with the number and types of seed sites and supporting alignment scores.
 - `network/nodes_mirna.tsv` — Every curated miRNA with its arm, conservation and expression; the network's miRNAs are the rows with `working` = 1.
-- `network/control_networks/control_*.tsv.gz` — The 100 control networks, each built like the network but with a composition-matched control seed in place of each real seed; the `mirna` column names the real miRNA each control stands in for.
-- `network/control_networks/edge_counts.tsv` — The size of each control network.
+- `network/control_networks.tsv.gz` — The 100 control networks in one table, each built like the network but with a composition-matched control seed in place of each real seed; the `network` column says which control network a row belongs to (the table is sorted by it), and the `mirna` column names the real miRNA each control stands in for.
 - `network/run_details/edges_8mer_all_mirnas.tsv.gz` — The same kind of network for all curated miRNAs, star arms included.
 - `network/run_details/edges_all_rules.tsv.gz` — Every miRNA–gene pair with any seed site, the table the network was selected from.
 - `network/run_details/sites.tsv.gz` — Every individual seed site in the 3′UTRs.
@@ -205,5 +211,6 @@ The miRNA–target network and the control networks it is tested against. Single
 - `network/run_details/enrichment_by_class.pdf` — The same figure as PDF.
 - `network/run_details/degree_distribution_provisional.tsv` — An exploratory histogram of targets per miRNA, made on an earlier annotation and not updated.
 - `network/run_details/degree_distribution_provisional.png` — Figure of the same.
+- `network/run_details/control_network_edge_counts.tsv` — The number of edges, miRNAs and genes in each control network.
 - `network/run_details/inputs.tsv` — Annotation, input checksums and parameters of the network run.
 - `network/run_details/run.log` — Log of the network run.
