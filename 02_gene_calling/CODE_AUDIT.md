@@ -1,8 +1,31 @@
 # Code Audit: 02_gene_calling
 
-**Status: changed after ALL CLEAR, awaiting re-confirmation** (Change after response - 2026-12-22; last confirmation: ALL CLEAR, 2026-12-21 round 2)
+**Status: ALL CLEAR** (Confirmation - 2026-12-22 - round 3)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-22 - round 3
+
+VERDICT: ALL CLEAR
+
+Scope: re-confirmation of the 2026-12-22 provisional-gene rescue change (`rescue_provisional.py`, the second ID block in `finalize_annotation.py`, wiring in `finalize_braker.sh`, `TestRescue` in `tests/test_stage02.py`, `README.md`, and `results/`).
+
+### Verification of the change
+
+| Check | Judgement | Reason |
+|---|---|---|
+| 1. Rescue rule & `results/rescue_stats.tsv` | confirmed sound | `rescue_provisional.py:39-105` (`SpanIndex`, `genes_of`, `select`) implements both rules exactly: (a) provisional gene span (`min(t.start)..max(t.end)`) vs BRAKER-based gene spans on the same strand, and (b) merged provisional exons vs BRAKER-based merged exons on the opposite strand, with unknown strand `.` tested against both `+` and `-`. `SpanIndex` bisect bounds `[s - maxlen, e]` with `a <= e and b >= s` are exact for 1-based inclusive intervals. `results/rescue_stats.tsv` arithmetic matches `provisional_stats.tsv`, `final_braker_only_stats.tsv`, `final_stats.tsv`, and `rescued_genes.tsv`: 24,817 provisional (0 unknown strand) = 21,316 excluded by (a) + 3,501 pass (a); 3,501 = 248 excluded by (b) + 3,253 rescued (4,625 transcripts: 4,513 coding, 112 noncoding); 27,176 + 3,253 = 30,429 final genes; 48,258 + 4,625 = 52,883 final transcripts; `cds_5prime_phase_trimmed` (91) and `rep_cds_len_not_mult3` (64) are unchanged. |
+| 2. ID/coordinate/sequence stability & `verify` | confirmed sound | `rescue_provisional.py:111-126` checks for transcript/gene ID clashes and copies `final_models.gtf` byte-for-byte before appending rescued transcripts with `id_block "2"`. `finalize_annotation.py:137, 207-219, 375` sorts by `(g.block, genome.order[g.chrom], g.chrom, g.start, g.end, g.strand, g.old)`, preserving block-1 order, IDs (`AgraG000001`–`AgraG027176`, width 6), representatives, models, and sequences. The only block-2 → block-1 interaction is `ObstacleIndex` in `infer_utr3()` (`finalize_annotation.py:222-249`), which shortened 26 inferred 3′UTR windows on BRAKER-based genes with 0 `utr3_source` changes. `cmd_verify` (`rescue_provisional.py:173-260`) genuinely compares every BRAKER-based gene's `genes.gtf` lines byte-for-byte (994,975 lines), `gene_info.tsv` cols 1–9, `tx2gene.tsv` rows (48,258), `proteins.faa`, `cds.fa`, and `transcripts.fa` records, checks exact ID ranges `1..N` and `N+1..N+M`, `orig_gene_id` uniqueness, GTF source `StringTie_TransDecoder_rescue`, rescued count against `--expect-rescued`, and per-gene `features/utr3.bed` diffs (26). `finalize_braker.sh:51-87` wires both `RESCUE=1` (moving BRAKER-only `final` to `final_braker_only`, rebuilding on newer inputs or `FORCE=1`, stripping prior verify lines before re-running `verify`) and `RESCUE=0` (rebuilding `final` if marked rescued and removing rescue outputs) cleanly. |
+| 3. Traceability & downstream order-independence | confirmed sound | `results/rescued_genes.tsv` maps all 3,253 rescued IDs (`AgraG027177`–`AgraG030429`) 1:1 to 3,253 unique `AgraP` IDs with coordinates, representative, transcript count (sum 4,625, median 1), and CDS length (median 933 bp). `genes.gtf` and `genes.gff3` mark rescued genes with source `StringTie_TransDecoder_rescue` and `orig_gene_id "AgraP..."`, and GTF transcripts carry `rescued_from "AgraP..."` and `id_block "2"` after stripping stale provisional attributes (`DROP_ATTRS`). Checked all downstream consumers (`02/compare_models.py`, `03/run.sh`, `04/run.sh` + `isoform_tables.py`, `06/scan_seed_sites.py` + `null_shuffled_seeds.py` + `run_miranda.sh`, `09/renoo2.py`, `10/run.sh` + `reshape_counts.py` + `input_bins.py`, `11/*`): every consumer indexes/hashes by gene or transcript ID or sorts intervals explicitly; none assumes global genome order in stage 02 files. |
+| 4. `README.md`, `annotation_summary.tsv`, & tests | confirmed sound | Every count, percentage, median, BUSCO summary, UTR-attachment metric, and MAKER comparison value in `results/annotation_summary.tsv` and `README.md` matches the committed `results/*.tsv` files. `python3 02_gene_calling/tests/test_stage02.py -v` passes 42/42 (including all 6 `TestRescue` tests); `bash -n 02_gene_calling/finalize_braker.sh` exits 0. |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Accurate: BRAKER-based gene IDs, models, and proteins are unchanged (only 26 inferred 3′UTR windows shortened), 3,253 rescued genes (`AgraG027177`–`AgraG030429`) were added with higher partial-ORF counts (`rep_cds_no_stop` 79 → 1,478; `rep_cds_no_atg` 117 → 1,853) matching the rescued TransDecoder models, and downstream stages were re-run on the rescued set.
 
 ## Change after response — 2026-12-22 (provisional genes missing from BRAKER3 rescued into the final annotation)
 
