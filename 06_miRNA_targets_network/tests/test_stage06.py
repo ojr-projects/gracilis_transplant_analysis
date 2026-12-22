@@ -402,6 +402,99 @@ class SeedPermNull(unittest.TestCase):
         self.assertTrue(all(c[2] in ("dinuc", "mono") for c in ctl_d))
 
 
+class ControlNetworkTables(unittest.TestCase):
+    """--out-control-networks: the working-set null networks written as edge tables."""
+
+    N = 20
+
+    def setUp(self):
+        rng = random.Random(7)
+        self.targets = [(f"g{i}", "evidence" if i % 3 else "inferred",
+                         "".join(rng.choice("ACGT") for _ in range(3000 + i))) for i in range(80)]
+        # 'low': seed AAAAAAT has 6 usable permutations (< N): exercises the modulo rule
+        self.mirnas = [("a", seedlib.to_dna(LET7A)), ("b", seedlib.to_dna(MIR1)), ("low", "TAAAAAATGGCC")]
+        self.subset = {"a", "low"}
+
+    def brute(self, cs):
+        """8mer-rule edges of a control by direct scan: gene -> (n8, n7m8, n7A1)."""
+        core, m8 = seedlib.site_keys(cs)
+        out = {}
+        for g, _, seq in self.targets:
+            c = Counter(t for _, _, t in seedlib.scan(seq, core, m8))
+            if c["8mer"]:
+                out[g] = (c["8mer"], c["7mer-m8"], c["7mer-A1"])
+        return out
+
+    def test_modulo_rule_counts_and_content(self):
+        res = null.run(self.mirnas, self.targets, self.N, 5, subset=self.subset, control_networks=True)
+        per, ctl, _, _, sub, cn = res
+        seqs = {}
+        for c in ctl:
+            seqs.setdefault(c[0], []).append(c[3])
+        self.assertEqual(len(seqs["low"]), 6)
+        self.assertEqual(len(seqs["a"]), self.N)
+        S = {r[0]: dict(zip(null.RULE_COLS, r)) for r in sub}
+        with tempfile.TemporaryDirectory() as d:
+            counts = cn.write(d, "seedperm")
+            self.assertEqual(sorted(os.listdir(d)),
+                             sorted([f"control_{k:03d}.tsv.gz" for k in range(1, self.N + 1)] + ["edge_counts.tsv"]))
+            ec = read_tsv(f"{d}/edge_counts.tsv")
+            self.assertEqual([int(r["edges"]) for r in ec], [int(r["null_edges"]) for r in ec])
+            self.assertAlmostEqual(sum(int(r["edges"]) for r in ec) / self.N, S["8mer"]["null_edges_mean"], places=3)
+            self.assertEqual([r[1] for r in counts], [int(r["edges"]) for r in ec])
+            for k in range(1, self.N + 1):
+                rows = read_tsv(f"{d}/control_{k:03d}.tsv.gz")
+                self.assertEqual(len(rows), int(ec[k - 1]["edges"]))
+                self.assertEqual({r["network"] for r in rows}, {str(k)})
+                self.assertEqual({r["mirna"] for r in rows}, self.subset)          # 'b' not in the subset
+                self.assertEqual([(r["mirna"], r["gene_id"]) for r in rows],
+                                 sorted((r["mirna"], r["gene_id"]) for r in rows))
+                for m in self.subset:
+                    j = (k - 1) % len(seqs[m]) + 1                              # control ((k-1) mod n)+1
+                    mine = [r for r in rows if r["mirna"] == m]
+                    self.assertEqual({r["control"] for r in mine}, {str(j)})
+                    want = self.brute(seqs[m][j - 1])
+                    got = {r["gene_id"]: (int(r["n_8mer"]), int(r["n_7mer_m8"]), int(r["n_7mer_A1"])) for r in mine}
+                    self.assertEqual(got, want)
+                    for r in mine:
+                        self.assertEqual(int(r["n_sites"]), sum(got[r["gene_id"]]))
+                        self.assertTrue(r["site_types"].startswith("8mer"))
+                        g = int(r["gene_id"][1:])
+                        self.assertEqual(r["utr3_source"], "evidence" if g % 3 else "inferred")
+                        self.assertEqual(int(r["utr3_length"]), 3000 + g)
+            # 'low' recycles: networks 1 and 7 use the same control and so the same edges
+            r1 = [(r["gene_id"], r["control"]) for r in read_tsv(f"{d}/control_001.tsv.gz") if r["mirna"] == "low"]
+            r7 = [(r["gene_id"], r["control"]) for r in read_tsv(f"{d}/control_007.tsv.gz") if r["mirna"] == "low"]
+            self.assertEqual(r1, r7)
+
+    def test_mismatch_fails_and_needs_subset(self):
+        *_, cn = null.run(self.mirnas, self.targets, 5, 5, subset=self.subset, control_networks=True)
+        cn.null_edges = [x + 1 for x in cn.null_edges]
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit):
+            cn.write(d, "seedperm")
+        with self.assertRaises(ValueError):
+            null.run(self.mirnas, self.targets, 5, 5, control_networks=True)
+
+    def test_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            write(f"{d}/m.fa", "".join(f">{m}\n{s}\n" for m, s in self.mirnas))
+            write(f"{d}/u.fa", "".join(f">{g} utr3_source={s}\n{q}\n" for g, s, q in self.targets))
+            write(f"{d}/sub.txt", "a\nlow\n")
+            null.main(["--mirnas", f"{d}/m.fa", "--utr3", f"{d}/u.fa", "--n", "8", "--out", f"{d}/c.tsv",
+                       "--subset", f"{d}/sub.txt", "--out-rules-subset", f"{d}/rw.tsv",
+                       "--out-control-networks", f"{d}/cn"])
+            ec = read_tsv(f"{d}/cn/edge_counts.tsv")
+            rw = {r["rule"]: r for r in read_tsv(f"{d}/rw.tsv")}
+            self.assertEqual(len(ec), 8)
+            self.assertAlmostEqual(sum(int(r["edges"]) for r in ec) / 8, float(rw["8mer"]["null_edges_mean"]), places=3)
+            # gzip output is reproducible (mtime 0)
+            b1 = open(f"{d}/cn/control_001.tsv.gz", "rb").read()
+            null.main(["--mirnas", f"{d}/m.fa", "--utr3", f"{d}/u.fa", "--n", "8", "--out", f"{d}/c.tsv",
+                       "--subset", f"{d}/sub.txt", "--out-rules-subset", f"{d}/rw.tsv",
+                       "--out-control-networks", f"{d}/cn"])
+            self.assertEqual(b1, open(f"{d}/cn/control_001.tsv.gz", "rb").read())
+
+
 def _classes_inputs(d, counts_ids=None):
     write(f"{d}/m.fa", f">a\n{LET7A}\n>b\n{MIR1}\n>c\n{MIR124}\n")
     write(f"{d}/info.tsv", "id\tarm_type\tfamily\tfamily_source\n"

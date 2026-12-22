@@ -36,8 +36,7 @@ Outputs
   --out           per-miRNA table + final 'ALL' row (real vs null sites and targets, per site
                   type and per rule). 'ALL' sums only miRNAs that have >=1 control.
   --out-controls  long table of every control (mirna, control, method, sequence, seed,
-                  sites, targets, per-type sites and per-rule targets), so stage 12 can
-                  rebuild control target sets.
+                  sites, targets, per-type sites and per-rule targets).
   --out-rules     network-level null per rule: null network k = control k of every miRNA;
                   mean/sd over k of edges, mean miRNAs with >=1 target and mean genes (union),
                   next to the real network's numbers. A miRNA with n < N controls (n >= 1)
@@ -45,10 +44,17 @@ Outputs
                   every miRNA that has controls (its expected contribution is unbiased).
   --subset/--out-rules-subset  the same network-level table restricted to the miRNA ids
                   in --subset (one per line), e.g. the expressed mature-arm working network.
+  --out-control-networks  directory: the --subset null networks under the 8mer rule written
+                  as edge tables (control_001.tsv.gz ... one per network k, built with the
+                  same ((k-1) mod n)+1 rule; columns NET_COLS) and edge_counts.tsv. The run
+                  fails unless each network's edge count equals the 8mer null count for k in
+                  --out-rules-subset's computation. These are the control networks stage 12
+                  uses; nothing downstream rebuilds them.
 """
 import argparse
 import functools
 import gzip
+import io
 import itertools
 import os
 import random
@@ -237,6 +243,17 @@ class UTRIndex:
                 "evidence_utr": allg & self.evidence}
         return c, sets
 
+    def edges_8mer(self, mseq):
+        """The 8mer-rule edges of a seed, with canonical site counts per type:
+        {gene index: (n_8mer, n_7mer_m8, n_7mer_A1)} for every gene with >= 1 8mer site. Same
+        windows as profile(), so the keys are exactly profile(mseq)[1]['8mer']."""
+        cnt = {t: Counter() for t in seedlib.CANONICAL}
+        for t, arr in self.windows(mseq):
+            if t in cnt:
+                cnt[t].update(arr)
+        c8, c7m, c7a = cnt["8mer"], cnt["7mer-m8"], cnt["7mer-A1"]
+        return {g: (n, c7m[g], c7a[g]) for g, n in c8.items()}
+
     def site_counts(self, mseq):
         return self.profile(mseq)[0]
 
@@ -302,7 +319,76 @@ class _Net:
         return out
 
 
-def run(mirnas, targets, n_controls, base_seed, max_tries=50, method="seedperm", subset=None):
+NET_COLS = ["mirna", "gene_id", "n_sites", "site_types", "utr3_source", "n_8mer", "n_7mer_m8",
+            "n_7mer_A1", "utr3_length", "network", "control"]
+NET_COUNT_COLS = ["network", "edges", "mirnas", "genes", "null_edges", "null_method"]
+
+
+class ControlNetworks:
+    """The --subset null networks under the 8mer rule (the working network's rule), as edge
+    tables: network k = for every subset miRNA with n >= 1 controls, the 8mer-rule edges of its
+    control ((k-1) mod n)+1, the same control _Net.add uses. Rows carry the real miRNA id the
+    control stands in for, and the working edge table's columns that apply to a control
+    (no miRanda columns); 'network' = k, 'control' = the control number in --out-controls."""
+
+    def __init__(self, n, idx, targets):
+        self.n, self.idx = n, idx
+        self.blocks = [[] for _ in range(n)]  # per network: (mirna, [line prefixes])
+        self.src, self.ulen = {}, {}
+        for name, src, seq in targets:  # as build_network: max length over a gene's records
+            self.src.setdefault(name, src)
+            self.ulen[name] = max(self.ulen.get(name, 0), len(seq))
+
+    def add(self, mid, ctl_seqs):
+        if not ctl_seqs:
+            return
+        per_ctl = []
+        for cs in ctl_seqs:
+            lines = []
+            for g, (a, b, c) in self.idx.edges_8mer(cs).items():
+                gene = self.idx.genes[g]
+                types = ",".join(t for t, x in (("8mer", a), ("7mer-m8", b), ("7mer-A1", c)) if x)
+                lines.append((gene, f"{mid}\t{gene}\t{a + b + c}\t{types}\t{self.src[gene]}\t{a}\t{b}\t{c}\t{self.ulen[gene]}"))
+            lines.sort()
+            per_ctl.append([x for _, x in lines])
+        for k in range(self.n):
+            j = k % len(per_ctl)
+            self.blocks[k].append((mid, j + 1, per_ctl[j]))
+
+    def write(self, outdir, method):
+        """One gzipped TSV per network (control_NNN.tsv.gz, rows sorted by mirna, gene_id) and
+        edge_counts.tsv. Fails unless every network's edge count equals null_edges[k], the count
+        the network-level null (_Net) computed for it (set by run() as self.null_edges)."""
+        null_edges = self.null_edges
+        os.makedirs(outdir, exist_ok=True)
+        counts = []
+        for k, blocks in enumerate(self.blocks, 1):
+            path = os.path.join(outdir, f"control_{k:03d}.tsv.gz")
+            e, genes, mirnas = 0, set(), 0
+            with open(path + ".tmp", "wb") as raw, \
+                    gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
+                fh = io.TextIOWrapper(gz, encoding="ascii", newline="\n")
+                fh.write("\t".join(NET_COLS) + "\n")
+                for mid, j, lines in sorted(blocks, key=lambda b: b[0]):
+                    tail = f"\t{k}\t{j}\n"
+                    for ln in lines:
+                        fh.write(ln + tail)
+                    if lines:
+                        mirnas += 1
+                        genes.update(ln.split("\t", 2)[1] for ln in lines)
+                    e += len(lines)
+                fh.flush()
+                fh.detach()
+            os.replace(path + ".tmp", path)
+            if e != null_edges[k - 1]:
+                raise SystemExit(f"control network {k}: {e} edges written, null counted {null_edges[k - 1]}")
+            counts.append([k, e, mirnas, len(genes), null_edges[k - 1], method])
+        write(os.path.join(outdir, "edge_counts.tsv"), NET_COUNT_COLS, counts)
+        return counts
+
+
+def run(mirnas, targets, n_controls, base_seed, max_tries=50, method="seedperm", subset=None,
+        control_networks=False):
     """Returns (per-miRNA rows + ALL row, control rows, rule rows, index[, subset rule rows]).
 
     Null network k = control k of every miRNA; its edges, miRNAs with >=1 target and genes
@@ -310,7 +396,8 @@ def run(mirnas, targets, n_controls, base_seed, max_tries=50, method="seedperm",
     control ((k-1) mod n)+1 in network k; one with no controls (every candidate is a real seed)
     is left out of the null networks but stays in the real network numbers (the count of such
     miRNAs is printed). With subset (set of ids) a second rule table for those miRNAs only is
-    returned as a fifth element."""
+    returned as a fifth element; with control_networks (needs subset) a ControlNetworks
+    holding the subset's 8mer-rule null networks as edge tables is returned as a sixth."""
     if method not in METHODS:
         raise ValueError(f"unknown null method {method}")
     idx = UTRIndex(targets)
@@ -318,6 +405,9 @@ def run(mirnas, targets, n_controls, base_seed, max_tries=50, method="seedperm",
     per, controls = [], []
     net = _Net(n_controls)
     sub = _Net(n_controls) if subset is not None else None
+    if control_networks and subset is None:
+        raise ValueError("control_networks needs subset")
+    cn = ControlNetworks(n_controls, idx, targets) if control_networks else None
     tot = Counter()
     for mid, seq in mirnas:
         c, sets = idx.profile(seq)
@@ -346,6 +436,8 @@ def run(mirnas, targets, n_controls, base_seed, max_tries=50, method="seedperm",
         net.add(sets, csets)
         if sub is not None and mid in subset:
             sub.add(sets, csets)
+            if cn is not None:
+                cn.add(mid, [cs for _, cs in ctl])
         n = len(ctl)
         ms, mt = _mean(ns), _mean(nt["all_canonical"])
         row = [mid, seedlib.seed(seq), c["8mer"], c["7mer-m8"], c["7mer-A1"], rs, rt["all_canonical"], n,
@@ -380,7 +472,12 @@ def run(mirnas, targets, n_controls, base_seed, max_tries=50, method="seedperm",
     if tot["no_controls"]:
         print(f"[null] {tot['no_controls']} miRNAs have no usable control", file=sys.stderr)
     out = (per, controls, net.rows(method), idx)
-    return out + (sub.rows(method),) if sub is not None else out
+    if sub is None:
+        return out
+    if cn is None:
+        return out + (sub.rows(method),)
+    cn.null_edges = [x[0] for x in sub.null["8mer"]]
+    return out + (sub.rows(method), cn)
 
 
 def ratio(a, b):
@@ -427,9 +524,14 @@ def main(argv=None):
     ap.add_argument("--out-rules", help="network-level null per edge rule (for build_network --null-rules)")
     ap.add_argument("--subset", help="miRNA ids, one per line: also write the network-level null for them")
     ap.add_argument("--out-rules-subset", help="network-level null per rule for --subset")
+    ap.add_argument("--out-control-networks",
+                    help="directory: the --subset null networks under the 8mer rule as edge tables, "
+                         "control_NNN.tsv.gz per network + edge_counts.tsv (needs --subset)")
     a = ap.parse_args(argv)
     if bool(a.subset) != bool(a.out_rules_subset):
         ap.error("--subset and --out-rules-subset go together")
+    if a.out_control_networks and not a.subset:
+        ap.error("--out-control-networks needs --subset")
     targets = seedlib.load_targets(a.utr3)
     if a.utr3_source == "evidence":
         targets = [t for t in targets if t[1] == "evidence"]
@@ -441,7 +543,8 @@ def main(argv=None):
         unknown = subset - {m for m, _ in mirnas}
         if unknown:
             raise SystemExit(f"--subset has {len(unknown)} ids not in --mirnas, e.g. {sorted(unknown)[:3]}")
-    res = run(mirnas, targets, a.n, a.seed, a.max_tries, a.null_method, subset)
+    res = run(mirnas, targets, a.n, a.seed, a.max_tries, a.null_method, subset,
+              control_networks=bool(a.out_control_networks))
     per, controls, rules = res[:3]
     write(a.out, COLS, per)
     if a.out_rules:
@@ -450,6 +553,11 @@ def main(argv=None):
         write(a.out_rules_subset, RULE_COLS, res[4])
     if a.out_controls:
         write(a.out_controls, CTL_COLS, controls)
+    if a.out_control_networks:
+        cnt = res[5].write(a.out_control_networks, a.null_method)
+        e = [r[1] for r in cnt]
+        print(f"[null] control networks: {len(e)} written to {a.out_control_networks}, edges per network "
+              f"min {min(e)} mean {_r(_mean(e))} max {max(e)}; each equals the null count", file=sys.stderr)
     allrow = per[-1]
     short = sum(1 for r in per[:-1] if r[7] < a.n)
     print(f"[null] method {a.null_method}: {len(mirnas)} miRNAs x {a.n} controls ({short} with fewer, "
