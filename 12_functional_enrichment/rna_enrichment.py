@@ -16,9 +16,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from lib12 import CONTRASTS, SOURCES, GeneSets, bh, camera_pr, ora, read_deseq, write_tsv
-
-RESIDUAL_DF = 8         # 12 libraries, 4 parameters (both stage 11 designs)
+from lib12 import CONTRASTS, SOURCES, GeneSets, bh, camera_pr, direction_label, ora, read_deseq, write_tsv
 
 
 def blocks(gs, s11):
@@ -53,7 +51,7 @@ def agree(a, b):
 def finish(o):
     gs = GeneSets.load(o.work)
     out = {k: [] for k in ("camera", "camera_estimated_cor", "gsea", "ora")}
-    comp = []
+    comp, dfs = [], set()
     for c, src, meta, member, d in blocks(gs, o.s11):
         r = pd.read_csv(os.path.join(o.work, f"{c}.{src}.r.tsv"), sep="\t").set_index("set_id").reindex(meta["set_id"])
         assert r["size"].to_numpy().tolist() == meta["set_size"].tolist(), "R and Python disagree on the sets"
@@ -70,16 +68,17 @@ def finish(o):
             x["pvalue"], x["padj"], x["method"] = p, bh(p), method
             return x
 
-        sign = lambda v: np.where(v > 0, "up", "down")
         t, p, _ = camera_pr(stat, member)
-        cam = table("two_sided", sign(t), t, p, "camera_pr_cor0.01")
+        cam = table("two_sided", direction_label(t), t, p, "camera_pr_cor0.01")
         # as limma::camera with inter.gene.cor = NA: negative correlations set to 0, residual degrees of freedom
         cor = r["correlation"].to_numpy(float)
-        te, pe, _ = camera_pr(stat, member, np.maximum(cor, 0), min(RESIDUAL_DF, len(stat) - 2))
-        est = table("two_sided", sign(te), te, pe, "camera_estimated_cor", inter_gene_cor=cor)
+        df, = r["df_residual"].unique()                   # of the contrast's stage 11 design, written by enrich_rna.R
+        dfs.add(int(df))
+        te, pe, _ = camera_pr(stat, member, np.maximum(cor, 0), min(int(df), len(stat) - 2))
+        est = table("two_sided", direction_label(te), te, pe, "camera_estimated_cor", inter_gene_cor=cor)
         nes, pg = r["NES"].to_numpy(float), r["pval"].to_numpy(float)
         es = r["ES"].to_numpy(float)
-        gsea = table("two_sided", sign(es), nes, pg, "gsea_preranked_fgsea", enrichment_score=es)
+        gsea = table("two_sided", direction_label(es), nes, pg, "gsea_preranked_fgsea", enrichment_score=es)
         lists = {"up": (d["sig"] & (d["stat"] > 0)), "down": (d["sig"] & (d["stat"] < 0)), "both": d["sig"]}
         o_t = {}
         for k, h in lists.items():
@@ -90,6 +89,7 @@ def finish(o):
         out["gsea"].append(gsea)
         out["ora"] += list(o_t.values())
 
+        # one signed value per set from the two one-sided tests: the smaller p decides the sign (up on a tie)
         up, dn = o_t["up"]["pvalue"].to_numpy(), o_t["down"]["pvalue"].to_numpy()
         signed = np.where(up <= dn, -np.log10(np.maximum(up, 1e-300)), np.log10(np.maximum(dn, 1e-300)))
         m = {"camera": (t, (cam["padj"] < 0.05).to_numpy()), "camera_estimated_cor": (te, (est["padj"] < 0.05).to_numpy()),
@@ -101,6 +101,8 @@ def finish(o):
     for k, v in out.items():
         write_tsv(pd.concat(v, ignore_index=True), os.path.join(o.outdir, f"rna_{k}.tsv.gz"))
     write_tsv(pd.DataFrame(comp), os.path.join(o.outdir, "rna_method_comparison.tsv"))
+    with open(os.path.join(o.outdir, "inputs.tsv"), "a") as f:
+        f.write(f"camera_estimated_cor_residual_df\t{','.join(map(str, sorted(dfs)))}\tNA\tNA\n")
 
 
 if __name__ == "__main__":

@@ -6,9 +6,13 @@
 import argparse
 import os
 
+import numpy as np
 import pandas as pd
 
 from lib12 import write_tsv
+
+STATUS = {"rna_camera": "primary", "rna_camera_estimated_cor": "sensitivity", "rna_gsea": "comparison",
+          "rna_ora": "comparison", "medip_ora_exploratory": "exploratory"}
 
 a = argparse.ArgumentParser()
 a.add_argument("--outdir", required=True)
@@ -17,7 +21,7 @@ keys = ["data_type", "contrast", "source", "method", "tested_direction"]
 rows = []
 for f in ("rna_camera", "rna_camera_estimated_cor", "rna_gsea", "rna_ora", "mirna_target_enrichment", "medip_ora_exploratory"):
     x = pd.read_csv(os.path.join(d, f + ".tsv.gz"), sep="\t", keep_default_na=False, na_values=["NA"],
-                    usecols=lambda c: c in {*keys, "mirna_direction", "direction", "padj", "gate_passed", "status",
+                    usecols=lambda c: c in {*keys, "mirna_direction", "direction", "padj", "gate_passed",
                                             "background_size", "list_size"})
     if "mirna_direction" in x:                          # over-representation of the targets of up / down miRNAs
         x["tested_direction"] = "targets_of_" + x["mirna_direction"] + "_mirnas"
@@ -31,6 +35,9 @@ for f in ("rna_camera", "rna_camera_estimated_cor", "rna_gsea", "rna_ora", "mirn
         r["up"] = r["down"] = pd.NA
     r["list_size"] = g["list_size"].first() if "list_size" in x else pd.NA
     r["gate_passed"] = g["gate_passed"].first() if "gate_passed" in x else pd.NA
-    r["status"] = g["status"].first() if "status" in x else ("primary" if f == "rna_camera" else "confirmatory" if f == "mirna_target_enrichment" else "comparison")
+    if f == "mirna_target_enrichment":                  # interpretable only where the network signal test passed
+        r["status"] = np.where(r["gate_passed"] == 1, "confirmatory", "gate_failed")
+    else:
+        r["status"] = STATUS[f]
     rows.append(r.reset_index())
 write_tsv(pd.concat(rows, ignore_index=True), os.path.join(d, "enrichment_summary.tsv"))

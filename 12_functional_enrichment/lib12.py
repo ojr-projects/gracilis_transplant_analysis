@@ -128,6 +128,12 @@ def mean_shift(stat, is_target):
 
 
 # ---------------------------------------------------------------- set tests
+def direction_label(v):
+    """"up" / "down" by sign; "NA" where the statistic is 0 or missing."""
+    v = np.asarray(v, float)
+    return np.select([v > 0, v < 0], ["up", "down"], "NA")
+
+
 def camera_pr(stat, member, cor=INTER_GENE_COR, df=None):
     """limma::cameraPR(use.ranks = FALSE), vectorised. member: sets x genes 0/1 sparse matrix over `stat`.
 
@@ -166,7 +172,7 @@ def parse_obo(path):
         if not t.get("id"):
             return
         if t.get("obsolete"):
-            obsolete.add(t["id"])
+            obsolete.update([t["id"], *t["alt"]])     # an alternative id of an obsolete term is obsolete too
             return
         terms[t["id"]] = (t["name"], t["ns"])
         parents[t["id"]] = t["parents"]

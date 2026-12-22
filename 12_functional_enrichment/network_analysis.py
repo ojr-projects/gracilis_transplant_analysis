@@ -22,17 +22,25 @@ ALPHA_GATE = 0.05
 
 
 def stream_networks(path, mirnas, genes, chunk=2_000_000):
-    """Yield (k, miRNA indices, gene indices) for each control network, holding one network at a time."""
-    mt, gt = pd.CategoricalDtype(mirnas), pd.CategoricalDtype(genes)
+    """Yield (k, miRNA indices, gene indices) for each control network, holding one network at a time.
+
+    Stops on a network id outside 1..N_NETWORKS, an unknown miRNA or gene, a network whose rows are not
+    contiguous, and a miRNA-gene pair listed twice in one network."""
+    mi, gi = pd.Index(mirnas), pd.Index(genes)
     buf, cur, seen = [], None, set()
 
     def pack():
-        return cur, np.concatenate([b[0] for b in buf]), np.concatenate([b[1] for b in buf])
+        mm, gg = np.concatenate([b[0] for b in buf]), np.concatenate([b[1] for b in buf])
+        if np.unique(mm * len(gi) + gg).size != len(mm):
+            sys.exit(f"control networks: duplicated miRNA-gene rows in network {cur}")
+        return cur, mm, gg
 
     for d in pd.read_csv(path, sep="\t", usecols=["network", "mirna", "gene_id"], chunksize=chunk,
-                         dtype={"network": np.int16, "mirna": mt, "gene_id": gt}):
+                         dtype={"network": np.int64, "mirna": str, "gene_id": str}):
         net = d["network"].to_numpy()
-        m, g = d["mirna"].cat.codes.to_numpy().astype(np.int64), d["gene_id"].cat.codes.to_numpy().astype(np.int64)
+        if net.min() < 1 or net.max() > N_NETWORKS:
+            sys.exit(f"control networks: network id outside 1..{N_NETWORKS}")
+        m, g = mi.get_indexer(d["mirna"]).astype(np.int64), gi.get_indexer(d["gene_id"]).astype(np.int64)
         if (m < 0).any() or (g < 0).any():
             sys.exit("control networks: a miRNA is not in the working set or a gene has no scanned 3'UTR")
         cuts = np.flatnonzero(np.diff(net)) + 1

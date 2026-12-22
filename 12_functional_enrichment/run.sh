@@ -6,8 +6,10 @@
 #          the verified copy in the transfer archive).
 # Outputs: 12_functional_enrichment/results/ (see README).
 #
-# results/ is deleted first. Everything is built in results.tmp.<pid> and renamed to results/ only after
-# every step succeeded, so a failed run leaves no results at all.
+# Everything is built in results.tmp.<pid> and renamed to results/ only after every step succeeded. The envs,
+# the inputs and the gene sets (with the pinned GO file) come first; if one of these fails, earlier results are
+# left as they were. Once they are in order the earlier results/ is deleted, so a run that fails in the
+# analysis itself leaves no results at all.
 #
 # Env vars: GENOME_DIR, SEED (default 20261222; GSEA only), THREADS (default 8), CONTROL_SHA256 (expected
 #           sha256 of control_networks.tsv.gz), ENV_PY (analysis), ENV_R (enrich_r)
@@ -28,7 +30,9 @@ WORK=$TMP/_work
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 py() { mrun "$ENV_PY" python3 "$HERE/$1" "${@:2}"; }
 
-rm -rf "$RES"
+for e in "$ENV_PY" "$ENV_R"; do
+  [ -e "$MAMBA_ROOT_PREFIX/envs/$e/.ready" ] || die "micromamba env '$e' not ready in $MAMBA_ROOT_PREFIX (see README, Local environments)"
+done
 mkdir -p "$WORK"
 trap 'rm -rf "$TMP"' EXIT
 START=$SECONDS
@@ -38,6 +42,7 @@ py check_inputs.py --repo "$GRAC_REPO" --genome-dir "$GENOME_DIR" --control-sha2
 log "gene sets"
 py build_gene_sets.py --eggnog "$GRAC_REPO/03_functional_annotation/results/AgraG.emapper.annotations.gz" \
   --gene-info "$GENOME_DIR/gene_info.tsv" --ref "$HERE/ref" --work "$WORK" --outdir "$TMP"
+rm -rf "$RES"      # inputs are in order: from here on a failure must not leave old results looking current
 log "network test and miRNA-target enrichment"
 py network_analysis.py --s11 "$S11" --s06 "$S06" --utr3 "$GENOME_DIR/utr3.fa" --work "$WORK" --outdir "$TMP"
 log "RNA enrichment"

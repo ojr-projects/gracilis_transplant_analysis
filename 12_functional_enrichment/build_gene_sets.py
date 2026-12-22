@@ -6,13 +6,16 @@
 GO terms: alternative ids are replaced by their primary id, terms obsolete or unknown in the pinned ontology
 are dropped, and every gene gets all ancestors of its terms by is_a and part_of. KEGG pathways: eggNOG lists
 each pathway twice (koNNNNN and mapNNNNN); the map id is used. COG: a multi-letter entry counts for each
-letter. go-basic.obo is downloaded into --ref once and checked against the pinned sha256 on every run.
+letter. Names of KEGG maps that eggNOG uses but KEGG has since retired come from kegg_pathway_names_retired.tsv
+and end in "(retired KEGG map)". go-basic.obo is downloaded into --ref once and checked against the pinned
+sha256 on every run.
 """
 import argparse
 import csv
 import gzip
 import os
 import sys
+import tempfile
 import urllib.request
 
 import numpy as np
@@ -45,8 +48,14 @@ COG = {
 def fetch_go(ref):
     path = os.path.join(ref, "go-basic.obo")
     if not os.path.exists(path):
-        urllib.request.urlretrieve(GO_URL, path + ".tmp")
-        os.replace(path + ".tmp", path)
+        fd, tmp = tempfile.mkstemp(".tmp", "go-basic.obo.", ref)     # own name: two runs may download at once
+        os.close(fd)
+        try:
+            urllib.request.urlretrieve(GO_URL, tmp)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
     if digest(path) != GO_SHA256:
         sys.exit(f"{path} does not have the pinned sha256 (release {GO_RELEASE}); delete it to download it again")
     return path
@@ -58,6 +67,13 @@ def read_eggnog(path):
         lines = (ln for ln in f if not ln.startswith("##"))
         for r in csv.DictReader(lines, delimiter="\t", quoting=csv.QUOTE_NONE):
             yield r
+
+
+def kegg_names(ref):
+    """{map id: name}: KEGG's current list, then the retired maps (marked) for ids that are not in it."""
+    old = pd.read_csv(os.path.join(ref, "kegg_pathway_names_retired.tsv"), sep="\t", dtype=str)
+    names = {k: f"{v} (retired KEGG map)" for k, v in zip(old["pathway"], old["name"])}
+    return names | dict(pd.read_csv(os.path.join(ref, "kegg_pathway_names.tsv"), sep="\t").to_numpy())
 
 
 def split(v):
@@ -96,9 +112,8 @@ if __name__ == "__main__":
     obo = fetch_go(o.ref)
     terms, parents, alt, obsolete = parse_obo(obo)
     pairs, n_go = collect(read_eggnog(o.eggnog), terms, parents, alt, obsolete)
-    kegg = dict(pd.read_csv(os.path.join(o.ref, "kegg_pathway_names.tsv"), sep="\t").to_numpy())
     names = {("GO", t): v for t, v in terms.items()}
-    names |= {("KEGG", k): (v, "NA") for k, v in kegg.items()}
+    names |= {("KEGG", k): (v, "NA") for k, v in kegg_names(o.ref).items()}
     names |= {("COG", k): (v, "NA") for k, v in COG.items()}
     names |= {("Pfam", p): (p, "NA") for p, _ in pairs["Pfam"]}
     genes = pd.read_csv(o.gene_info, sep="\t")["gene_id"].tolist()
@@ -118,10 +133,10 @@ if __name__ == "__main__":
                     int((gs.meta.loc[w, "set_name"] == "NA").sum())))
     write_tsv(pd.DataFrame(cnt, columns=["source", "sets", "genes_annotated", "sets_without_name"]),
               os.path.join(o.outdir, "gene_set_sources.tsv"))
-    rows = [("go_basic_obo", GO_URL, digest(obo, "md5"), GO_SHA256), ("go_release", GO_RELEASE, "NA", "NA"),
-            ("kegg_pathway_names", "12_functional_enrichment/ref/kegg_pathway_names.tsv",
-             digest(os.path.join(o.ref, "kegg_pathway_names.tsv"), "md5"),
-             digest(os.path.join(o.ref, "kegg_pathway_names.tsv")))]
+    rows = [("go_basic_obo", GO_URL, digest(obo, "md5"), GO_SHA256), ("go_release", GO_RELEASE, "NA", "NA")]
+    for k in ("kegg_pathway_names", "kegg_pathway_names_retired"):
+        f = os.path.join(o.ref, k + ".tsv")
+        rows.append((k, f"12_functional_enrichment/ref/{k}.tsv", digest(f, "md5"), digest(f)))
     rows += [(k, v, "NA", "NA") for k, v in n_go.items()]
     pd.DataFrame(rows).to_csv(os.path.join(o.outdir, "inputs.tsv"), sep="\t", index=False, header=False, mode="a")
     print(pd.DataFrame(cnt, columns=["source", "sets", "genes", "unnamed"]).to_string(index=False), n_go)

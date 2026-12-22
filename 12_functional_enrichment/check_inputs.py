@@ -3,9 +3,10 @@
 
     check_inputs.py --repo REPO --genome-dir DIR --control-sha256 HEX --out inputs.tsv
 
-Stops unless stages 03, 04, 06 and 11 carry the same annotation tag; proteins.faa and utr3.fa are the files
+Stops unless stages 03, 04, 06 and 11 all carry the annotation tag "final"; proteins.faa and utr3.fa are the files
 stages 03 and 06 ran on (md5); the control-network table is the one stage 06 wrote (md5, and the pinned
-sha256); and every gene id in the eggNOG, edge, contrast and MeDIP tables is a gene of the annotation.
+sha256); every gene id in the eggNOG, RNA count, edge, contrast and MeDIP tables is a gene of the annotation;
+and the RNA count table has the RNA libraries of the sample sheet.
 """
 import argparse
 import os
@@ -66,6 +67,9 @@ def check(repo, genome_dir, control_sha256):
     if len(set(tags.values())) != 1 or not tags["11"]:
         sys.exit(f"annotation tags disagree between stages: {tags}")
 
+    if tags["11"] != "final":
+        sys.exit(f"annotation tag is {tags['11']!r}, expected 'final'")
+
     md5 = {k: digest(p[k], "md5") for k in ("utr3_fa", "proteins_faa", "control_networks")}
     if md5["utr3_fa"] != m06.get("utr3_fa_md5"):
         sys.exit("utr3.fa is not the file stage 06 scanned (md5 differs from stage 06 inputs.tsv)")
@@ -89,6 +93,13 @@ def check(repo, genome_dir, control_sha256):
     if egg.duplicated().any():
         sys.exit("eggNOG table: duplicated gene ids")
     inside(egg, genes, "eggNOG table")
+    counts = pd.read_csv(p["rna_counts"], sep="\t", index_col=0)
+    inside(counts.index, genes, "rna_counts genes")
+    if counts.index.duplicated().any():
+        sys.exit("rna_counts: duplicated gene ids")
+    sheet = pd.read_csv(p["sample_sheet"], sep="\t", dtype=str)
+    if set(counts.columns) != set(sheet.loc[sheet["assay"] == "RNA", "library"]):
+        sys.exit("rna_counts: libraries differ from the RNA libraries of the sample sheet")
     edges = pd.read_csv(p["edges_working"], sep="\t", usecols=["mirna", "gene_id"])
     inside(edges["gene_id"], utr, "working network genes")
     if edges.duplicated().any():

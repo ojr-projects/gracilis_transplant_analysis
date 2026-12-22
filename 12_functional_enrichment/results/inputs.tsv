@@ -35,10 +35,12 @@ medip_DvD_genebody	11_contrasts/results/medip_fc_DvD_genebody_ncbi.tsv	48466a36b
 go_basic_obo	https://release.geneontology.org/2026-08-05/ontology/go-basic.obo	26de643e50af9a1588f9a31062348cc4	b08d45b268b8c24ccb2513dbbbc7d4df9f6521c099b413f79eb31e06e0fa3bcc
 go_release	2026-08-05	NA	NA
 kegg_pathway_names	12_functional_enrichment/ref/kegg_pathway_names.tsv	bff034dbcc0c3c649c9eadf69bf014de	88a3c506aef2e3400a1f316f13cd2874ebff21b7886a6cd44e071141ec4dde25
+kegg_pathway_names_retired	12_functional_enrichment/ref/kegg_pathway_names_retired.tsv	5a2974d8a90bad62579c1d1dea182610	eaa7490fd7c3537d276bb4564982844c93b30ce2c205416159ed10287b7cad54
 go_terms_used	18590	NA	NA
 go_terms_alt_id	446	NA	NA
-go_terms_obsolete	2206	NA	NA
-go_terms_unknown	19	NA	NA
+go_terms_obsolete	2225	NA	NA
+go_terms_unknown	0	NA	NA
+camera_estimated_cor_residual_df	8	NA	NA
 seed	20261222	NA	NA
 python	3.12.16	NA	NA
 numpy	2.5.5	NA	NA

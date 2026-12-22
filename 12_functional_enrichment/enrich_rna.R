@@ -18,10 +18,14 @@ cd <- data.frame(origin = factor(sh$origin, levels = c("M", "V")), destination =
                  group = factor(sh$group, levels = c("VV", "VM", "MV", "MM")), row.names = sh$library)
 m <- as.matrix(fread(opt$counts, sep = "\t"), rownames = 1)[, rownames(cd)]
 storage.mode(m) <- "integer"
+# stage 11's pre-filter: MIN_TOTAL in 11_contrasts/run.sh (default 10, used for the committed tables), passed to
+# deseq_contrasts.R as --min-total. If it is changed there, change it here.
 m <- m[rowSums(m) >= 10, ]
 designs <- list(main = ~ origin + destination + change, group = ~ group)
 Y <- lapply(designs, function(f) assay(varianceStabilizingTransformation(DESeqDataSetFromMatrix(m, cd, f), blind = FALSE)))
 X <- lapply(designs, model.matrix, data = cd)
+stopifnot(vapply(X, function(x) qr(x)$rank == ncol(x), TRUE))
+df_residual <- vapply(X, function(x) nrow(x) - ncol(x), 0L)       # read by rna_enrichment.py finish
 
 jobs <- CJ(contrast = c("SvC", "OvO", "DvD", "VMvVV", "MVvMM"), source = c("GO", "KEGG", "COG", "Pfam"), sorted = FALSE)
 run <- function(i) {
@@ -35,13 +39,17 @@ run <- function(i) {
   y <- Y[[d]][names(st), ]
   cr <- vapply(sets[g$pathway], function(s) interGeneCorrelation(y[s, ], X[[d]])$correlation, 0)
   stopifnot(!anyNA(cr), nrow(g) == length(sets))
-  fwrite(data.table(set_id = g$pathway, size = g$size, ES = g$ES, NES = g$NES, pval = g$pval, correlation = cr),
+  fwrite(data.table(set_id = g$pathway, size = g$size, ES = g$ES, NES = g$NES, pval = g$pval, correlation = cr,
+                    df_residual = df_residual[[d]]),
          paste0(key, ".r.tsv"), sep = "\t", na = "NA", quote = FALSE)
   sprintf("%s %s: %d sets, %d without a GSEA p-value", jobs$contrast[i], jobs$source[i], length(sets), sum(is.na(g$pval)))
 }
 r <- mclapply(seq_len(nrow(jobs)), run, mc.cores = as.integer(opt$cores), mc.preschedule = FALSE)
-bad <- vapply(r, inherits, TRUE, "try-error")
-if (any(bad)) stop("job failed: ", r[[which(bad)[1]]])
+bad <- vapply(r, function(x) is.null(x) || inherits(x, "try-error"), TRUE)      # NULL: the worker was killed
+if (any(bad)) {
+  i <- which(bad)[1]
+  stop("job failed (", jobs$contrast[i], " ", jobs$source[i], "): ", if (is.null(r[[i]])) "worker killed" else r[[i]])
+}
 writeLines(unlist(r))
 writeLines(c(R.version.string, sprintf("%s %s", c("DESeq2", "limma", "fgsea", "data.table"),
   vapply(c("DESeq2", "limma", "fgsea", "data.table"), function(p) as.character(packageVersion(p)), ""))),

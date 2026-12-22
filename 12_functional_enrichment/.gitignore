@@ -1,4 +1,5 @@
 # Fetched by build_gene_sets.py and verified against its pinned sha256; too large to commit.
 ref/go-basic.obo
+ref/go-basic.obo.*.tmp
 # Unpublished output of a running or failed run
 results.tmp.*
