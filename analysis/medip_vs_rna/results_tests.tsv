@@ -1,0 +1,48 @@
+block	test	element	x	y	n	rho	lo	hi	null_sd	p	rho_raw
+P1	level v total flux	genebody	level	flux_total	21955	-0.3282	-0.3401	-0.3144	0.007028	0.0004998	-0.4491
+S1	level v flux_between	genebody	level	flux_between	21955	-0.2399	-0.2524	-0.2264	0.006902	0.0004998	-0.3316
+S1	level v flux_within	genebody	level	flux_within	21955	-0.3211	-0.3344	-0.3068	0.006837	0.0004998	-0.4454
+S1	level v between flux given within	genebody	level	flux_between	21955	-0.09971	-0.1124	-0.08595	0.006887	0.0004998	-0.3316
+S2	level v total flux, C_base	genebody	level	flux_total	21955	-0.3902	-0.4025	-0.3785	0.007059	0.0004998	-0.4491
+S2	level v total flux, expression quintile 1	genebody	level	flux_total	4391	-0.2078	-0.2324	-0.1733	0.0155	0.0004998	-0.2715
+S2	level v total flux, expression quintile 2	genebody	level	flux_total	4391	-0.3346	-0.3632	-0.301	0.01531	0.0004998	-0.3957
+S2	level v total flux, expression quintile 3	genebody	level	flux_total	4391	-0.3396	-0.3653	-0.3116	0.0152	0.0004998	-0.44
+S2	level v total flux, expression quintile 4	genebody	level	flux_total	4391	-0.3361	-0.3707	-0.3049	0.01496	0.0004998	-0.4377
+S2	level v total flux, expression quintile 5	genebody	level	flux_total	4391	-0.3507	-0.378	-0.3244	0.0152	0.0004998	-0.4996
+S2	level v total flux, permuted within strata	genebody	level	flux_total	21955	-0.3103			0.00665	0.000999	
+S6	minus CpG o/e v total flux, C_base	genebody	neg_oe	flux_total	21955	-0.2275	-0.2427	-0.2134	0.007105	0.0004998	-0.3092
+N1	Input density v total flux	genebody	l_inp	flux_total	21955	-0.1518	-0.1663	-0.1375	0.007993	0.0004998	-0.2074
+N2	level v simulated constant-dispersion flux	genebody	level	sim_total	21926	-0.002859	-0.0157	0.01035	0.006921	0.6932	0.009978
+P2	excess MeDIP variance v total flux	genebody	x2	flux_total	16560	0.04189	0.02658	0.0575	0.007846	0.0004998	0.06156
+N3	simulated noise-only MeDIP, adjusted	genebody	x2_sim	flux_total	16560	-0.004146	-0.01928	0.01322	0.007686	0.5877	-0.0001444
+N3	NAIVE CV v CV, no covariates, real MeDIP	genebody	cv_medip	cv_rna	24071	0.4302					
+N3	NAIVE CV v CV, no covariates, simulated noise only MeDIP	genebody	cv_medip	cv_rna	24071	0.4014					
+S1	level v total flux	exon	level	flux_total	20226	-0.3676	-0.3801	-0.3545	0.00763	0.0004998	-0.431
+S1	level v flux_between	exon	level	flux_between	20226	-0.2683	-0.2829	-0.2541	0.007386	0.0004998	-0.3128
+S1	level v flux_within	exon	level	flux_within	20226	-0.3639	-0.3766	-0.3498	0.007346	0.0004998	-0.4314
+S1	level v between flux given within	exon	level	flux_between	20226	-0.1012	-0.1165	-0.087	0.006957	0.0004998	-0.3128
+S2	level v total flux, C_base	exon	level	flux_total	20226	-0.3685	-0.3809	-0.3558	0.007371	0.0004998	-0.431
+N1	Input density v total flux	exon	l_inp	flux_total	20226	-0.1348	-0.1502	-0.1195	0.007759	0.0004998	-0.1186
+N2	level v simulated constant-dispersion flux	exon	level	sim_total	20199	0.001716	-0.01106	0.01456	0.007085	0.8216	0.01411
+S3	excess MeDIP variance v total flux	exon	x2	flux_total	12428	0.04244	0.024	0.05994	0.009134	0.0004998	0.05305
+N3	simulated noise-only MeDIP, adjusted	exon	x2_sim	flux_total	12428	0.008989	-0.008309	0.02625	0.008917	0.3318	0.008143
+N3	NAIVE CV v CV, no covariates, real MeDIP	exon	cv_medip	cv_rna	19102	0.4081					
+N3	NAIVE CV v CV, no covariates, simulated noise only MeDIP	exon	cv_medip	cv_rna	19102	0.3822					
+S1	level v total flux	intron	level	flux_total	19898	-0.2739	-0.2856	-0.2604	0.007059	0.0004998	-0.4481
+S1	level v flux_between	intron	level	flux_between	19898	-0.2027	-0.214	-0.189	0.007196	0.0004998	-0.3292
+S1	level v flux_within	intron	level	flux_within	19898	-0.266	-0.2796	-0.253	0.007279	0.0004998	-0.444
+S1	level v between flux given within	intron	level	flux_between	19898	-0.09112	-0.1035	-0.07768	0.007112	0.0004998	-0.3292
+S2	level v total flux, C_base	intron	level	flux_total	19898	-0.3833	-0.3954	-0.3706	0.007204	0.0004998	-0.4481
+N1	Input density v total flux	intron	l_inp	flux_total	19898	-0.1341	-0.1484	-0.1195	0.008248	0.0004998	-0.211
+N2	level v simulated constant-dispersion flux	intron	level	sim_total	19870	0.005159	-0.009457	0.01941	0.006976	0.4538	0.011
+S3	excess MeDIP variance v total flux	intron	x2	flux_total	14468	0.04374	0.02677	0.05901	0.008342	0.0004998	0.06233
+N3	simulated noise-only MeDIP, adjusted	intron	x2_sim	flux_total	14468	-0.007384	-0.02195	0.008525	0.008388	0.3683	-0.008782
+N3	NAIVE CV v CV, no covariates, real MeDIP	intron	cv_medip	cv_rna	21515	0.3794					
+N3	NAIVE CV v CV, no covariates, simulated noise only MeDIP	intron	cv_medip	cv_rna	21515	0.3447					
+S1	level v total flux	promoter	level	flux_total	4875	-0.04433	-0.07129	-0.01548	0.01424	0.0004998	-0.03864
+S1	level v flux_between	promoter	level	flux_between	4875	-0.03619	-0.05924	-0.008968	0.01453	0.01299	-0.03946
+S1	level v flux_within	promoter	level	flux_within	4875	-0.05112	-0.07832	-0.01901	0.01359	0.0004998	-0.0379
+S1	level v between flux given within	promoter	level	flux_between	4875	-0.01234	-0.04026	0.01643	0.01449	0.4033	-0.03946
+S2	level v total flux, C_base	promoter	level	flux_total	4875	-0.04245	-0.06658	-0.01392	0.01435	0.002999	-0.03864
+N1	Input density v total flux	promoter	l_inp	flux_total	4875	0.002334	-0.02761	0.02454	0.01442	0.8596	0.03092
+N2	level v simulated constant-dispersion flux	promoter	level	sim_total	4862	0.01007	-0.01479	0.03818	0.01438	0.4603	0.002631

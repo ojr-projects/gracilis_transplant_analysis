@@ -1,0 +1,9 @@
+pair	min_total	genes	signed_r	lo	hi	variance_rho
+intron 1 v intron 2, same gene	20	732	0.163	0.1095	0.2191	0.03861
+intron 1 v intron 2, same gene	80	116	0.2268	0.05587	0.3899	0.05345
+neighbouring gene bodies (0.4-20 kb apart)	20	12255	0.1122	0.1015	0.1234	0.03318
+neighbouring gene bodies (0.4-20 kb apart)	80	6055	0.1164	0.09813	0.135	0.02788
+neighbouring gene bodies (0.4-20 kb apart)	200	2058	0.1542	0.1289	0.1807	0.03963
+random gene pairs (null)	20	5999	-0.003996	-0.01826	0.01112	-0.005241
+random gene pairs (null)	80	2597	-0.01094	-0.03265	0.01142	0.004394
+random gene pairs (null)	200	808	-0.04279	-0.08231	-0.004884	0.02447

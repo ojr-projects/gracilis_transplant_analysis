@@ -1,0 +1,10 @@
+element	test	n	S	null_sd	null_max_abs	rank	of	p
+genebody	matched libraries	16560	0.0578	0.01733	0.03647	1	24	0.04167
+genebody	group means	16560	0.03677	0.01303	0.02578	1	24	0.04167
+genebody	mesocosm-specific, within group	16560	0.04269	0.01648	0.04269	1	81	0.01235
+exon	matched libraries	12428	0.04111	0.01258	0.02373	1	24	0.04167
+exon	group means	12428	0.02562	0.009855	0.02106	1	24	0.04167
+exon	mesocosm-specific, within group	12428	0.03083	0.01152	0.03083	1	81	0.01235
+intron	matched libraries	14468	0.05156	0.01527	0.03018	1	24	0.04167
+intron	group means	14468	0.03294	0.01175	0.02267	1	24	0.04167
+intron	mesocosm-specific, within group	14468	0.03823	0.01476	0.03823	1	81	0.01235

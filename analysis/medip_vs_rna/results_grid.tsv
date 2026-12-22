@@ -1,0 +1,201 @@
+x	x_decile	flux_decile	log2_enrichment	null_sd	corner_p_max
+level	1	1	-1.439	0.08916	0.000999
+level	1	2	-1.386	0.08437	
+level	1	3	-1.239	0.08665	
+level	1	4	-0.756	0.0871	
+level	1	5	-0.3606	0.08588	
+level	1	6	-0.1711	0.08748	
+level	1	7	0.2823	0.08585	
+level	1	8	0.4931	0.08801	
+level	1	9	0.8869	0.08665	
+level	1	10	1.067	0.08808	0.000999
+level	2	1	-0.8715	0.08566	
+level	2	2	-0.745	0.0867	
+level	2	3	-0.5787	0.09199	
+level	2	4	-0.369	0.08498	
+level	2	5	-0.05049	0.08672	
+level	2	6	0.1523	0.09016	
+level	2	7	0.2103	0.08905	
+level	2	8	0.244	0.08379	
+level	2	9	0.6437	0.08521	
+level	2	10	0.5162	0.08649	
+level	3	1	-0.9455	0.08866	
+level	3	2	-0.493	0.08449	
+level	3	3	-0.09893	0.08668	
+level	3	4	-0.1637	0.08969	
+level	3	5	-0.07797	0.08642	
+level	3	6	0.2495	0.08719	
+level	3	7	0.1042	0.08966	
+level	3	8	0.2605	0.08908	
+level	3	9	0.3249	0.08858	
+level	3	10	0.3611	0.08995	
+level	4	1	-0.8477	0.09026	
+level	4	2	-0.2627	0.08524	
+level	4	3	0.02249	0.08987	
+level	4	4	-0.01022	0.08765	
+level	4	5	0.02249	0.08729	
+level	4	6	0.07334	0.08805	
+level	4	7	0.1225	0.08855	
+level	4	8	0.1582	0.08812	
+level	4	9	0.2046	0.08635	
+level	4	10	0.2328	0.08747	
+level	5	1	-0.4209	0.08741	
+level	5	2	-0.1418	0.08887	
+level	5	3	0.2159	0.09048	
+level	5	4	0.04177	0.09148	
+level	5	5	0.04177	0.08789	
+level	5	6	0.1042	0.09034	
+level	5	7	0.04814	0.08202	
+level	5	8	0.04177	0.09133	
+level	5	9	0.1164	0.08839	
+level	5	10	-0.1418	0.0884	
+level	6	1	-0.4297	0.09019	
+level	6	2	0.1285	0.08971	
+level	6	3	0.1345	0.09013	
+level	6	4	0.1816	0.09061	
+level	6	5	0.2216	0.08658	
+level	6	6	0.04814	0.08718	
+level	6	7	0.0608	0.09146	
+level	6	8	-0.06416	0.08817	
+level	6	9	-0.2238	0.09287	
+level	6	10	-0.1934	0.08829	
+level	7	1	-0.3355	0.08755	
+level	7	2	0.356	0.08457	
+level	7	3	0.2605	0.09148	
+level	7	4	0.2823	0.08626	
+level	7	5	0.1464	0.08283	
+level	7	6	-0.03021	0.08951	
+level	7	7	0.02895	0.08648	
+level	7	8	-0.1564	0.08805	
+level	7	9	-0.5116	0.08551	
+level	7	10	-0.3027	0.08712	
+level	8	1	0.1285	0.08628	
+level	8	2	0.6394	0.08949	
+level	8	3	0.4114	0.08736	
+level	8	4	0.2605	0.08852	
+level	8	5	0.1103	0.08631	
+level	8	6	-0.1711	0.09102	
+level	8	7	-0.1418	0.08919	
+level	8	8	-0.2706	0.08449	
+level	8	9	-0.6804	0.08793	
+level	8	10	-1.024	0.0882	
+level	9	1	0.7491	0.09124	
+level	9	2	0.5024	0.09247	
+level	9	3	0.244	0.0872	
+level	9	4	0.17	0.08893	
+level	9	5	-0.07797	0.08846	
+level	9	6	-0.05731	0.08774	
+level	9	7	-0.369	0.08892	
+level	9	8	-0.3861	0.08812	
+level	9	9	-0.9582	0.08403	
+level	9	10	-0.6595	0.0868	
+level	10	1	1.564	0.08697	0.000999
+level	10	2	0.2877	0.09032	
+level	10	3	-0.01685	0.08846	
+level	10	4	0.0608	0.08754	
+level	10	5	-0.05049	0.0876	
+level	10	6	-0.2866	0.09024	
+level	10	7	-0.54	0.08654	
+level	10	8	-0.7016	0.0887	
+level	10	9	-1.303	0.08819	
+level	10	10	-1.756	0.08671	0.000999
+excess variance	1	1	0.1203	0.1025	0.6643
+excess variance	1	2	0.09605	0.09826	
+excess variance	1	3	0.01215	0.1014	
+excess variance	1	4	0.02932	0.1017	
+excess variance	1	5	0.1676	0.1016	
+excess variance	1	6	-0.04064	0.09923	
+excess variance	1	7	0.003481	0.09907	
+excess variance	1	8	-0.03171	0.1034	
+excess variance	1	9	-0.08616	0.09743	
+excess variance	1	10	-0.3272	0.1044	0.01499
+excess variance	2	1	0.06307	0.09842	
+excess variance	2	2	0.1362	0.1026	
+excess variance	2	3	0.02932	0.1025	
+excess variance	2	4	-0.02283	0.0978	
+excess variance	2	5	0.01215	0.1065	
+excess variance	2	6	0.1123	0.102	
+excess variance	2	7	-0.232	0.1003	
+excess variance	2	8	-0.06778	0.1057	
+excess variance	2	9	-0.04064	0.1043	
+excess variance	2	10	-0.02283	0.1047	
+excess variance	3	1	-0.07694	0.1032	
+excess variance	3	2	0.1362	0.101	
+excess variance	3	3	0.09605	0.1031	
+excess variance	3	4	0.02932	0.1012	
+excess variance	3	5	-0.04064	0.1008	
+excess variance	3	6	0.05471	0.1062	
+excess variance	3	7	-0.263	0.1017	
+excess variance	3	8	0.02932	0.1067	
+excess variance	3	9	-0.1048	0.1044	
+excess variance	3	10	0.09605	0.103	
+excess variance	4	1	-0.08616	0.09987	
+excess variance	4	2	0.04629	0.09754	
+excess variance	4	3	0.003481	0.1023	
+excess variance	4	4	0.09605	0.1008	
+excess variance	4	5	0.09605	0.1032	
+excess variance	4	6	0.003481	0.1033	
+excess variance	4	7	-0.1817	0.1012	
+excess variance	4	8	-0.05868	0.1001	
+excess variance	4	9	-0.06778	0.1019	
+excess variance	4	10	0.1203	0.1017	
+excess variance	5	1	0.183	0.1013	
+excess variance	5	2	-0.01401	0.1002	
+excess variance	5	3	0.1042	0.09885	
+excess variance	5	4	0.1441	0.1023	
+excess variance	5	5	-0.3272	0.09969	
+excess variance	5	6	-0.06778	0.1025	
+excess variance	5	7	0.1441	0.09517	
+excess variance	5	8	-0.1332	0.105	
+excess variance	5	9	0.01215	0.1068	
+excess variance	5	10	-0.1236	0.1023	
+excess variance	6	1	-0.1142	0.09654	
+excess variance	6	2	0.03783	0.09914	
+excess variance	6	3	-0.06778	0.1016	
+excess variance	6	4	0.01215	0.1001	
+excess variance	6	5	0.09605	0.1021	
+excess variance	6	6	0.05471	0.1036	
+excess variance	6	7	-0.06778	0.1027	
+excess variance	6	8	-0.03171	0.1018	
+excess variance	6	9	-0.02283	0.1047	
+excess variance	6	10	0.08787	0.09997	
+excess variance	7	1	0.1203	0.1008	
+excess variance	7	2	-0.01401	0.1025	
+excess variance	7	3	-0.01401	0.09944	
+excess variance	7	4	-0.1332	0.0967	
+excess variance	7	5	0.003481	0.1041	
+excess variance	7	6	0.05471	0.1032	
+excess variance	7	7	0.1441	0.09986	
+excess variance	7	8	0.1441	0.1012	
+excess variance	7	9	-0.02283	0.09994	
+excess variance	7	10	-0.3492	0.09918	
+excess variance	8	1	-0.05868	0.1029	
+excess variance	8	2	-0.06778	0.1009	
+excess variance	8	3	-0.04963	0.1009	
+excess variance	8	4	-0.09543	0.09844	
+excess variance	8	5	0.1283	0.1038	
+excess variance	8	6	-0.02283	0.1076	
+excess variance	8	7	0.1042	0.09912	
+excess variance	8	8	-0.1621	0.1016	
+excess variance	8	9	0.09605	0.1002	
+excess variance	8	10	0.09605	0.1028	
+excess variance	9	1	-0.06778	0.09869	
+excess variance	9	2	-0.3492	0.09875	
+excess variance	9	3	-0.1524	0.1025	
+excess variance	9	4	0.09605	0.1007	
+excess variance	9	5	-0.01401	0.1011	
+excess variance	9	6	0.01215	0.1026	
+excess variance	9	7	0.1441	0.1042	
+excess variance	9	8	0.1983	0.1023	
+excess variance	9	9	0.06307	0.09957	
+excess variance	9	10	-0.005237	0.1016	
+excess variance	10	1	-0.1236	0.102	0.6334
+excess variance	10	2	-0.06778	0.1018	
+excess variance	10	3	0.02076	0.1041	
+excess variance	10	4	-0.1916	0.1021	
+excess variance	10	5	-0.1916	0.1032	
+excess variance	10	6	-0.1817	0.1041	
+excess variance	10	7	0.1203	0.09846	
+excess variance	10	8	0.07138	0.1012	
+excess variance	10	9	0.152	0.1016	
+excess variance	10	10	0.3009	0.1031	0.02498

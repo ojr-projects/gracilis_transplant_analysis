@@ -1,0 +1,107 @@
+element	variant	model	total_lo	total_hi	genes	pearson_per_df	poisson_sim_per_df	phi	phi_lo	phi_hi	excess_cv	poisson_cv	frac_p05
+promoter	primary	size factor only	8	20	4377	1.061	1.016	0.02068	0.01163	0.02956	0.1438	0.603	0.05597
+promoter	primary	size factor only	20	40	1676	1.134	1.034	0.02014	0.0135	0.02746	0.1419	0.3922	0.07697
+promoter	primary	size factor only	40	80	547	1.223	1.019	0.01721	0.0106	0.02598	0.1312	0.2828	0.08958
+promoter	primary	size factor only	80	160	90	1.072	1.054	0.002973	-0.006056	0.01221	0.05452	0.2091	0.1
+promoter	primary	size factor only	8	1e+09	6697	1.093	0.9906	0.0185	0.01423	0.02269	0.136	0.5164	0.06466
+promoter	primary	size factor + efficiency trends	8	20	4377	1.064	1.003	0.02161	0.01252	0.03159	0.147	0.603	0.05552
+promoter	primary	size factor + efficiency trends	20	40	1676	1.13	0.9875	0.01943	0.01299	0.02744	0.1394	0.3922	0.07757
+promoter	primary	size factor + efficiency trends	40	80	547	1.218	1.062	0.01681	0.009195	0.02545	0.1296	0.2828	0.09141
+promoter	primary	size factor + efficiency trends	80	160	90	1.074	1.092	0.003057	-0.005932	0.01321	0.05529	0.2091	0.1111
+promoter	primary	size factor + efficiency trends	8	1e+09	6697	1.093	1.006	0.01845	0.0131	0.02264	0.1358	0.5164	0.06466
+promoter	_dup	size factor only	8	20	6892	4.463	0.9959	1.133	1.111	1.162	1.064	0.5774	0.677
+promoter	_dup	size factor only	20	40	3491	5.146	1.004	0.6099	0.5878	0.6331	0.781	0.3849	0.7015
+promoter	_dup	size factor only	40	80	1992	5.409	0.9925	0.3199	0.3062	0.3335	0.5656	0.2722	0.7083
+promoter	_dup	size factor only	80	160	950	5.879	0.9976	0.1824	0.172	0.1958	0.4271	0.1971	0.7421
+promoter	_dup	size factor only	160	400	316	6.884	1.009	0.1072	0.08924	0.1241	0.3274	0.1388	0.7405
+promoter	_dup	size factor only	8	1e+09	13681	4.946	0.9949	0.4469	0.4369	0.4604	0.6685	0.4588	0.6942
+promoter	_dup	size factor + efficiency trends	8	20	6892	4.474	1.003	1.135	1.111	1.159	1.065	0.5774	0.6746
+promoter	_dup	size factor + efficiency trends	20	40	3491	5.141	0.9995	0.6088	0.5859	0.6284	0.7803	0.3849	0.7021
+promoter	_dup	size factor + efficiency trends	40	80	1992	5.436	1.024	0.322	0.3086	0.3377	0.5674	0.2722	0.7118
+promoter	_dup	size factor + efficiency trends	80	160	950	5.84	1.007	0.1811	0.1698	0.1936	0.4256	0.1971	0.7368
+promoter	_dup	size factor + efficiency trends	160	400	316	6.857	0.9749	0.107	0.08975	0.1272	0.327	0.1388	0.7215
+promoter	_dup	size factor + efficiency trends	8	1e+09	13681	4.949	1.004	0.4475	0.4348	0.4603	0.669	0.4588	0.6927
+exon	primary	size factor only	8	20	4707	1.095	0.99	0.03108	0.02311	0.03894	0.1763	0.5774	0.06246
+exon	primary	size factor only	20	40	3212	1.163	0.9992	0.02343	0.01859	0.02834	0.1531	0.378	0.07814
+exon	primary	size factor only	40	80	3468	1.197	0.9837	0.01383	0.01114	0.01629	0.1176	0.2649	0.08535
+exon	primary	size factor only	80	160	4327	1.11	1.002	0.003839	0.00278	0.004973	0.06196	0.1865	0.07141
+exon	primary	size factor only	160	400	4341	1.164	0.9981	0.002726	0.002269	0.003297	0.05221	0.1316	0.08846
+exon	primary	size factor only	400	1e+09	922	1.292	0.9939	0.002119	0.00154	0.002764	0.04603	0.08882	0.1009
+exon	primary	size factor only	8	1e+09	20977	1.148	0.9916	0.0052	0.004781	0.0057	0.07211	0.2443	0.07756
+exon	primary	size factor + efficiency trends	8	20	4707	1.087	0.9762	0.02827	0.02022	0.03706	0.1681	0.5774	0.05885
+exon	primary	size factor + efficiency trends	20	40	3212	1.151	1.005	0.0217	0.01677	0.0272	0.1473	0.378	0.07254
+exon	primary	size factor + efficiency trends	40	80	3468	1.183	1.029	0.01288	0.01038	0.01615	0.1135	0.2649	0.08362
+exon	primary	size factor + efficiency trends	80	160	4327	1.093	1.008	0.003246	0.00229	0.00433	0.05697	0.1865	0.06679
+exon	primary	size factor + efficiency trends	160	400	4341	1.144	1	0.002389	0.001836	0.002956	0.04887	0.1316	0.08592
+exon	primary	size factor + efficiency trends	400	1e+09	922	1.226	1.008	0.001638	0.001049	0.002205	0.04048	0.08882	0.09328
+exon	primary	size factor + efficiency trends	8	1e+09	20977	1.132	1.004	0.004619	0.004166	0.005093	0.06796	0.2443	0.0738
+exon	_dup	size factor only	8	20	4060	4.047	1.018	0.9562	0.9324	0.9888	0.9779	0.5547	0.6172
+exon	_dup	size factor only	20	40	3343	4.848	1.013	0.5537	0.5373	0.5706	0.7441	0.378	0.6832
+exon	_dup	size factor only	40	80	3074	5.275	0.9936	0.3051	0.2939	0.3172	0.5524	0.2697	0.6991
+exon	_dup	size factor only	80	160	2969	5.38	1.013	0.1534	0.1477	0.1591	0.3916	0.1873	0.6861
+exon	_dup	size factor only	160	400	5002	5.568	1.019	0.06912	0.06688	0.07147	0.2629	0.1233	0.6927
+exon	_dup	size factor only	400	1e+09	6395	6.09	0.9979	0.02428	0.02358	0.0251	0.1558	0.07597	0.716
+exon	_dup	size factor only	8	1e+09	24843	5.298	1.005	0.05818	0.05696	0.05935	0.2412	0.1775	0.6851
+exon	_dup	size factor + efficiency trends	8	20	4060	4.118	0.9767	0.9745	0.944	1.004	0.9872	0.5547	0.615
+exon	_dup	size factor + efficiency trends	20	40	3343	4.805	1.009	0.5454	0.5245	0.5642	0.7385	0.378	0.6745
+exon	_dup	size factor + efficiency trends	40	80	3074	5.195	0.9889	0.2983	0.2874	0.3078	0.5461	0.2697	0.6975
+exon	_dup	size factor + efficiency trends	80	160	2969	5.312	0.9854	0.1506	0.1452	0.1558	0.3881	0.1873	0.6874
+exon	_dup	size factor + efficiency trends	160	400	5002	5.509	1	0.06815	0.06583	0.07041	0.261	0.1233	0.6893
+exon	_dup	size factor + efficiency trends	400	1e+09	6395	6.004	0.9786	0.02389	0.02325	0.02461	0.1546	0.07597	0.7082
+exon	_dup	size factor + efficiency trends	8	1e+09	24843	5.252	0.9995	0.05756	0.05632	0.05894	0.2399	0.1775	0.6808
+intron	primary	size factor only	8	20	3356	1.133	0.9707	0.04178	0.03309	0.05169	0.2044	0.5547	0.07271
+intron	primary	size factor only	20	40	3372	1.191	0.9931	0.02694	0.0221	0.03167	0.1641	0.378	0.08541
+intron	primary	size factor only	40	80	4045	1.34	0.9914	0.02399	0.02148	0.02657	0.1549	0.2649	0.1197
+intron	primary	size factor only	80	160	4638	1.382	1.001	0.01345	0.01223	0.01495	0.116	0.1881	0.1259
+intron	primary	size factor only	160	400	5213	1.508	0.9899	0.008195	0.007467	0.008941	0.09052	0.1294	0.146
+intron	primary	size factor only	400	1e+09	2266	1.951	0.9799	0.004686	0.004049	0.005447	0.06846	0.08312	0.2083
+intron	primary	size factor only	8	1e+09	22890	1.395	1.002	0.008982	0.008438	0.009532	0.09477	0.2132	0.1238
+intron	primary	size factor + efficiency trends	8	20	3356	1.13	1.006	0.04065	0.03001	0.04951	0.2016	0.5547	0.07002
+intron	primary	size factor + efficiency trends	20	40	3372	1.185	1.013	0.02599	0.0209	0.03154	0.1612	0.378	0.08837
+intron	primary	size factor + efficiency trends	40	80	4045	1.332	0.9979	0.02339	0.02096	0.02605	0.1529	0.2649	0.1157
+intron	primary	size factor + efficiency trends	80	160	4638	1.372	0.9935	0.01312	0.01175	0.01447	0.1145	0.1881	0.1251
+intron	primary	size factor + efficiency trends	160	400	5213	1.492	1.017	0.007945	0.007257	0.008615	0.08914	0.1294	0.1431
+intron	primary	size factor + efficiency trends	400	1e+09	2266	1.914	0.9759	0.00451	0.00392	0.005256	0.06715	0.08312	0.1999
+intron	primary	size factor + efficiency trends	8	1e+09	22890	1.383	1.004	0.008711	0.008272	0.009258	0.09333	0.2132	0.1215
+intron	_dup	size factor only	8	20	2007	4.027	1.023	0.9365	0.8965	0.976	0.9677	0.5547	0.6109
+intron	_dup	size factor only	20	40	2346	4.614	1.001	0.5075	0.4901	0.5281	0.7124	0.3714	0.6641
+intron	_dup	size factor only	40	80	2902	5.041	0.9789	0.2829	0.2707	0.2926	0.5319	0.2649	0.6716
+intron	_dup	size factor only	80	160	3586	5.625	0.9976	0.162	0.1561	0.1672	0.4025	0.1873	0.6977
+intron	_dup	size factor only	160	400	5524	6.159	1.006	0.0788	0.07692	0.08126	0.2807	0.1243	0.714
+intron	_dup	size factor only	400	1e+09	8370	7.468	1.006	0.02198	0.02116	0.02285	0.1482	0.07069	0.7624
+intron	_dup	size factor only	8	1e+09	24735	6.074	1.004	0.04195	0.04071	0.0431	0.2048	0.138	0.7099
+intron	_dup	size factor + efficiency trends	8	20	2007	4.06	0.975	0.9428	0.9097	0.9844	0.971	0.5547	0.6143
+intron	_dup	size factor + efficiency trends	20	40	2346	4.581	0.9907	0.5012	0.4816	0.5179	0.7079	0.3714	0.6709
+intron	_dup	size factor + efficiency trends	40	80	2902	4.99	0.9815	0.2785	0.2681	0.288	0.5277	0.2649	0.6692
+intron	_dup	size factor + efficiency trends	80	160	3586	5.562	0.9812	0.1595	0.1544	0.1658	0.3993	0.1873	0.6958
+intron	_dup	size factor + efficiency trends	160	400	5524	6.106	1.012	0.07789	0.07591	0.08055	0.2791	0.1243	0.7107
+intron	_dup	size factor + efficiency trends	400	1e+09	8370	7.348	1.009	0.02158	0.0206	0.02249	0.1469	0.07069	0.7539
+intron	_dup	size factor + efficiency trends	8	1e+09	24735	6.006	0.9891	0.04139	0.04019	0.04256	0.2034	0.138	0.7067
+genebody	primary	size factor only	8	20	3483	1.134	0.9938	0.0421	0.0336	0.05301	0.2052	0.5547	0.06747
+genebody	primary	size factor only	20	40	3322	1.267	1.002	0.03775	0.03171	0.04314	0.1943	0.378	0.09573
+genebody	primary	size factor only	40	80	4078	1.341	0.9974	0.02398	0.02134	0.02665	0.1548	0.2649	0.1148
+genebody	primary	size factor only	80	160	4904	1.418	0.9921	0.01462	0.01334	0.016	0.1209	0.1865	0.1313
+genebody	primary	size factor only	160	400	6284	1.461	1.001	0.007345	0.006696	0.007979	0.0857	0.1283	0.1442
+genebody	primary	size factor only	400	1e+09	3230	1.84	0.9705	0.004367	0.003739	0.00507	0.06609	0.08294	0.1879
+genebody	primary	size factor only	8	1e+09	25301	1.411	0.9932	0.008334	0.007968	0.008754	0.09129	0.1971	0.1256
+genebody	primary	size factor + efficiency trends	8	20	3483	1.132	1.022	0.04146	0.03061	0.05112	0.2036	0.5547	0.06632
+genebody	primary	size factor + efficiency trends	20	40	3322	1.254	0.9885	0.03593	0.03065	0.04098	0.1896	0.378	0.09573
+genebody	primary	size factor + efficiency trends	40	80	4078	1.33	1.025	0.02318	0.01997	0.02596	0.1523	0.2649	0.1153
+genebody	primary	size factor + efficiency trends	80	160	4904	1.404	1.014	0.01413	0.01292	0.0156	0.1189	0.1865	0.1289
+genebody	primary	size factor + efficiency trends	160	400	6284	1.443	0.9892	0.007054	0.006466	0.007632	0.08399	0.1283	0.1407
+genebody	primary	size factor + efficiency trends	400	1e+09	3230	1.803	1.033	0.004174	0.003636	0.004751	0.06461	0.08294	0.1796
+genebody	primary	size factor + efficiency trends	8	1e+09	25301	1.396	1.002	0.008017	0.007515	0.008495	0.08954	0.1971	0.1231
+genebody	_dup	size factor only	8	20	2177	3.991	0.9813	0.9325	0.8959	0.9729	0.9657	0.5547	0.621
+genebody	_dup	size factor only	20	40	2405	4.605	1.002	0.5086	0.4886	0.5271	0.7132	0.378	0.6549
+genebody	_dup	size factor only	40	80	3008	5.133	1.002	0.2911	0.2803	0.3016	0.5395	0.2673	0.6815
+genebody	_dup	size factor only	80	160	3493	5.631	1.016	0.1617	0.1552	0.1669	0.4021	0.1873	0.6974
+genebody	_dup	size factor only	160	400	5710	6.187	0.9838	0.07903	0.07673	0.08139	0.2811	0.1243	0.7098
+genebody	_dup	size factor only	400	1e+09	10514	7.308	1.016	0.02068	0.01993	0.02142	0.1438	0.06848	0.7529
+genebody	_dup	size factor only	8	1e+09	27307	6.117	1	0.03728	0.03619	0.03816	0.1931	0.1273	0.7098
+genebody	_dup	size factor + efficiency trends	8	20	2177	4.053	0.9925	0.9487	0.909	0.9874	0.974	0.5547	0.622
+genebody	_dup	size factor + efficiency trends	20	40	2405	4.571	0.9848	0.5021	0.4817	0.5245	0.7086	0.378	0.6565
+genebody	_dup	size factor + efficiency trends	40	80	3008	5.078	1.01	0.2864	0.2764	0.2974	0.5351	0.2673	0.6795
+genebody	_dup	size factor + efficiency trends	80	160	3493	5.54	0.9849	0.1582	0.152	0.1643	0.3977	0.1873	0.6894
+genebody	_dup	size factor + efficiency trends	160	400	5710	6.124	1.009	0.07795	0.07557	0.08058	0.2792	0.1243	0.7077
+genebody	_dup	size factor + efficiency trends	400	1e+09	10514	7.184	0.9963	0.02029	0.01966	0.02098	0.1424	0.06848	0.744
+genebody	_dup	size factor + efficiency trends	8	1e+09	27307	6.04	1.001	0.03673	0.03574	0.03765	0.1916	0.1273	0.7049

@@ -1,0 +1,19 @@
+test	n	rho	lo	hi	null_sd	p	rho_raw	slope
+level v flux, methylated class only	14135	-0.2383	-0.2538	-0.2227	0.008297	0.0004998	-0.229	
+level v flux, unmethylated class only	7820	-0.02757	-0.05006	-0.0003978	0.01119	0.008496	-0.143	
+level v flux, eggNOG-annotated genes only	18704	-0.3266	-0.3401	-0.3148	0.007634	0.0004998	-0.4304	
+level v flux, original BRAKER genes only	19818	-0.3288	-0.3428	-0.3159	0.007231	0.0004998	-0.4516	
+level v DESeq2 dispersion (~1)	21955	-0.328	-0.3404	-0.3148	0.006954	0.0004998	-0.4717	
+level v DESeq2 LRT statistic given within dispersion	21955	-0.08219	-0.0941	-0.06958	0.00675	0.0004998	-0.09267	
+Input density v flux given level	21955	-0.1388	-0.1519	-0.1257	0.007786	0.0004998	-0.2074	
+level v flux, Input density not controlled	21955	-0.3371	-0.3499	-0.3235	0.007211	0.0004998	-0.4491	
+IP density (not over Input) v flux, C_full	21955	-0.331	-0.3434	-0.318	0.006958	0.0004998	-0.4685	
+signed, all genes, 1,944 joint re-pairings	16560	0.05781			0.0132	0.0005144		0.006646
+signed, methylated class	13586	0.05621			0.01315	0.0005144		0.006082
+signed, unmethylated class (IP at background)	2974	0.0651			0.01886	0.0005144		0.01462
+signed, without the 5% most variable MeDIP genes	15732	0.045			0.01094	0.0005144		0.004678
+signed, without the 10% highest-flux genes	14904	0.05016			0.01143	0.0005144		0.005566
+signed, annotated genes	14960	0.05669			0.01302	0.0005144		0.006514
+excess variance v flux, methylated class	13586	0.04762	0.03055	0.06263	0.008685	0.0004998	0.06121	
+excess variance v flux, unmethylated class	2974	-0.003432	-0.03756	0.03708	0.01867	0.8626	0.01107	
+excess variance v flux, without the 5% most variable MeDIP genes	15732	0.02936	0.01316	0.04564	0.008205	0.0004998	0.04446	
