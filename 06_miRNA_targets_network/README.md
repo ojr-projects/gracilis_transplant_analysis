@@ -2,7 +2,7 @@
 
 Canonical seed sites of the curated miRNAs on the sense strand of 3′UTRs, with miRanda as supporting evidence, and the miRNA–gene network. Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md).
 
-**Status: run on the final annotation (2026-12-21; see Run record). Audit status is in `CODE_AUDIT.md`.**
+**Status: run on the final annotation (2026-12-21; re-run 2026-12-22 on the final annotation with the rescued provisional genes; see Run record). Audit status is in `CODE_AUDIT.md`.**
 
 ## Run
 
@@ -74,22 +74,25 @@ Expected runtime: the scan, network and null each take about a minute (null: 830
 
 - 2026-12-21: first run on the provisional annotation (24,817 genes), then repeated as the stage was revised (composition-matched null, working network). Those numbers are superseded.
 - 2026-12-21: re-run on the final annotation (`final`, 27,176 genes) with `run_downstream.sh` from the repo root (`THREADS=20`). Defaults throughout: `NULL_METHOD=seedperm`, `NULL_N=100`, `PRIMARY_RULE=8mer`, `MIN_CPM=0`, `CLASS_CPM=10`, miRanda v3.3a `sc=140 en=-15`, `REGISTER_TOL=1`; 5′UTR not scanned (no `utr5.fa`), CDS scanned. Inputs and md5s in `results/inputs.tsv`.
+- 2026-12-22: re-run on the final annotation with the 3,253 rescued provisional genes (30,429 genes; stage 02 README) with `run_downstream.sh` (`T06=32`), same defaults. The work directory is keyed by the `utr3.fa` md5, which changed, so nothing was reused. The numbers below are from this run.
 - Not regenerated on the final annotation: `network_degree_distribution.{tsv,png,pdf}` (exploratory, by hand; see Method).
 
 ## Results (final annotation, 970 miRNAs, composition-matched null)
 
-Input: 26,847 3′UTRs (18,544 from transcript evidence, 8,303 inferred 500 bp windows).
+Input: 30,082 3′UTRs (21,347 from transcript evidence, 8,735 inferred 500 bp windows). On the BRAKER-only final annotation: 26,847 (18,544 and 8,303).
 
 | | edges | genes | real / null (95 % range over null networks) | earlier null |
 |---|---|---|---|---|
-| all canonical | 2,656,712 | 26,726 | 1.061 | not computed on final |
-| 8mer (primary) | 506,665 | 26,134 | 1.140 (1.103–1.171) | not computed on final |
-| ≥ 2 sites | 451,869 | 22,920 | 1.139 | not computed on final |
-| working (8mer; all 591 mature arms) | 319,044 | 25,316 | 1.184 (1.147–1.233) | not computed |
+| all canonical | 2,862,043 | 28,910 | 1.061 | not computed on final |
+| 8mer (primary) | 546,187 | 28,199 | 1.140 (1.103–1.171) | not computed on final |
+| ≥ 2 sites | 488,684 | 24,638 | 1.138 | not computed on final |
+| working (8mer; all 591 mature arms) | 343,667 | 27,264 | 1.183 (1.146–1.232) | not computed |
+
+On the BRAKER-only final annotation (2026-12-21) the same rows were 2,656,712 edges (1.061), 506,665 (1.140), 451,869 (1.139) and 319,044 (1.184).
 
 Sources: `network_summary_by_rule.tsv`, `null_shuffled_seed_by_rule.tsv`, `network_summary_working.tsv`, `network_enrichment_by_class.tsv`. On the provisional annotation the earlier (dinucleotide-shuffle) null gave 1.035, 1.077 and 1.060 for the first three rows (provisional annotation; not re-derived on final).
 
-Per miRNA, 75 of 970 (7.7 %) beat their own controls at p < 0.05 on 8mer targets (`null_shuffled_seed_counts.tsv`). The median control CV of 8mer target counts is 0.43; under the earlier null it was 0.65 (provisional annotation; not re-derived on final). By class (`network_enrichment_by_class.png`): mature arms carry the excess at every expression level (1.14–1.29), conserved and expressed star arms are at the null (0.99–1.04), but low-expression novel star arms (236 miRNAs, 23 % of edges) are at 1.12. The working network is all mature arms (1.18; star arms together 1.07). Restricting it further to mean CPM ≥ 10 (250 miRNAs, 133,799 edges) gives 1.21, so an expression cut-off adds almost nothing and was dropped. The working network reaches slightly fewer genes than its null networks (25,316 against 25,843).
+Per miRNA, 76 of 970 (7.8 %) beat their own controls at p < 0.05 on 8mer targets (`null_shuffled_seed_counts.tsv`). The median control CV of 8mer target counts is 0.43; under the earlier null it was 0.65 (provisional annotation; not re-derived on final). By class (`network_enrichment_by_class.png`): mature arms carry the excess at every expression level (1.14–1.29), conserved and expressed star arms are at the null (0.99–1.04), but low-expression novel star arms (236 miRNAs, 23 % of edges) are at 1.12. The working network is all mature arms (1.18; star arms together 1.07). Restricting it further to mean CPM ≥ 10 (250 miRNAs, 144,204 edges) gives 1.20 (BRAKER-only final annotation: 133,799 edges, 1.21), so an expression cut-off adds almost nothing and was dropped. The working network reaches slightly fewer genes than its null networks (27,264 against 27,844).
 
 The pattern is the same as on the provisional annotation (8mer 1.144, working network 330,631 edges at 1.187, 8.2 % of miRNAs at p < 0.05).
 

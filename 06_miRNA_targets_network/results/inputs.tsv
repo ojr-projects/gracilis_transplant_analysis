@@ -3,10 +3,10 @@ annotation_path	/home/ubuntu/work/02/annotation/final
 annotation_tag	final
 mirnas_fa_md5	c0a8651843693be4122fdfa13ad9280b
 n_mirnas	970
-utr3_fa_md5	fe026a867b7f34a93a00cfb68f5ce385
-utr3_n	26847
-other_regions_md5	cds:3aef066ca538b5c715159539d2d543fa;
-work_dir	/home/ubuntu/work/06/final__mirc0a8651843_utrfe026a867b_othe44d45328e
+utr3_fa_md5	6f8ed0dd6fe474fae694daa260a18690
+utr3_n	30082
+other_regions_md5	cds:577a04aeee73a72abf2c314efe79abe8;
+work_dir	/home/ubuntu/work/06/final__mirc0a8651843_utr6f8ed0dd6f_othfaaf20cf80
 include_6mer	0
 miranda	v3.3a sc=140 en=-15 extra=''
 miranda_register_tol	1

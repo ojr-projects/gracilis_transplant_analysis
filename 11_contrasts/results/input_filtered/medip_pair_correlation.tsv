@@ -1,13 +1,13 @@
 variant	contrast	element	labelling	pairs	genes	spearman
-primary	SvC	promoter	ncbi	VM/VV vs MV/MM	490	-0.0418
-primary	OvO	promoter	ncbi	VV/MV vs VM/MM	490	0.0249
-primary	DvD	promoter	ncbi	VV/VM vs MV/MM	490	0.0418
-primary	SvC	exon	ncbi	VM/VV vs MV/MM	11697	-0.0183
-primary	OvO	exon	ncbi	VV/MV vs VM/MM	11697	0.0205
-primary	DvD	exon	ncbi	VV/VM vs MV/MM	11697	0.0183
-primary	SvC	intron	ncbi	VM/VV vs MV/MM	14413	-0.0188
-primary	OvO	intron	ncbi	VV/MV vs VM/MM	14413	0.0256
-primary	DvD	intron	ncbi	VV/VM vs MV/MM	14413	0.0188
-primary	SvC	genebody	ncbi	VM/VV vs MV/MM	16503	-0.0249
-primary	OvO	genebody	ncbi	VV/MV vs VM/MM	16503	0.0215
-primary	DvD	genebody	ncbi	VV/VM vs MV/MM	16503	0.0249
+primary	SvC	promoter	ncbi	VM/VV vs MV/MM	587	-0.0507
+primary	OvO	promoter	ncbi	VV/MV vs VM/MM	587	0.0378
+primary	DvD	promoter	ncbi	VV/VM vs MV/MM	587	0.0507
+primary	SvC	exon	ncbi	VM/VV vs MV/MM	12856	-0.0123
+primary	OvO	exon	ncbi	VV/MV vs VM/MM	12856	0.0208
+primary	DvD	exon	ncbi	VV/VM vs MV/MM	12856	0.0123
+primary	SvC	intron	ncbi	VM/VV vs MV/MM	15922	-0.0132
+primary	OvO	intron	ncbi	VV/MV vs VM/MM	15922	0.0261
+primary	DvD	intron	ncbi	VV/VM vs MV/MM	15922	0.0132
+primary	SvC	genebody	ncbi	VM/VV vs MV/MM	18274	-0.018
+primary	OvO	genebody	ncbi	VV/MV vs VM/MM	18274	0.0215
+primary	DvD	genebody	ncbi	VV/VM vs MV/MM	18274	0.018

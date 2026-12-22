@@ -1,8 +1,8 @@
 assay	contrast	fit	element	labelling	rows_after_prefilter	tested	p05	hit_rule	hits	hits_up	hits_down	pair_spearman
-rna	SvC	origin+destination+change	NA	NA	26042	26030	651	padj<0.05	3	2	1	NA
-rna	OvO	origin+destination+change	NA	NA	26042	26030	3808	padj<0.05	298	124	174	NA
-rna	DvD	origin+destination+change	NA	NA	26042	26030	5842	padj<0.05	3089	1598	1491	NA
-rna	VMvVV	group_12lib	NA	NA	26042	26030	3840	padj<0.05	1254	555	699	NA
-rna	MVvMM	group_12lib	NA	NA	26042	26030	3503	padj<0.05	1045	575	470	NA
-rna	VMvVV	group_6lib_subset	NA	NA	25169	25161	2746	padj<0.05	720	333	387	NA
-rna	MVvMM	group_6lib_subset	NA	NA	25361	25354	3308	padj<0.05	980	561	419	NA
+rna	SvC	origin+destination+change	NA	NA	29263	29244	748	padj<0.05	3	2	1	NA
+rna	OvO	origin+destination+change	NA	NA	29263	29244	4233	padj<0.05	342	144	198	NA
+rna	DvD	origin+destination+change	NA	NA	29263	29244	6396	padj<0.05	3322	1718	1604	NA
+rna	VMvVV	group_12lib	NA	NA	29263	29244	4244	padj<0.05	1318	598	720	NA
+rna	MVvMM	group_12lib	NA	NA	29263	29244	3843	padj<0.05	1101	603	498	NA
+rna	VMvVV	group_6lib_subset	NA	NA	28361	28348	3043	padj<0.05	778	371	407	NA
+rna	MVvMM	group_6lib_subset	NA	NA	28557	28547	3628	padj<0.05	1031	584	447	NA

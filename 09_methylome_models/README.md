@@ -2,7 +2,7 @@
 
 RENOO rebuild (`renoo2.py`): spatial methylome models over gene models.
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run on the final annotation (2026-12-21; see Run record). Audit status is in `CODE_AUDIT.md`.**
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run on the final annotation (2026-12-21; re-run 2026-12-22 on the final annotation with the rescued provisional genes; see Run record). Audit status is in `CODE_AUDIT.md`.**
 
 ## How to run
 
@@ -77,3 +77,4 @@ Result: all pass (2026-12-21, after the audit fixes; again after the IP-over-Inp
 
 - 2026-12-21: run on the provisional annotation (24,817 genes), both variants.
 - 2026-12-21: re-run on the final annotation (`final`, 27,176 genes) with `run_downstream.sh` from the repo root (`THREADS=16`, default `VARIANTS=primary dupkept`, default model options). Python 3.12.16, numpy 2.5.5, pandas 3.1.2, matplotlib 3.11.2, pyBigWig 0.3.30, pysam 0.24.1 (`results/versions.txt`). `results/annotation_tag.txt` = `final`.
+- 2026-12-22: re-run on the final annotation with the 3,253 rescued provisional genes (30,429 genes; stage 02 README) with `run_downstream.sh` (`T09=32`), same variants and options; `results/annotation_tag.txt` = `final`. The profiles were recomputed (the input stamp holds the md5 of the feature BEDs, which changed).

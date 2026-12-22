@@ -1,14 +1,14 @@
 item	value
-date_utc	2026-12-21 20:56:45
+date_utc	2026-12-22 08:48:39
 annotation	final
-proteins_md5	de4dd0e62496275630861d113c882b78
+proteins_md5	ff712bc8035bea05458a6f5cfe5b4fe8
 emapper_version	emapper-2.1.15
 versions	emapper-2.1.15 / Expected eggNOG DB version: 5.0.2 / Installed eggNOG DB version: 5.0.2 / Diamond version found: diamond version 2.0.15 / MMseqs2 version found: 16.747c6 / Compatible novel families DB version: 1.0.1
-command	$HOME/mamba/envs/eggnog2/bin/emapper.py -i $HOME/work/02/annotation/current/proteins.faa --itype proteins -m diamond --data_dir $HOME/work/03/eggnog5_data --cpu 80 -o AgraG --output_dir $HOME/work/03/final --temp_dir $HOME/work/03/final/tmp --override
-genes_submitted	27176
-genes_annotated	22106
-genes_with_GO	15683
-genes_with_KEGG_ko	15244
-genes_with_COG_category	21270
-genes_with_PFAM	20886
-genes_with_description	21270
+command	$HOME/mamba/envs/eggnog2/bin/emapper.py -i $HOME/work/02/annotation/current/proteins.faa --itype proteins -m diamond --data_dir $HOME/work/03/eggnog5_data --cpu 40 -o AgraG --output_dir $HOME/work/03/final --temp_dir $HOME/work/03/final/tmp --override
+genes_submitted	30429
+genes_annotated	24523
+genes_with_GO	17418
+genes_with_KEGG_ko	16984
+genes_with_COG_category	23610
+genes_with_PFAM	23196
+genes_with_description	23610

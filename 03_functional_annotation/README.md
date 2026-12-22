@@ -2,7 +2,7 @@
 
 Functional annotation of the final proteome with a **local eggNOG-mapper run on the box**. Nothing before stage 12 depends on it.
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run on the final annotation (2026-12-21).**
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run on the final annotation (2026-12-21); re-run 2026-12-22 on the final annotation with the rescued provisional genes.**
 
 Until 2026-12-21 this stage was a manual submission to the eggNOG-mapper web server. It now runs on the box with the same settings, so it does not wait on anyone. The web-server instructions are kept at the end of this file for reference.
 
@@ -75,20 +75,21 @@ Stage 12 reads `results/AgraG.emapper.annotations.gz` (now gzipped). It takes GO
 
 - 2026-12-21: first attempt with the unpinned bioconda package, which is eggNOG-mapper 3.0.0-beta6 with its own 3.0 data release. Not used: its output has no `Description` column, puts COG ids in `COG_category` for 4,509 genes and `S` (function unknown) for 16,638 of 22,580 annotated genes, and marks GO terms low confidence for 16,725 of 17,678 genes. Its output is kept on the box in `$GRAC_WORK/03/final_emapper3beta/` and is not committed.
 - 2026-12-21: `setup.sh` steps run on the box for eggNOG-mapper 2.1.15 and eggNOG 5.0.2 (Python 3.10), then `THREADS=80 bash 03_functional_annotation/run.sh` on the final annotation (27,176 proteins). The run took 4 minutes.
+- 2026-12-22: `THREADS=40 bash 03_functional_annotation/run.sh` on the final annotation with the 3,253 rescued provisional genes (30,429 proteins; stage 02 README), whole proteome, run beside the downstream stages. The run took 8 minutes. The 2026-12-21 output directory was moved aside to `$GRAC_WORK/03/final_braker_only` on the box. The numbers below are from this run.
 
 ## Results (final annotation, `results/run_metadata.tsv`)
 
 | Item | Genes |
 |---|---|
-| Submitted | 27,176 |
-| Annotated (any eggNOG hit) | 22,106 (81.3%) |
-| With a description | 21,270 |
-| With a COG category | 21,270 (5,258 of them `S`, function unknown) |
-| With GO terms | 15,683 (57.7%) |
-| With a KEGG orthologue | 15,244 (56.1%) |
-| With a Pfam domain | 20,886 |
+| Submitted | 30,429 |
+| Annotated (any eggNOG hit) | 24,523 (80.6%) |
+| With a description | 23,610 |
+| With a COG category | 23,610 (5,726 of them `S`, function unknown) |
+| With GO terms | 17,418 (57.2%) |
+| With a KEGG orthologue | 16,984 (55.8%) |
+| With a Pfam domain | 23,196 |
 
-Proteins md5 `de4dd0e62496275630861d113c882b78`. If stage 02 is re-run and `proteins.faa` changes, re-run this stage.
+Proteins md5 `ff712bc8035bea05458a6f5cfe5b4fe8`. On the BRAKER-only final annotation (2026-12-21, proteins md5 `de4dd0e62496275630861d113c882b78`): 27,176 submitted, 22,106 annotated, 15,683 with GO terms, 15,244 with a KEGG orthologue. If stage 02 is re-run and `proteins.faa` changes, re-run this stage.
 
 ## Earlier route: eggNOG-mapper web server (not used)
 

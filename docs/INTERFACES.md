@@ -26,7 +26,7 @@ Every stage script follows this contract so stages can be built independently an
 | 00 | `$GRAC_DATA/reads/raw/{run}_1.fastq.gz`, `_2` (paired) or `{run}.fastq.gz` | ENA downloads |
 | 00 | `$GRAC_DATA/reads/trim/{library}_R1.fastq.gz` (+`_R2` for RNA) | Trimmed reads. miRNA: read 1 only, adapter-trimmed, 18–30 nt. MeDIP: single-end. |
 | 01 | `$GRAC_WORK/01/bam/{library}.bam` (+`.bai`), `$GRAC_WORK/01/merged.bam` | STAR alignments, coordinate-sorted |
-| 02 | `$GRAC_WORK/02/annotation/{provisional,final}/` and symlink `current` | Annotation directory, layout below. `current` points at `final` since 2026-12-21 |
+| 02 | `$GRAC_WORK/02/annotation/{provisional,final}/` and symlink `current` | Annotation directory, layout below. `current` points at `final` since 2026-12-21. Since 2026-12-22 `final` = BRAKER3-based genes (`AgraG000001`–`AgraG027176`, unchanged) + 3,253 rescued provisional genes (`AgraG027177`–`AgraG030429`; map to `AgraP` ids in `02_gene_calling/results/rescued_genes.tsv`); the BRAKER-only set is `final_braker_only` |
 | 03 | `03_functional_annotation/results/AgraG.emapper.annotations.gz`, `AgraG.emapper.seed_orthologs.gz`, `run_metadata.tsv` | Local eggNOG-mapper output for the final `proteins.faa`, gzipped; one row per `gene_id` in the `query` column (used by stage 12). |
 | 04 | `04_RNAseq_counts_isoforms/results/rna_counts.tsv` | `gene_id` + one integer column per RNA library |
 | 04 | `.../results/isoform_fractions.tsv`, `isoform_summary.tsv` | Per-transcript TPM/fraction per library; per-gene isoform count and dominant isoform |
@@ -50,7 +50,7 @@ Every stage script follows this contract so stages can be built independently an
 
 | File | Content |
 |---|---|
-| `genes.gtf`, `genes.gff3` | All genes and transcripts. Gene IDs `AgraG000001` (final) or `AgraP000001` (provisional); transcripts `<gene>.t1`… Features: gene, transcript, exon, CDS, five_prime_utr, three_prime_utr. |
+| `genes.gtf`, `genes.gff3` | All genes and transcripts. Gene IDs `AgraG000001` (final) or `AgraP000001` (provisional); transcripts `<gene>.t1`… Features: gene, transcript, exon, CDS, five_prime_utr, three_prime_utr. Source (column 2) in final: `BRAKER3_StringTie`, or `StringTie_TransDecoder_rescue` for rescued provisional genes, which are numbered after, and listed after, all BRAKER-based genes in every file of the directory (each block in genome order). |
 | `rep_transcripts.gtf` | One representative transcript per gene |
 | `tx2gene.tsv` | `transcript_id, gene_id` |
 | `gene_info.tsv` | `gene_id, chrom, start, end, strand, rep_transcript, n_transcripts, cds_len, utr5_source, utr3_source` (source: `evidence`, `inferred`, `none`) |

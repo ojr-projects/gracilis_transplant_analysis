@@ -2,7 +2,7 @@
 
 MeDIP read counts per gene and per element type (promoter, exon, intron, gene body).
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run on the final annotation (2026-12-21; see Run record). Audit status is in `CODE_AUDIT.md`.**
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). **Status: run on the final annotation (2026-12-21; re-run 2026-12-22 on the final annotation with the rescued provisional genes; see Run record). Audit status is in `CODE_AUDIT.md`.**
 
 ## How to run
 
@@ -68,12 +68,13 @@ If the sheet has no Input library the step is skipped with a note (old flag tabl
 
 - 2026-12-21: run on the provisional annotation (24,817 genes), both variants.
 - 2026-12-21: re-run on the final annotation (`final`, 27,176 genes) with `run_downstream.sh` from the repo root (`THREADS=10`, default `VARIANTS=primary dupkept`, default `INPUT_BIN` and `INPUT_OPTS`). featureCounts v2.1.1; read length 49, fragment length 200, `--readExtension3 151` (`results/featurecounts_settings.tsv`). `results/annotation_tag.txt` and `results/dupkept/annotation_tag.txt` = `final`.
+- 2026-12-22: re-run on the final annotation with the 3,253 rescued provisional genes (30,429 genes; stage 02 README) with `run_downstream.sh` (`T10=16`), same settings. The BRAKER-only work directory was moved aside to `$GRAC_WORK/10/final_braker_only`. The numbers below are from this run.
 
 ## Results (final annotation)
 
-- Features per table: 27,176 genes in the exon and gene-body tables, 27,018 promoters, 24,394 genes with an intron.
-- `Assigned_fraction` (`medip_counts_assignment_summary.tsv`, duplicates count as unassigned in the primary variant): 0.206–0.268 for the four IP libraries and 0.557 for the Input (provisional annotation: 0.221–0.288 and 0.565). Duplicates kept: 0.720–0.727 for the IPs and 0.618 for the Input.
-- Input region flags (`input_bins_summary.tsv`, primary): 75 high bins (0.72 Mb) and 132 low bins (1.12 Mb) of 10 kb; 3,495,803 Input reads in bins, 5.8 reads/kb. The bins do not depend on the annotation. Flagged features: 68 promoters, 65 exon sets, 49 introns, 64 gene bodies. Duplicates kept: 116, 118, 85 and 107.
+- Features per table: 30,429 genes in the exon and gene-body tables, 30,217 promoters, 27,329 genes with an intron (BRAKER-only final: 27,176, 27,018 and 24,394).
+- `Assigned_fraction` (`medip_counts_assignment_summary.tsv`, duplicates count as unassigned in the primary variant): 0.228–0.298 for the four IP libraries and 0.616 for the Input (BRAKER-only final: 0.206–0.268 and 0.557; provisional annotation: 0.221–0.288 and 0.565). Duplicates kept: 0.802–0.809 for the IPs and 0.684 for the Input.
+- Input region flags (`input_bins_summary.tsv`, primary): 75 high bins (0.72 Mb) and 132 low bins (1.12 Mb) of 10 kb; 3,495,803 Input reads in bins, 5.8 reads/kb. The bins do not depend on the annotation. Flagged features: 87 promoters, 86 exon sets, 60 introns, 83 gene bodies. Duplicates kept: 143, 149, 102 and 134.
 
 ## Tests
 

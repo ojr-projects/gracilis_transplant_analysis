@@ -10,7 +10,9 @@ Rules (all on the representative transcript unless stated):
 - A coding transcript whose 5'-most CDS feature has GTF phase 1 or 2 (5'-partial)
   has that many bases trimmed from its CDS start so the CDS is in frame.
 - Genes are ordered by scaffold (genome order), start, end, strand and numbered
-  <prefix>000001...; the representative transcript (longest CDS, then longest
+  <prefix>000001...; genes whose transcripts carry the attribute id_block "2" (provisional
+  genes rescued by rescue_provisional.py) are numbered in a second block after all others,
+  so adding them never renumbers the first block, and get GTF/GFF3 source --source2; the representative transcript (longest CDS, then longest
   transcript) is <gene>.t1, the others .t2... by position.
 - Exonic UTR in the input is 'evidence'. A gene whose representative has no exonic
   3'UTR gets an inferred window of --utr3-window bp downstream of the CDS end,
@@ -120,7 +122,7 @@ def phases(segs, strand):
 
 class Gene:
     __slots__ = ("gid", "old", "chrom", "strand", "txs", "rep", "utr3_win", "utr3_source",
-                 "utr5_source")
+                 "utr5_source", "block")
 
     def __init__(self, old, txs):
         self.old = old
@@ -132,6 +134,7 @@ class Gene:
         self.utr3_source = "none"
         self.utr5_source = "none"
         self.strand = None
+        self.block = max(int(t.attrs.get("id_block", 1)) for t in txs)
 
     @property
     def start(self):
@@ -201,7 +204,7 @@ def rep_key(t):
 
 
 def assign_ids(genes, genome, prefix):
-    key = lambda g: (genome.order.get(g.chrom, 1 << 30), g.chrom, g.start, g.end, g.strand, g.old)
+    key = lambda g: (g.block, genome.order.get(g.chrom, 1 << 30), g.chrom, g.start, g.end, g.strand, g.old)
     genes.sort(key=key)
     width = max(6, len(str(len(genes))))
     for i, g in enumerate(genes, 1):
@@ -347,7 +350,7 @@ def wrap(seq, n=60):
     return "\n".join(seq[i:i + n] for i in range(0, len(seq), n)) + "\n"
 
 
-def write_all(genes, genome, out, source, promoter, promoter_short, flank3):
+def write_all(genes, genome, out, source, promoter, promoter_short, flank3, source2=None):
     os.makedirs(os.path.join(out, "features"), exist_ok=True)
     fgtf = open(os.path.join(out, "genes.gtf"), "w")
     frep = open(os.path.join(out, "rep_transcripts.gtf"), "w")
@@ -369,10 +372,10 @@ def write_all(genes, genome, out, source, promoter, promoter_short, flank3):
     st = defaultdict(int)
     for g in genes:
         r = g.rep
-        L = genome.length(g.chrom)
-        write_gtf_gene(fgtf, g, genome, g.txs, source)
-        write_gtf_gene(frep, g, genome, [r], source)
-        write_gff3_gene(fgff, g, source)
+        src = source2 if (g.block > 1 and source2) else source
+        write_gtf_gene(fgtf, g, genome, g.txs, src)
+        write_gtf_gene(frep, g, genome, [r], src)
+        write_gff3_gene(fgff, g, src)
         for t in g.txs:
             ft2g.write("%s\t%s\n" % (t.tid, g.gid))
             ftx.write(">%s gene=%s\n" % (t.tid, g.gid))
@@ -400,6 +403,8 @@ def write_all(genes, genome, out, source, promoter, promoter_short, flank3):
             useq = genome.spliced(g.chrom, g.utr3_win, g.strand)
             futr.write(">%s utr3_source=%s\n" % (g.gid, g.utr3_source) + wrap(useq))
         st["genes"] += 1
+        if g.block > 1:
+            st["genes_id_block%d" % g.block] += 1
         st["utr3_" + g.utr3_source] += 1
         st["utr5_" + g.utr5_source] += 1
         st["genes_multi_isoform"] += len(g.txs) > 1
@@ -431,6 +436,7 @@ def main(argv=None):
     ap.add_argument("--outdir", required=True, help="e.g. $GRAC_WORK/02/annotation/final")
     ap.add_argument("--prefix", required=True, help="AgraG (final) or AgraP (provisional)")
     ap.add_argument("--source", default="grac02", help="GTF column 2")
+    ap.add_argument("--source2", help="GTF column 2 for genes in id block 2 (rescued genes)")
     ap.add_argument("--utr3-window", type=int, default=500)
     ap.add_argument("--promoter", type=int, default=1000)
     ap.add_argument("--promoter-short", type=int, default=34)
@@ -452,7 +458,7 @@ def main(argv=None):
         infer_utr3(genes, genome, a.utr3_window)
         tmp = out + ".tmp"
         shutil.rmtree(tmp, ignore_errors=True)
-        st = write_all(genes, genome, tmp, a.source, a.promoter, a.promoter_short, a.flank3)
+        st = write_all(genes, genome, tmp, a.source, a.promoter, a.promoter_short, a.flank3, a.source2)
         st.update(n)
         with open(os.path.join(tmp, "stats.tsv"), "w") as fh:
             fh.write("metric\tvalue\n")

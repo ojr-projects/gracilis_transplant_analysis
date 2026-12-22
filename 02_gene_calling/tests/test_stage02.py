@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import annotlib as al  # noqa: E402
 import attach_utrs  # noqa: E402
 import finalize_annotation as fa  # noqa: E402
+import rescue_provisional as rp  # noqa: E402
 import transdecoder_to_gtf as td  # noqa: E402
 
 SENSE_CODONS = [c for c in al.CODON if al.CODON[c] != "*"]
@@ -652,6 +653,144 @@ class TestStartAndPhase(unittest.TestCase):
 
 
 # ----------------------------------------------------------------------------- transdecoder
+
+class TestRescue(unittest.TestCase):
+    """rescue_provisional.py: the rescue rule, append numbering and the id-stability check."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="st02_resc_")
+        g = Synth({"chrR": 6000}, seed=7)
+        g.plant("B1", "chrR", [(101, 400), (601, 900)], "+")          # BRAKER gene, intron 401-600
+        g.plant("B2", "chrR", [(3001, 3300)], "+")                    # BRAKER gene, 3'UTR exon to 3400
+        g.plant("Pss", "chrR", [(411, 470)], "+")                      # same-strand, nested in B1 intron
+        g.plant("Pna", "chrR", [(481, 588)], "-")                      # antisense, nested in B1 intron
+        g.plant("Pso", "chrR", [(1001, 1201)], "+")                    # UTR exon overlaps B1's span
+        g.plant("Pfree", "chrR", [(2001, 2300)], "+")                  # intergenic, before B2
+        g.plant("Pax", "chrR", [(3501, 3701)], "-")                    # exon overlaps B2 UTR, antisense
+        cls.fa = os.path.join(cls.tmp, "genome.fa")
+        g.write(cls.fa)
+        cls.models = os.path.join(cls.tmp, "final_models.gtf")
+        with open(cls.models, "w") as fh:
+            for s, e in [(101, 400), (601, 900)]:
+                fh.write(gtf_line("chrR", "exon", s, e, "+", "g1", "g1.t1"))
+                fh.write(gtf_line("chrR", "CDS", s, e, "+", "g1", "g1.t1"))
+            fh.write(gtf_line("chrR", "exon", 3001, 3400, "+", "g2", "g2.t1"))
+            fh.write(gtf_line("chrR", "CDS", 3001, 3300, "+", "g2", "g2.t1"))
+        prov_in = os.path.join(cls.tmp, "prov_in.gtf")
+        with open(prov_in, "w") as fh:
+            for gid, s, e, cs, ce, strand in [("PG1", 411, 470, 411, 470, "+"),
+                                              ("PG2", 481, 588, 481, 588, "-"),
+                                              ("PG3", 891, 1201, 1001, 1201, "+"),
+                                              ("PG4", 2001, 2300, 2001, 2300, "+"),
+                                              ("PG5", 3381, 3701, 3501, 3701, "-")]:
+                fh.write(gtf_line("chrR", "exon", s, e, strand, gid, gid + ".1"))
+                fh.write(gtf_line("chrR", "CDS", cs, ce, strand, gid, gid + ".1"))
+            for s, e in [(1951, 2050), (2151, 2350)]:   # noncoding isoform of PG4
+                fh.write(gtf_line("chrR", "exon", s, e, "+", "PG4", "PG4.2"))
+        cls.prov = os.path.join(cls.tmp, "annotation", "provisional")
+        fa.main(["--gtf", prov_in, "--genome", cls.fa, "--outdir", cls.prov, "--prefix", "AgraP",
+                 "--source", "StringTie_TransDecoder"])
+        cls.bo = os.path.join(cls.tmp, "annotation", "final_braker_only")
+        fa.main(["--gtf", cls.models, "--genome", cls.fa, "--outdir", cls.bo, "--prefix", "AgraG",
+                 "--source", "BRAKER3_StringTie"])
+        cls.rg = os.path.join(cls.tmp, "rescued.gtf")
+        cls.stats = os.path.join(cls.tmp, "rescue_stats.tsv")
+        rp.main(["select", "--final-models", cls.models, "--provisional",
+                 os.path.join(cls.prov, "genes.gtf"), "--out", cls.rg, "--stats", cls.stats])
+        cls.final = os.path.join(cls.tmp, "annotation", "final")
+        fa.main(["--gtf", cls.rg, "--genome", cls.fa, "--outdir", cls.final, "--prefix", "AgraG",
+                 "--source", "BRAKER3_StringTie", "--source2", "StringTie_TransDecoder_rescue"])
+        cls.table = os.path.join(cls.tmp, "rescued_genes.tsv")
+        rp.main(["verify", "--before", cls.bo, "--after", cls.final, "--expect-rescued", "2",
+                 "--table", cls.table, "--stats", cls.stats])
+        cls.st = {r["metric"]: int(r["value"]) for r in read_tsv(cls.stats)}
+        cls.info = {r["gene_id"]: r for r in read_tsv(os.path.join(cls.final, "gene_info.tsv"))}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def test_counts(self):
+        st = self.st
+        self.assertEqual(st["provisional_genes"], 5)
+        self.assertEqual(st["excluded_a_same_strand_span_overlap"], 2)   # nested same strand, span overlap
+        self.assertEqual(st["pass_a"], 3)
+        self.assertEqual(st["excluded_b_opposite_strand_exon_overlap"], 1)
+        self.assertEqual(st["rescued_genes"], 2)
+        self.assertEqual(st["rescued_transcripts"], 3)
+        self.assertEqual(st["rescued_transcripts_noncoding"], 1)
+        self.assertEqual(st["final_genes"], 4)
+
+    def test_append_numbering(self):
+        rows = read_tsv(self.table)
+        # the antisense intron-nested gene lies before B2 but is numbered after it
+        self.assertEqual([(r["gene_id"], r["provisional_gene_id"]) for r in rows],
+                         [("AgraG000003", "AgraP000002"), ("AgraG000004", "AgraP000004")])
+        self.assertEqual((self.info["AgraG000003"]["start"], self.info["AgraG000003"]["strand"]),
+                         ("481", "-"))
+        self.assertEqual(self.info["AgraG000004"]["n_transcripts"], "2")
+        ids = [r["gene_id"] for r in read_tsv(os.path.join(self.bo, "gene_info.tsv"))]
+        self.assertEqual(ids, ["AgraG000001", "AgraG000002"])
+        self.assertEqual(self.info["AgraG000002"]["start"], "3001")
+
+    def test_sources_and_isoforms(self):
+        src = {}
+        bio = {}
+        for line in lines_of(os.path.join(self.final, "genes.gtf")):
+            f = line.split("\t")
+            a = al.parse_attrs(f[8])
+            if f[2] == "gene":
+                src[a["gene_id"]] = f[1]
+            if f[2] == "transcript":
+                bio[a["transcript_id"]] = a["transcript_biotype"]
+                self.assertEqual(f[8].count("representative"), 1)
+        self.assertEqual(src, {"AgraG000001": "BRAKER3_StringTie", "AgraG000002": "BRAKER3_StringTie",
+                               "AgraG000003": "StringTie_TransDecoder_rescue",
+                               "AgraG000004": "StringTie_TransDecoder_rescue"})
+        self.assertEqual(bio["AgraG000004.t2"], "noncoding_isoform")
+        prot = read_fasta(os.path.join(self.final, "proteins.faa"))
+        self.assertEqual(prot["AgraG000003"][1], self.__class__.prot_of("Pna"))
+
+    @classmethod
+    def prot_of(cls, name):
+        # proteins planted with a fresh Synth of the same seed are identical
+        g = Synth({"chrR": 6000}, seed=7)
+        for n, segs, s in [("B1", [(101, 400), (601, 900)], "+"), ("B2", [(3001, 3300)], "+"),
+                           ("Pss", [(411, 470)], "+"), ("Pna", [(481, 588)], "-"),
+                           ("Pso", [(1001, 1201)], "+"), ("Pfree", [(2001, 2300)], "+"),
+                           ("Pax", [(3501, 3701)], "-")]:
+            g.plant(n, "chrR", segs, s)
+        return g.prot[name]
+
+    def test_unknown_strand_tested_on_both(self):
+        f = {"b.1": al.Tx("b.1", "b", "c", "+", [(100, 200)], [(100, 200)])}
+        p = {"p.1": al.Tx("p.1", "p", "c", ".", [(150, 160)], []),
+             "q.1": al.Tx("q.1", "q", "c", ".", [(500, 600)], [])}
+        keep, _, st = rp.select(f, p)
+        self.assertEqual(keep, ["q"])
+        self.assertEqual(st["provisional_genes_strand_unknown"], 2)
+
+    def test_opposite_strand_span_only_is_rescued(self):
+        # antisense gene spanning a host intron but touching none of its exons
+        f = {"b.1": al.Tx("b.1", "b", "c", "+", [(100, 200), (900, 1000)], [(100, 200), (900, 1000)])}
+        p = {"p.1": al.Tx("p.1", "p", "c", "-", [(150, 150 + 0), (300, 400)], [(300, 400)]),
+             "q.1": al.Tx("q.1", "q", "c", "-", [(300, 400), (500, 600)], [(300, 400)])}
+        keep, _, st = rp.select(f, p)
+        self.assertEqual(keep, ["q"])
+        self.assertEqual(st["excluded_b_opposite_strand_exon_overlap"], 1)
+
+    def test_verify_detects_change(self):
+        bad = os.path.join(self.tmp, "bad")
+        shutil.copytree(self.final, bad)
+        p = os.path.join(bad, "genes.gtf")
+        txt = open(p).read().replace("\t601\t900\t", "\t601\t903\t", 1)
+        open(p, "w").write(txt)
+        with self.assertRaises(SystemExit):
+            rp.main(["verify", "--before", self.bo, "--after", bad, "--expect-rescued", "2",
+                     "--table", os.path.join(self.tmp, "x.tsv")])
+        shutil.rmtree(bad)
+
 
 class TestTransDecoder(unittest.TestCase):
     def test_mapping(self):
