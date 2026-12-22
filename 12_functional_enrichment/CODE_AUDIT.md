@@ -1,8 +1,42 @@
 # Code Audit: 12_functional_enrichment
 
-**Status: audit findings addressed (2026-12-22), awaiting confirmation**
+**Status: ALL CLEAR (round 1)**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation — 2026-12-22 — round 1
+
+- **Date:** 2026-12-22
+- **Auditor / model:** Antigravity (external audit)
+
+**VERDICT: ALL CLEAR**
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | minor: failed-gate `mirna_targets` labelled `confirmatory`; `camera_estimated_cor` labelled `comparison` | confirmed fixed | `summarise.py:14-15, 38-41` assigns `status = np.where(r["gate_passed"] == 1, "confirmatory", "gate_failed")` for `mirna_target_enrichment` and `"sensitivity"` for `rna_camera_estimated_cor`. Verified in `EndToEnd.test_summary` (`test_stage12.py:511-520`), `README.md:65`, and `results/enrichment_summary.tsv` (52 labels updated: 32 `confirmatory` → `gate_failed`, 20 `comparison` → `sensitivity`). |
+| 2 | minor: `stream_networks()` missing duplicate-edge and network-id range checks; `CategoricalDtype` deprecation warning | confirmed fixed | `network_analysis.py:29-45` reads `network` as `int64`, rejects ids outside `1..N_NETWORKS`, maps ids via `pd.Index.get_indexer` (eliminating `Pandas4Warning`), and checks `np.unique(mm * len(gi) + gg).size != len(mm)` in `pack()`. Verified in `Network.test_stream_refuses_bad_tables` (`test_stage12.py:89-103`) under `warnings.simplefilter("error")`. |
+| 3 | minor: hardcoded `RESIDUAL_DF = 8` and `rowSums >= 10`; `mclapply` misses `NULL` from killed workers | confirmed fixed | `enrich_rna.R:27-28, 42-43` checks full rank and emits `df_residual = nrow(x) - ncol(x)` per job; `rna_enrichment.py:75-77, 104-105` reads `df_residual` and appends `camera_estimated_cor_residual_df = 8` to `inputs.tsv`; `enrich_rna.R:48-52` catches both `is.null(x)` and `inherits(x, "try-error")` naming the failed job; `enrich_rna.R:21-22` documents `MIN_TOTAL` from `11_contrasts/run.sh`. |
+| 4 | minor: obsolete GO `alt_id`s counted as `unknown`; retired KEGG maps unnamed | confirmed fixed | `lib12.py:175` adds `[t["id"], *t["alt"]]` to `obsolete` (tested in `Sets.test_go_propagation_and_other_sources`, shifting `inputs.tsv` to `2,225` obsolete / `0` unknown). `build_gene_sets.py:72-76, 137-139` loads `ref/kegg_pathway_names_retired.tsv` (current names override retired, tested in `Sets.test_kegg_names`) and records its hashes in `inputs.tsv`. All 5 entries in `ref/kegg_pathway_names_retired.tsv` (`map00072`, `map00281`, `map00471`, `map00473`, `map01130`) were verified directly against live `https://www.genome.jp/kegg/docs/upd_map.html`: every pathway name, deletion date (`2021-09-07`, `2023-03-06`, `2021-09-22`, `2021-09-22`, `2020-03-10`), and `merged_into` target (`map00650`, `map00907`, `map00470`, `map00470`, `map01110`) matches exactly. |
+| 5 | minor: `sign()` labels `0`/`NaN` as `down`; bidirectional ORA tie-break undocumented | confirmed fixed | `lib12.py:131-134` adds `direction_label()` returning `"NA"` for `0` and `NaN` (tested in `Statistics.test_direction_label` and used in `rna_enrichment.py:72, 78, 81`). `README.md:71` explains `ora_up_or_down` and names the 3 bidirectional ORA sets (`GO:0016491`, `GO:0043436` in `DvD`; COG `A` in `MVvMM`), independently verified exact against `results/rna_ora.tsv.gz`. |
+| 6 | minor: `run.sh` deletes `results/` before checks; missing `final` tag & `rna_counts.tsv` ID checks; fixed `go-basic.obo.tmp`; README test command missing `MAMBA_ROOT_PREFIX` | confirmed fixed | `run.sh:33-45` checks both `.ready` envs, `check_inputs.py`, and `build_gene_sets.py` before `rm -rf "$RES"` (tested by `Guards.test_bad_setup_keeps_earlier_results` and `Guards.test_failed_analysis_leaves_no_results`). `check_inputs.py:70-71, 96-102` requires `tag == "final"` and validates `rna_counts.tsv` gene IDs and RNA libraries (`test_only_the_final_annotation`, `test_rna_counts`). `build_gene_sets.py:51-58` uses `tempfile.mkstemp` with `finally` cleanup (`test_failed_go_download_leaves_nothing`). `README.md:13-14` includes `export MAMBA_ROOT_PREFIX=~/mamba`. |
+| 7 | minor: no end-to-end test; unlisted choices (`control_sd == 0`, MeDIP `tested`) and `3,471` vs `4,060` max | confirmed fixed | `EndToEnd` (`test_stage12.py:396-521`) runs synthetic data (300 genes, 20 miRNAs, 100 control networks, planted OvO gate pass) through `network_analysis.py`, `rna_enrichment.py`, live `enrich_rna.R`, `medip_ora.py`, and `summarise.py`. `README.md:127, 138, 144` clarifies `3,471` (`MVvMM down`) vs `4,060` (all blocks, `MVvMM up`), MeDIP `"tested"`, and `control_sd == 0` (`Pfam GUCT`). |
+
+### New findings
+
+None.
+
+### Verification of "Effect on results"
+
+Confirmed exact by decompressing and diffing every one of the 17 files in `12_functional_enrichment/results/` between `4057547` and `fdf6e39` (with `fdf6e39 == HEAD` and a clean working tree):
+
+- **Byte-identical (7 files):** `network_test.tsv`, `network_test_controls.tsv`, `network_test_thresholded.tsv`, `network_test_thresholded_controls.tsv`, `mirna_target_global.tsv`, `mirna_target_global_controls.tsv.gz`, `rna_method_comparison.tsv`.
+- **Changed only in `set_name` of the retired KEGG maps (`NA` → `... (retired KEGG map)`, 0 other cells changed, 7 files):** `gene_sets.tsv.gz` (5), `rna_camera.tsv.gz` (10), `rna_camera_estimated_cor.tsv.gz` (10), `rna_gsea.tsv.gz` (10), `rna_ora.tsv.gz` (30), `mirna_target_enrichment.tsv.gz` (16), `medip_ora_exploratory.tsv.gz` (27).
+- **`enrichment_summary.tsv`:** changed only in `status` (52 rows: 32 `confirmatory` → `gate_failed`, 20 `comparison` → `sensitivity`).
+- **`gene_set_sources.tsv`:** changed only in KEGG `sets_without_name` (`5` → `0`).
+- **`inputs.tsv`:** changed only in `go_terms_obsolete` (`2206` → `2225`), `go_terms_unknown` (`19` → `0`), and two added rows (`kegg_pathway_names_retired` with verified md5/sha256 and `camera_estimated_cor_residual_df = 8`).
+- **Pre-registration, README, and tests:** `docs/WORK_PLAN.md` pre-registered design remains untouched and satisfied; `map00072` significance in primary CAMERA (`OvO` padj `0.00178`, `VMvVV` padj `0.01697`) and all README numbers match `results/`. `bash -n 12_functional_enrichment/run.sh` passes, and the exact README test command (`export MAMBA_ROOT_PREFIX=~/mamba && ~/bin/micromamba run -n analysis python3 -B -m unittest discover -s 12_functional_enrichment/tests -v`) passes **32/32 tests** in 12.96 s with zero warnings and zero skips.
 
 ## Response to audit — 2026-12-22
 
