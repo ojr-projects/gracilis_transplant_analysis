@@ -52,6 +52,12 @@ def annotated(gs, sources):
     return np.asarray(gs.member[np.flatnonzero(w)].sum(axis=0)).ravel() > 0
 
 
+def tested_for(t):
+    """{gene list: (hits, genes tested)}. A gene without a value in the list's own test column was not tested by it."""
+    cols = {"primary": "padj", "empirical_null": "padj_empirical_null", "dexseq": "qvalue_dexseq"}
+    return {k: (t[c].lt(ALPHA).fillna(False).to_numpy(bool), t[c].notna().to_numpy()) for k, c in cols.items()}
+
+
 def hyper(in_set, hits, bg):
     """One set against one background: overlap, set size, hits, background, fold, odds ratio, one-sided p."""
     s, h = in_set[bg], hits[bg]
@@ -90,13 +96,13 @@ def main(repo, outdir):
     egg = pd.DataFrame(read_eggnog(os.path.join(repo, "03_functional_annotation/results/AgraG.emapper.annotations.gz")))
     egg = egg.set_index("#query")[["Preferred_name", "Description"]].replace("-", "NA")
 
-    hyp, scan, de_rows, tables = [], [], [], []
+    hyp, scan, de_rows, tables, not_de = [], [], [], [], {}
     for c in CONTRASTS:
         t = g[g["contrast"] == c].set_index("gene_id").reindex(genes)
-        lists = {"primary": t["padj"], "empirical_null": t["padj_empirical_null"], "dexseq": t["qvalue_dexseq"]}
-        lists = {k: v.lt(ALPHA).fillna(False).to_numpy() for k, v in lists.items()}
-        for ln, hits in lists.items():
+        lists = tested_for(t)
+        for ln, (hits, dtu_tested) in lists.items():
             for bn, bg in bgs.items():
+                bg = bg & dtu_tested
                 for sn, s in masks.items():
                     main_test = ln == "primary" and bn == "tested_annotated" and sn == "splicing_union"
                     row = dict(contrast=c, gene_list=ln, background_def=bn, gene_set=sn,
@@ -109,7 +115,7 @@ def main(repo, outdir):
                     hyp.append(row)
         for src in SOURCES:
             meta, m, bg = gs.restrict(src, t["pvalue"].notna().to_numpy())
-            h = lists["primary"][bg]
+            h = lists["primary"][0][bg]
             k, _, n, fold, p = ora(m, h)
             meta = meta.assign(contrast=c, dtu_genes=n, overlap=k, fold=fold, pvalue=p, padj=bh(p))
             meta["genes"] = [",".join(np.asarray(genes)[bg[m[i].indices[h[m[i].indices]]]]) or "NA" for i in range(m.shape[0])]
@@ -118,12 +124,15 @@ def main(repo, outdir):
         tested = d["tested"].fillna(False).astype(bool).to_numpy()
         de = d["sig"].fillna(False).astype(bool).to_numpy()
         for ln in ("primary", "dexseq"):
-            x, y = lists[ln][tested], de[tested]
+            hits, dtu_tested = lists[ln]
+            both = tested & dtu_tested
+            x, y = hits[both], de[both]
             tab = [[int((x & y).sum()), int((x & ~y).sum())], [int((~x & y).sum()), int((~x & ~y).sum())]]
             f = stats.fisher_exact(tab)
-            de_rows.append(dict(contrast=c, gene_list=ln, genes_tested_in_both=int(tested.sum()), dtu=int(x.sum()), de=int(y.sum()),
-                                both=tab[0][0], expected=x.sum() * y.sum() / tested.sum(),
+            de_rows.append(dict(contrast=c, gene_list=ln, genes_tested_in_both=int(both.sum()), dtu=int(x.sum()), de=int(y.sum()),
+                                both=tab[0][0], expected=x.sum() * y.sum() / both.sum(),
                                 odds_ratio=f[0], pvalue=f[1]))
+        not_de[c] = int((lists["primary"][0] & tested & ~de).sum())       # genes untested in stage 11 are neither DE nor "not DE"
         t = t.reset_index()
         t["log2FC_expression"], t["padj_expression"] = d["log2FC"].to_numpy(), d["padj"].to_numpy()
         t["splicing_set"] = masks["splicing_union"].astype(int)
@@ -156,7 +165,7 @@ def main(repo, outdir):
         hit = t[t["dtu"] == 1]
         rows.append(dict(contrast=c, genes_tested=int(t["pvalue"].notna().sum()), transcripts_tested=int(x["pvalue"].notna().sum()),
                          dtu_genes=len(hit), dtu_genes_delta_ge_0_1=int((hit["max_abs_delta_usage"] >= 0.1).sum()),
-                         dtu_transcripts=int(x["dtu_transcript"].sum()), dtu_genes_not_de=int((~hit["padj_expression"].lt(ALPHA)).sum()),
+                         dtu_transcripts=int(x["dtu_transcript"].sum()), dtu_genes_not_de=not_de[c],
                          dtu_genes_empirical_null=int(t["padj_empirical_null"].lt(ALPHA).sum()), dexseq_genes=int(t["qvalue_dexseq"].lt(ALPHA).sum()),
                          primary_and_dexseq=int((hit["qvalue_dexseq"] < ALPHA).sum()), supported=int(cal.loc[c, "supported"])))
     write_tsv(pd.DataFrame(rows), os.path.join(outdir, "summary.tsv"))

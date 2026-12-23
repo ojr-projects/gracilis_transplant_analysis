@@ -1,8 +1,31 @@
 # Code Audit: 13_isoform_usage
 
-**Status: first audit done, awaiting response**
+**Status: audit findings addressed (2026-12-23), awaiting confirmation**
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Response to audit — 2026-12-23
+
+All eight findings were checked against the code before acting; all are correct. The pre-registered statistic, filter, contrasts, null, FDR procedure and hypothesis are unchanged.
+
+| # | Finding | Disposition | What changed and why | Effect on results already produced |
+|---|---|---|---|---|
+| 1 (major) | README reports 6 DTU transcripts for MVvMM, the tables have 5 | fixed | `README.md`: 6 → 5. The numbers in the README results sections and the `WORK_PLAN.md` run note were then checked against `results/`, most of them by script; no other mismatch. | None (documentation) |
+| 2 | `<= ALPHA` in `two_stage()`, `< ALPHA` in `dtu.R` | fixed | The design says < 0.05, so the gene screen in `lib13.R` is now `< ALPHA`. stageR itself screens with `<= alpha` and uses the number of passing genes to scale the transcript p-values, so a gene at exactly 0.05 would also have changed the values of other genes (reproduced with the old code). stageR is therefore given the largest number below 0.05 (`ALPHA_STAGER`). Tests: a gene at exactly 0.05, alone and beside a passing gene. | None: no gene is at the boundary |
+| 3 | Backgrounds not restricted to genes with a test result; `dtu_genes_not_de` counts genes untested in stage 11 | fixed | `enrich.py`, new `tested_for()`: each gene list (primary, empirical null, DEXSeq) uses only genes with a value in its own test column, in the splicing hypothesis and in the overlap with expression. `dtu_genes_not_de` counts only genes tested in stage 11. Test: made-up tables with missing values in each column. | None: no missing values, and every DTU gene was tested in stage 11 |
+| 4 | `top_transcript` of two-isoform genes decided by rounding error | fixed | `top_transcript()` in `lib13.R`: smallest p, then larger absolute usage difference, then first `transcript_id`; values within a relative 1e-9 count as tied (the two p-values of a two-isoform gene differ by at most 5e-14; the closest untied values in larger genes by 1e-5). README choice 2 and the matching clause of the `WORK_PLAN.md` run note corrected; the README's large-effect examples now name the isoform. Tests: ties, missing values, row order. | `top_transcript` and the sign of `top_delta_usage` in `dtu_genes.tsv.gz`, see below |
+| 5 | Calibration limits and mock counts missing from the README; three files missing from `INTERFACES.md` | fixed | README: a row with the number of mocks (50 or 9; DEXSeq 8) and a paragraph on what the mocks still share with the truth. The residual destination imbalance (26 of 50 DvD, 24 of 50 SvC mocks) was recomputed from `mock_labels.tsv`; it is present in all 9 mocks of VMvVV and of MVvMM. `filter_summary.tsv`, `gene_covariates.tsv` and `orientation_check.tsv` added to `docs/INTERFACES.md`. | None (documentation) |
+| 6 | Swap not restored on interruption; up to 1% missing transcripts tolerated; sample sheet hash not checked | fixed | `run.sh`: the exit trap puts the earlier `results/` back if the swap stops half-way, and a new run first recovers results left aside by a `kill -9`. `check_inputs.py`: the transcripts must be exactly those of `isoform_fractions.tsv`, without duplicates, and the sample sheet must have the sha256 stage 12 recorded. Tests: failed, terminated and interrupted swap; recovery; one missing transcript; changed sample sheet. | None: the real inputs pass |
+| 7 | No end-to-end, silent-library, VM-only satuRn or killed-worker test | fixed, except the killed-worker test (declined) | Added: `dtu.R` + `enrich.py` on 150 made-up genes (2 mocks, 1 DEXSeq mock) with planted DTU, a silent-library gene and genes untested in stage 11; the silent-library filter test; the VM-only interaction through satuRn. Declined: killing a worker on purpose needs a fault hook in `dtu.R`; the check stopped a real out-of-memory run (README, run record). | None |
+| 8 | Design and results first committed together | not applicable — acknowledged | Cannot be changed afterwards. The disclosure in the commit message stays, and is repeated here: git does not prove that the design came first. Future designs are to be committed before the run. | None |
+
+### Effect on results
+
+`run.sh` was re-run in full and every file compared with the copy made before the changes. Fourteen of the 15 files are byte-identical, `summary.tsv`, `splicing_hypothesis.tsv`, `dtu_transcripts.tsv.gz` and all calibration files among them. `dtu_genes.tsv.gz` differs in two columns only: `top_transcript` in 12,522 of 39,820 rows (of the 25,975 rows of two-isoform genes), and `top_delta_usage` with the opposite sign and the same size in 12,483 of them (in the other 39 the difference is 0). No gene with three or more isoforms changed. Among DTU calls it affects 17 of the 51 DvD genes (TRA2B now `.t1` −0.52 instead of `.t2` +0.52; LUC7L `.t1` −0.25 instead of `.t2` +0.25) and `AgraG002949` in VMvVV and MVvMM. The biology is the same; the sign now always refers to the first transcript id. No call, p-value, effect size or conclusion changed.
+
+### Tests
+
+17 tests pass (7 before); `test_lib13.R`, run by one of them, makes 31 checks (23 before, counting the loop over the four mock schemes). Run against the audited code, the tests added for findings 3, 4 and 6 fail, as they should; for finding 2 the old behaviour at exactly 0.05 was reproduced directly.
 
 ## First audit — 2026-12-23
 

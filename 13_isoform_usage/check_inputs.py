@@ -5,7 +5,8 @@
 
 Stops unless stages 03, 04, 11 and 12 all describe the annotation "final"; every quant.sf and tx2gene.tsv has the
 sha256 of the transfer archive's MANIFEST.tsv; the quantifications are the ones stage 04's isoform_fractions.tsv
-was made from (same transcripts, same TPM); and every gene id belongs to the annotation.
+was made from (same transcripts, same TPM); the sample sheet, eggNOG and stage 11 tables have the sha256 stage 12
+recorded; and every gene id belongs to the annotation.
 """
 import argparse
 import os
@@ -57,7 +58,7 @@ def check(repo, handoff):
         if man.get(rel) != sha[k]:
             sys.exit(f"{rel} does not have the sha256 of MANIFEST.tsv")
     m12 = pd.read_csv(tagf["12"], sep="\t").set_index("item")["sha256"]
-    for k in ["eggnog_annotations", *(f"rna_{c}" for c in CONTRASTS)]:
+    for k in ["sample_sheet", "eggnog_annotations", *(f"rna_{c}" for c in CONTRASTS)]:
         if m12.get(k) != sha[k]:
             sys.exit(f"{k} is not the file stage 12 used (sha256 differs from its inputs.tsv)")
 
@@ -68,6 +69,8 @@ def check(repo, handoff):
     frac = pd.read_csv(p["isoform_fractions"], sep="\t").set_index("transcript_id")
     if {c[:-4] for c in frac.columns if c.endswith("_TPM") and c != "mean_TPM"} != set(libs):
         sys.exit("isoform_fractions: libraries differ from the RNA libraries of the sample sheet")
+    if frac.index.duplicated().any():
+        sys.exit("isoform_fractions: duplicated transcript ids")
     ref = None
     for x in libs:
         q = pd.read_csv(p[f"quant_{x}"], sep="\t").set_index("Name")
@@ -77,8 +80,9 @@ def check(repo, handoff):
             sys.exit(f"quant_{x}: transcripts differ from the other libraries")
         if not set(q.index) <= set(t2g["transcript_id"]):
             sys.exit(f"quant_{x}: transcripts missing from tx2gene")
-        both = q.index.intersection(frac.index)
-        if len(both) < 0.99 * len(q) or not np.allclose(q.loc[both, "TPM"], frac.loc[both, f"{x}_TPM"], atol=1e-3, rtol=1e-3):
+        if set(q.index) != set(frac.index):
+            sys.exit(f"quant_{x}: transcripts differ from stage 04 isoform_fractions.tsv")
+        if not np.allclose(q["TPM"], frac.loc[q.index, f"{x}_TPM"], atol=1e-3, rtol=1e-3):
             sys.exit(f"quant_{x}: TPM differ from stage 04 isoform_fractions.tsv")
     for c in CONTRASTS:
         if not set(pd.read_csv(p[f"rna_{c}"], sep="\t", usecols=["id"])["id"]) <= genes:

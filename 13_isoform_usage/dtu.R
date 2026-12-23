@@ -52,7 +52,7 @@ for (k in colnames(CONTRASTS)) {
     log_odds_diff = r$estimates, se = r$se, df = r$df, statistic = r$t, pvalue = r$pval, padj_transcript = st$tx_padj,
     dtu_transcript = as.integer(!is.na(st$tx_padj) & st$tx_padj < ALPHA),
     pvalue_empirical_null = r$empirical_pval, padj_transcript_empirical_null = se$tx_padj, pvalue_dexseq = dex[[k]]$p)
-  i <- order(gene, r$pval, -abs(d)); top <- i[!duplicated(gene[i])]; top <- top[match(genes, gene[top])]
+  top <- top_transcript(r$pval, d, gene, tx)[genes]
   mx <- tapply(abs(d), gene, max)[genes]      # NA if a whole group has no share
   sig <- tapply(txr[[k]]$dtu_transcript, gene, sum)[genes]
   gr[[k]] <- data.frame(contrast = k, cov[c("gene_id", "n_tested")], pvalue = st$gene_p[genes], padj = st$gene_padj[genes],

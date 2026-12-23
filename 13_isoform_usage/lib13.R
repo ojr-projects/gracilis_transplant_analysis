@@ -5,7 +5,8 @@ suppressPackageStartupMessages({
   library(DEXSeq); library(tximport); library(data.table); library(parallel)
 })
 
-ALPHA <- 0.05
+ALPHA <- 0.05                        # every call is strict: adjusted p < ALPHA
+ALPHA_STAGER <- ALPHA * (1 - .Machine$double.neg.eps)   # stageR screens with <= alpha; the next number below ALPHA makes that < ALPHA
 MIN_DIF <- 0.1                       # only for the count reported beside the DTU genes, not part of the call
 GROUPS <- c("VV", "VM", "MV", "MM")  # origin then destination
 # Contrasts of the four group means (log-odds scale), Table 1 orientation: positive = larger share in A.
@@ -65,16 +66,26 @@ two_stage <- function(p, tx, gene) {
   gp <- vapply(split(p, gene), simes, 0)
   gq <- p.adjust(gp, "BH")
   out <- list(gene_p = gp, gene_padj = gq, tx_padj = setNames(rep(NA_real_, length(p)), tx))
-  if (any(gq <= ALPHA, na.rm = TRUE)) {
+  if (any(gq < ALPHA, na.rm = TRUE)) {
     ok <- !is.na(p) & gene %in% names(gp)[!is.na(gp)]
     st <- stageRTx(pScreen = gp[!is.na(gp)], pConfirmation = matrix(p[ok], ncol = 1, dimnames = list(tx[ok], "transcript")),
                    pScreenAdjusted = FALSE, tx2gene = data.frame(tx[ok], gene[ok]))
-    st <- stageWiseAdjustment(st, method = "dtu", alpha = ALPHA)
+    st <- stageWiseAdjustment(st, method = "dtu", alpha = ALPHA_STAGER)
     a <- suppressMessages(getAdjustedPValues(st, order = FALSE, onlySignificantGenes = TRUE))
-    if (!setequal(unique(a$geneID), names(gq)[which(gq <= ALPHA)])) die("stageR's gene screen differs from Simes + BH")
+    if (!setequal(unique(a$geneID), names(gq)[which(gq < ALPHA)])) die("stageR's gene screen differs from Simes + BH")
     out$tx_padj[a$txID] <- a$transcript
   }
   out
+}
+
+# Row of each gene's top transcript, named by gene: smallest p, then larger |d|, then transcript_id. The two transcripts of a
+# two-isoform gene have the same p and |d| up to rounding error of the fit (relative 1e-13), so values within `tol` count as tied.
+top_transcript <- function(p, d, gene, tx, tol = 1e-9) {
+  vapply(split(seq_along(p), gene), function(i) {
+    if (!all(is.na(p[i]))) i <- i[which(p[i] <= min(p[i], na.rm = TRUE) * (1 + tol))]
+    if (!all(is.na(d[i]))) i <- i[which(abs(d[i]) >= max(abs(d[i]), na.rm = TRUE) * (1 - tol))]
+    i[order(tx[i], method = "radix")[1]]
+  }, 1L)
 }
 
 # ---------------------------------------------------------------- satuRn

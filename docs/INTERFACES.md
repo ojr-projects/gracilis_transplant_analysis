@@ -53,6 +53,7 @@ Every stage script follows this contract so stages can be built independently an
 | 13 | `13_isoform_usage/results/dtu_genes.tsv.gz`, `dtu_transcripts.tsv.gz`, `summary.tsv` | Differential transcript usage, one row per contrast × gene (`padj`, `dtu`, `top_transcript`, `top_delta_usage`, comparison tests, stage 11 expression, annotation) and contrast × transcript (`usage_A, usage_B, delta_usage, log_odds_diff, statistic, pvalue, padj_transcript`); A over B as in Table 1. Inputs: the salmon `quant.sf` files and `tx2gene.tsv` of the transfer archive. Env `dtu_r` (`13_isoform_usage/env_dtu_r.yml`) |
 | 13 | `.../results/splicing_hypothesis.tsv`, `enrichment_scan_exploratory.tsv.gz`, `overlap_with_expression.tsv` | The pre-registered splicing test (`role` = `pre-registered`) and what is reported beside it; exploratory scan of all stage 12 sets; overlap with stage 11 |
 | 13 | `.../results/calibration_summary.tsv`, `calibration_runs.tsv`, `mock_labels.tsv`, `pvalue_histograms.{tsv,png}`, `inputs.tsv` | Mock-label calibration (`supported` per contrast: do not interpret lists with 0); input checksums, versions, seed |
+| 13 | `.../results/filter_summary.tsv`, `gene_covariates.tsv`, `orientation_check.tsv` | Transcripts and genes left at each filter step; per tested gene `n_quantified, n_tested, mean_gene_count, median_transcript_length` (covariates of the adjusted regression); per contrast, agreement of the model's sign with the observed usage difference |
 
 ## Annotation directory layout (stage 02)
 

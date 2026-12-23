@@ -17,6 +17,13 @@ ok("filter", identical(rownames(cts)[filter_transcripts(cts, g)], c("g1.a", "g1.
 cts["g4.a", 1:3] <- 12
 ok("filter_three_libraries_suffice", all(filter_transcripts(cts, g)[7:8]))
 
+# a gene whose kept transcripts are silent in one library, its reads there being on a transcript the filter drops, stays in
+cs <- rbind(s1.a = c(0, rep(60, 11)), s1.b = c(0, rep(40, 11)), s1.c = c(100, rep(0, 11)))
+gs <- rep("s1", 3); ks <- filter_transcripts(cs, gs)
+ok("filter_silent_library", identical(rownames(cs)[ks], c("s1.a", "s1.b")))
+sh <- share(cs[ks, ], gs[ks]); colnames(sh) <- names(group); sm <- side_means(sh, group, CONTRASTS[, "DvD"])
+ok("silent_library_left_out_of_the_mean", all(is.nan(sh[, 1])) && !anyNA(sh[, -1]) && isTRUE(all.equal(unname(sm$A), c(.6, .4))) && isTRUE(all.equal(unname(sm$B), c(.6, .4))))
+
 # usage means are oriented A minus B
 s <- matrix(rep(c(.8, .6, .4, .2), each = 3), 1, dimnames = list("x", names(group)))
 dif <- vapply(colnames(CONTRASTS), function(k) { m <- side_means(s, group, CONTRASTS[, k]); m$A - m$B }, 0)
@@ -34,6 +41,21 @@ r <- two_stage(p, tx, gn)
 ok("two_stage_gene", isTRUE(all.equal(unname(r$gene_padj), c(2e-6, .7, NA))))
 ok("two_stage_transcript", all(r$tx_padj[1:2] < .05) && all(is.na(r$tx_padj[3:7])))
 ok("two_stage_no_hit", all(is.na(two_stage(c(.5, .6), c("x", "y"), c("a", "a"))$tx_padj)))
+
+# the boundary: adjusted p = 0.05 exactly is not a call, and does not count among the passing genes in stageR's scaling
+p <- c(1e-6, 1e-5, .5, .05, .05); tx <- paste0("t", 1:5); gn <- c("a", "a", "a", "b", "b")
+r <- two_stage(p, tx, gn)
+ok("boundary_gene", identical(unname(r$gene_padj[["b"]]), ALPHA) && ALPHA_STAGER < ALPHA && ALPHA - ALPHA_STAGER < 1e-16)
+ok("boundary_transcripts", all(is.na(r$tx_padj[4:5])) && isTRUE(all.equal(unname(r$tx_padj[1:3]), c(2e-6, 2e-5, 1))))
+r <- two_stage(c(.05, .05), c("x", "y"), c("a", "a"))
+ok("boundary_only_gene", identical(unname(r$gene_padj), ALPHA) && all(is.na(r$tx_padj)))
+
+# top transcript: rounding error does not decide between the two transcripts of a gene; a real difference does
+gn <- c("a", "a", "b", "b", "b", "c", "c", "d", "d"); tx <- c("a.t2", "a.t1", "b.t1", "b.t2", "b.t3", "c.t1", "c.t2", "d.t1", "d.t2")
+p <- c(.01 * (1 - 1e-13), .01, .2, .01, .01, .3, .2, NA, NA); d <- c(.3, -.3 - 1e-16, .5, .1, -.2, .1, -.1, .1, -.2)
+ok("top_transcript", identical(tx[top_transcript(p, d, gn, tx)], c("a.t1", "b.t3", "c.t2", "d.t2")))
+o <- c(2, 1, 5, 4, 3, 7, 6, 9, 8)
+ok("top_transcript_ignores_row_order", identical(tx[o][top_transcript(p[o], d[o], gn[o], tx[o])], c("a.t1", "b.t3", "c.t2", "d.t2")))
 
 # mock labels
 for (sc in names(SCHEMES)) {
@@ -68,5 +90,7 @@ ok("dexseq", all(sprintf("g%03d", 1:30) %in% hd$DvD) && all(sprintf("g%03d", 1:3
 # an interaction planted in VM only must reach VMvVV and not MVvMM
 pr[] <- c(.5, .3, .2); pr[1:90, group == "VM"] <- c(.2, .6, .2)
 m2 <- matrix(rpois(3 * n * 12, 800 * pr), 3 * n, 12, dimnames = dimnames(m))[1:300, ]
+sv <- lapply(run_saturn(m2, gene[1:300], group), function(r) which(two_stage(r$pval, rownames(m2), gene[1:300])$gene_padj < ALPHA))
+ok("saturn_within_origin", all(1:30 %in% sv$VMvVV) && length(sv$MVvMM) <= 2)
 dx <- run_dexseq(m2, gene[1:300], group, c("VMvVV", "MVvMM"))
 ok("dexseq_within_origin", sum(dx$VMvVV$gene_q < .05) >= 30 && sum(dx$MVvMM$gene_q < .05) <= 2)

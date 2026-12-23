@@ -6,7 +6,7 @@
 # Outputs: 13_isoform_usage/results/ (see README).
 #
 # Everything is built in results.tmp.<pid> and renamed to results/ only after every step succeeded; a failure at any
-# point leaves the earlier results/ as it was.
+# point leaves the earlier results/ as it was, also between the two renames of the swap.
 #
 # Env vars: HANDOFF, THREADS (default 6; a DEXSeq worker can take 1.3 GB), SEED (20261223, draws the mock labels), MOCKS (50), DEX_MOCKS (8),
 #           ENV_PY (analysis), ENV_R (dtu_r)
@@ -27,8 +27,19 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 for e in "$ENV_PY" "$ENV_R"; do
   [ -e "$MAMBA_ROOT_PREFIX/envs/$e/.ready" ] || die "micromamba env '$e' not ready in $MAMBA_ROOT_PREFIX (see README)"
 done
+# On any exit: drop unfinished output; if the swap stopped half-way, put the earlier results back.
+cleanup() {
+  rm -rf "$TMP"
+  if [ -d "$TMP.old" ]; then
+    if [ -e "$RES" ]; then rm -rf "$TMP.old"; else mv "$TMP.old" "$RES"; fi
+  fi
+}
+trap cleanup EXIT
+# A kill -9 inside the swap leaves no chance to clean up: recover the earlier results now.
+for o in "$RES".tmp.*.old; do
+  if [ -d "$o" ] && [ ! -e "$RES" ]; then log "restoring results/ from $(basename "$o")"; mv "$o" "$RES"; fi
+done
 mkdir -p "$TMP"
-trap 'rm -rf "$TMP"' EXIT
 START=$SECONDS
 
 log "checking inputs"
