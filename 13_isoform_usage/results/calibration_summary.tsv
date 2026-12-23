@@ -1,0 +1,6 @@
+contrast	mocks	frac_p05_true	frac_p05_mock_median	frac_p05_mock_max	calibrated	dtu_genes	mock_median	mock_max	p_empirical	supported	false_call_share	dtu_genes_empirical_null	empirical_null_mock_median	dexseq_genes	dexseq_mocks	dexseq_mock_median	dexseq_mock_max
+SvC	50	0.0345746	0.0320592	0.0385203	1	0	0	1	1	0	NA	0	0	72	8	46.5	62
+OvO	50	0.0653514	0.0337855	0.0410851	1	0	0	1	1	0	NA	0	0	147	8	48	67
+DvD	50	0.100764	0.0322072	0.0420222	1	51	0	1	0.0196078	1	0	1	0	384	8	57.5	78
+VMvVV	9	0.0649568	0.0323058	0.035709	1	1	0	1	0.2	0	0	0	0	253	8	66.5	88
+MVvMM	9	0.0644636	0.0312207	0.0340321	1	3	0	0	0.1	1	0	1	0	170	8	47.5	65

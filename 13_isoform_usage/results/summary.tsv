@@ -1,0 +1,6 @@
+contrast	genes_tested	transcripts_tested	dtu_genes	dtu_genes_delta_ge_0_1	dtu_transcripts	dtu_genes_not_de	dtu_genes_empirical_null	dexseq_genes	primary_and_dexseq	supported
+SvC	7964	20275	0	0	0	0	0	72	0	0
+OvO	7964	20275	0	0	0	0	0	147	0	0
+DvD	7964	20275	51	45	94	30	1	384	51	1
+VMvVV	7964	20275	1	1	2	1	0	253	1	0
+MVvMM	7964	20275	3	2	5	2	1	170	3	1

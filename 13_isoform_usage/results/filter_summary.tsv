@@ -1,0 +1,6 @@
+step	transcripts	genes
+annotation	52883	30429
+quantified by salmon	51257	30412
+of genes with >= 2 quantified transcripts	32119	11274
+after the filter (tested)	20275	7964
+of these, without any count in at least one library	110	47

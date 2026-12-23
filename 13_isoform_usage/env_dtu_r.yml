@@ -1,0 +1,13 @@
+# R environment for stage 13: tximport (count scale), satuRn (primary test), stageR (two-stage FDR) and
+# DEXSeq (comparison test). R and Bioconductor release as in stage 12's `enrich_r` and the December trial.
+name: dtu_r
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.4.3
+  - bioconductor-saturn=1.14.0
+  - bioconductor-dexseq=1.52.0
+  - bioconductor-stager=1.28.0
+  - bioconductor-tximport=1.34.0
+  - r-data.table

@@ -1,0 +1,11 @@
+contrast	gene_list	genes_tested_in_both	dtu	de	both	expected	odds_ratio	pvalue
+SvC	primary	7959	0	1	0	0	NA	1
+SvC	dexseq	7959	72	1	0	0.00904636	0	1
+OvO	primary	7959	0	111	0	0	NA	1
+OvO	dexseq	7959	147	111	3	2.05013	1.48611	0.461514
+DvD	primary	7959	51	1142	21	7.31775	4.23809	2.53209e-06
+DvD	dexseq	7959	384	1142	106	55.0984	2.40665	4.40325e-12
+VMvVV	primary	7959	1	472	0	0.0593039	0	1
+VMvVV	dexseq	7959	253	472	41	15.0039	3.2644	2.54213e-09
+MVvMM	primary	7959	3	379	1	0.142857	10.0238	0.136179
+MVvMM	dexseq	7959	170	379	18	8.09524	2.43665	0.00140399
