@@ -5,12 +5,13 @@ import statsmodels.api as sm
 from patsy import dmatrix
 from scipy import stats
 
-HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(os.path.dirname(HERE))
+TOPIC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(TOPIC)); RAW = os.path.join(TOPIC, "outputs_raw")
 G = ["VV", "VM", "MV", "MM"]
 
 
 def medip(el):
-    t = pd.read_csv(f"{HERE}/_medip_table.tsv.gz", sep="\t")
+    t = pd.read_csv(f"{RAW}/medip_table.tsv.gz", sep="\t")
     d = t[(t.element == el) & (t.flagged == "no") & (t.Input >= 10)].copy()
     d["ip"] = d[G].sum(axis=1)
     d["level"] = np.log2((d.ip + 1) / d.ip.sum()) - np.log2((d.Input + 1) / d.Input.sum())

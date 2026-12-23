@@ -239,6 +239,3 @@ source_data/
 /handoff/
 /handoff.tmp/
 /gracilis_transfer_archive_*
-
-# analysis/: intermediates are underscore-prefixed and never committed
-/analysis/**/_*

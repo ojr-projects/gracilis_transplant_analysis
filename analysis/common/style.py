@@ -1,9 +1,17 @@
-"""Shared palette, type, template axis and table loading for the methylome figures.
+"""Shared palette, type, gene-template axis, stage 09 table loading and saving for analysis/ figures.
 
-Every script here imports this module, so an entity looks the same in every figure:
+Every plotting script imports this module, so an entity looks the same in every figure:
   groups      hue = origin (V blue, M vermillion); line = destination (V solid, M dashed)
   deciles     one purple ramp, light = lowest expression, dark = highest
   log2 ratios two hues around a neutral zero (teal above, ochre below)
+
+At the top of a script in analysis/<topic>/{analysis_scripts,plotting_scripts}/:
+
+    import os, sys
+    sys.dont_write_bytecode = True      # no __pycache__ directories
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "common"))
+    import style as s
+    RAW, OUT = s.topic_dirs(__file__)   # the topic's outputs_raw/ and plots_and_tables/
 """
 import os
 
@@ -21,6 +29,13 @@ from matplotlib.transforms import blended_transform_factory
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 MODELS = os.path.join(REPO, "09_methylome_models", "results", "models")   # read only
+
+
+def topic_dirs(script):
+    """(outputs_raw, plots_and_tables) of the topic a script belongs to; pass __file__."""
+    topic = os.path.dirname(os.path.dirname(os.path.abspath(script)))
+    return os.path.join(topic, "outputs_raw"), os.path.join(topic, "plots_and_tables")
+
 
 # ---- type and chrome -------------------------------------------------------------------
 # Arial if the machine has it (here: the Windows fonts seen from WSL), else a lookalike.
@@ -203,9 +218,9 @@ def panel_note(ax, text):
                 xytext=(0, 2.2 * 72 * MM), fontsize=7.5, ha="left", va="center")
 
 
-def save(fig, stem):
-    """PNG (300 dpi) and PDF, next to the scripts."""
-    fig.savefig(os.path.join(HERE, stem + ".png"), dpi=300)
-    fig.savefig(os.path.join(HERE, stem + ".pdf"), metadata={"CreationDate": None})
+def save(fig, outdir, stem):
+    """PNG (300 dpi) and PDF in outdir, normally the topic's plots_and_tables/."""
+    fig.savefig(os.path.join(outdir, stem + ".png"), dpi=300)
+    fig.savefig(os.path.join(outdir, stem + ".pdf"), metadata={"CreationDate": None})
     plt.close(fig)
     print("wrote", stem)

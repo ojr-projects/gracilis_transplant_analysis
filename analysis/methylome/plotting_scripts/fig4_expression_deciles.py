@@ -4,10 +4,14 @@ fig4_expression_deciles         log2 MeDIP / Input; a, per gene; b, rank-aligned
 fig4_expression_deciles_as_published   rank-aligned summed MeDIP depth, no Input, the
                                 quantity of the original Fig. 3a
 """
+import os
 import sys
 
-sys.dont_write_bytecode = True      # keep this directory flat
+sys.dont_write_bytecode = True      # no __pycache__ directories
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "common"))
 import style as s
+
+RAW, OUT = s.topic_dirs(__file__)
 
 
 def draw(ax, mode, names=True):
@@ -48,11 +52,11 @@ if __name__ == "__main__":
     s.panel_letter(a, "a")
     s.panel_letter(b, "b")
     s.decile_key(s.axes_mm(fig, 158, 14, 4, 40))
-    s.save(fig, "fig4_expression_deciles")
+    s.save(fig, OUT, "fig4_expression_deciles")
 
     fig = s.plt.figure(figsize=(s.FULL, 67 * s.MM))
     ax = s.axes_mm(fig, 15, 7, 138, 50)
     draw_published(ax)
     s.panel_note(ax, "Rank-aligned across libraries, as in the original publication (not divided by Input)")
     s.decile_key(s.axes_mm(fig, 158, 14, 4, 40))
-    s.save(fig, "fig4_expression_deciles_as_published")
+    s.save(fig, OUT, "fig4_expression_deciles_as_published")

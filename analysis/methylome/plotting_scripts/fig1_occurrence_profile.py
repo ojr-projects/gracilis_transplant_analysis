@@ -1,8 +1,12 @@
 """Figure 1: fraction of genes with MeDIP signal along the gene template, per group."""
+import os
 import sys
 
-sys.dont_write_bytecode = True      # keep this directory flat
+sys.dont_write_bytecode = True      # no __pycache__ directories
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "common"))
 import style as s
+
+RAW, OUT = s.topic_dirs(__file__)
 
 
 def draw(ax, names=True):
@@ -21,4 +25,4 @@ if __name__ == "__main__":
     draw(ax)
     s.group_legend(ax, loc="lower right", bbox_to_anchor=(0.99, 0.03), ncol=4,
                    columnspacing=1.6)
-    s.save(fig, "fig1_occurrence_profile")
+    s.save(fig, OUT, "fig1_occurrence_profile")

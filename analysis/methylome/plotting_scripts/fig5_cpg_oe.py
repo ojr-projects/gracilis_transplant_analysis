@@ -1,8 +1,12 @@
 """Figure 5: CpG observed/expected along the gene template (genome only, no MeDIP)."""
+import os
 import sys
 
-sys.dont_write_bytecode = True      # keep this directory flat
+sys.dont_write_bytecode = True      # no __pycache__ directories
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "common"))
 import style as s
+
+RAW, OUT = s.topic_dirs(__file__)
 
 
 def draw(ax, names=True):
@@ -18,4 +22,4 @@ def draw(ax, names=True):
 if __name__ == "__main__":
     fig = s.plt.figure(figsize=(s.FULL, 40 * s.MM))
     draw(s.axes_mm(fig, 15, 4, 153, 26))      # same left edge and width as figures 1 and 2
-    s.save(fig, "fig5_cpg_oe")
+    s.save(fig, OUT, "fig5_cpg_oe")

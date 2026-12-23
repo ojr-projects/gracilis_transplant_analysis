@@ -1,11 +1,15 @@
 """Figure 3: per-bin log2 odds ratios of occurrence for the three contrasts and the
 interaction. Descriptive: one pooled library per group, no replication, no tests."""
+import os
 import sys
 
-sys.dont_write_bytecode = True      # keep this directory flat
+sys.dont_write_bytecode = True      # no __pycache__ directories
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "common"))
 import numpy as np
 
 import style as s
+
+RAW, OUT = s.topic_dirs(__file__)
 
 PANELS = (("log2OR_OvO", "Origin: (VV, VM) over (MV, MM)"),
           ("log2OR_DvD", "Destination: (VV, MV) over (VM, MM)"),
@@ -41,4 +45,4 @@ if __name__ == "__main__":
         s.panel_letter(ax, "abcd"[k], dx_mm=-18)
         if k < len(PANELS) - 1:
             ax.spines["bottom"].set_visible(False)
-    s.save(fig, "fig3_group_differences")
+    s.save(fig, OUT, "fig3_group_differences")

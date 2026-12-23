@@ -1,0 +1,3 @@
+# Rebuilt by analysis_scripts/build_medip_table.py (4 MB) and analysis_scripts/rna_flux.R (7 MB)
+/outputs_raw/medip_table.tsv.gz
+/outputs_raw/rna_flux.tsv.gz

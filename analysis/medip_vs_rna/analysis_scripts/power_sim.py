@@ -1,10 +1,11 @@
 """Step 1c: what could each test detect? Real MeDIP totals, SIMULATED expression. No joint real data."""
+import sys; sys.dont_write_bytecode = True      # no __pycache__ directories
 from common import *
 rng = np.random.default_rng(3)
 d = genome_order(medip("genebody")); d = d[d.ip >= 40].reset_index(drop=True)
 p = share_model(d); N = d.ip.to_numpy(); n = len(d)
 # excess dispersion falls with coverage; use the estimated phi per coverage class (medip_noise.tsv)
-nz = pd.read_csv(f"{HERE}/medip_noise.tsv", sep="\t")
+nz = pd.read_csv(f"{RAW}/medip_noise.tsv", sep="\t")
 nz = nz[(nz.element == "genebody") & (nz.variant == "primary") & nz.model.str.contains("trends") & (nz.total_hi - nz.total_lo < 1e8) | ((nz.element == "genebody") & (nz.variant == "primary") & nz.model.str.contains("trends") & (nz.total_lo == 400))]
 phi = np.interp(np.log(N), np.log(nz.total_lo * 1.5), nz.phi)
 rows = []
@@ -19,7 +20,7 @@ for het in (0.5, 1.0, 1.5):                      # SD of ln(phi) between genes: 
             _, x2 = excess(c, p)
             X = design(d, ["l_ip", "l_len"]); a, b = resid(rk(x2), X), resid(rk(f), X); out.append(np.corrcoef(a, b)[0, 1])
         rows.append(dict(sd_ln_phi=het, latent_r=r, observed_rho=np.mean(out), sd=np.std(out), power=np.mean(np.array(out) > 1.96 / np.sqrt(n))))
-v = pd.DataFrame(rows); v["n"] = n; print(v.round(3).to_string()); v.to_csv(f"{HERE}/power_variance_test.tsv", sep="\t", index=False, float_format="%.4g")
+v = pd.DataFrame(rows); v["n"] = n; print(v.round(3).to_string()); v.to_csv(f"{RAW}/power_variance_test.tsv", sep="\t", index=False, float_format="%.4g")
 # signed test: methylation share moves by exp(b * expression z); how large is the pooled correlation and does 1/24 result?
 import itertools
 rows = []

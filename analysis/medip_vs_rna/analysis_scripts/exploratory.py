@@ -1,14 +1,15 @@
-"""EXPLORATORY, written after the registered tests were read. Writes results_exploratory.tsv.
+"""EXPLORATORY, written after the registered tests were read. Writes outputs_raw/results_exploratory.tsv, results_flux_by_level.tsv and signed_nulls.npz.
 
 E1  Is P1 a class difference (methylated v unmethylated genes) or a gradient? Other flux measures, annotated genes only, Input's own part.
 E2  Copy number / divergent haplotypes as the source of P2 and P3. In genes with IP no higher than Input the reads are mostly background DNA, so
     they track DNA dosage and mappability, not methylation. A methylation signal should sit in the methylated genes; a dosage signal should not.
 E3  Joint re-pairing for P3: 24 group pairings x 81 mesocosm choices = 1,944.
 """
+import sys; sys.dont_write_bytecode = True      # no __pycache__ directories
 from common import *
 import itertools
 rng = np.random.default_rng(5)
-rna = pd.read_csv(f"{HERE}/_rna_flux.tsv.gz", sep="\t")
+rna = pd.read_csv(f"{RAW}/rna_flux.tsv.gz", sep="\t")
 sheet = pd.read_csv(f"{REPO}/00_setup/sample_sheet.tsv", sep="\t")
 FULL = ["vst_mean", "l_len", "l_exon", "l_cds", "l_inp", "cpgd", "gc"]
 m = medip("genebody").merge(rna, on="gene_id"); d = genome_order(m[m.base >= 20])
@@ -44,7 +45,7 @@ for y in ("flux_total", "flux_between", "flux_within"):
     for i in range(5): qt.append(dict(measure=y, quintile=i + 1, unadjusted=raw[i] - raw[0], adjusted=co[i - 1] if i else 0, lo=ci[0, i - 1] if i else 0, hi=ci[1, i - 1] if i else 0))
     bs = bs[:, -1]
     print(y, "log2 variance, quintile 5 v 1: unadjusted %.2f adjusted %.2f [%.2f, %.2f]" % (raw[4] - raw[0], co[-1], *np.quantile(bs, [.025, .975])), "adjusted by quintile", co.round(2))
-pd.DataFrame(qt).to_csv(f"{HERE}/results_flux_by_level.tsv", sep="\t", index=False, float_format="%.4g")
+pd.DataFrame(qt).to_csv(f"{RAW}/results_flux_by_level.tsv", sep="\t", index=False, float_format="%.4g")
 f = d.groupby(q).agg(level=("level", "median"), genes=("base", "size"), sig=("lrt_padj", lambda v: (v < .05).mean()), base=("base", "median")); print(f.round(3))
 print("LRT padj<0.05: methylated %.3f unmethylated %.3f" % ((d.lrt_padj[d.methylated] < .05).mean(), (d.lrt_padj[~d.methylated] < .05).mean()))
 Xb = design(d, FULL); y = rk(d.flux_total); r0 = resid(y, design(d, ["vst_mean"])); r1 = resid(y, np.column_stack([design(d, ["vst_mean"]), spl(d.level)])); r2 = resid(y, Xb); r3 = resid(y, np.column_stack([Xb, spl(d.level)]))
@@ -78,5 +79,5 @@ signed(v.gene_id.isin(ann).to_numpy(), "annotated genes")
 cov = FULL + ["l_ip", "level"]
 add("excess variance v flux, methylated class", v[me], "x2", "flux_total", cov); add("excess variance v flux, unmethylated class", v[~me], "x2", "flux_total", cov)
 add("excess variance v flux, without the 5% most variable MeDIP genes", v[~big], "x2", "flux_total", cov)
-r = pd.DataFrame(rows); r.to_csv(f"{HERE}/results_exploratory.tsv", sep="\t", index=False, float_format="%.4g"); pd.set_option("display.width", 220); print(r.round(4).to_string())
-np.savez(f"{HERE}/_signed_nulls.npz", **{k.split(",")[0].split(" (")[0]: v for k, v in nulls.items()})
+r = pd.DataFrame(rows); r.to_csv(f"{RAW}/results_exploratory.tsv", sep="\t", index=False, float_format="%.4g"); pd.set_option("display.width", 220); print(r.round(4).to_string())
+np.savez(f"{RAW}/signed_nulls.npz", **{k.split(",")[0].split(" (")[0]: v for k, v in nulls.items()})

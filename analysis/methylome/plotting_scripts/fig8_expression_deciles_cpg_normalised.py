@@ -12,14 +12,19 @@ hold no CpG, so tertiles of in-bin density do not exist, and reads extended to 2
 resolve them. Cut points are per feature, pooled over the ten deciles.
 Prints the descriptive tables.
 """
+import os
 import sys
 
-sys.dont_write_bytecode = True      # keep this directory flat
+sys.dont_write_bytecode = True      # no __pycache__ directories
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "common"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "analysis_scripts"))
 import numpy as np
 import pandas as pd
 
 import cpg_deciles as c
 import style as s
+
+RAW, OUT = s.topic_dirs(__file__)
 
 TERTILES = (("Low", "#9CCB8F"), ("Middle", "#4C9A52"), ("High", "#134A24"))
 MIN_GENES = 25                      # distinct genes with Input coverage in a stratified cell
@@ -128,7 +133,7 @@ if __name__ == "__main__":
     s.panel_letter(a, "a")
     s.panel_letter(b, "b")
     s.decile_key(s.axes_mm(fig, 158, 14, 4, 40))
-    s.save(fig, "fig8_expression_deciles_cpg_normalised")
+    s.save(fig, OUT, "fig8_expression_deciles_cpg_normalised")
 
     fig = s.plt.figure(figsize=(s.FULL, 134.5 * s.MM))
     for j, (key, label) in enumerate(s.FEATURES):
@@ -158,4 +163,4 @@ if __name__ == "__main__":
                bbox_to_anchor=(15 / 180, 1 - 2 / 134.5), borderaxespad=0, borderpad=0,
                title="Local CpG density, tertile within feature", title_fontsize=7,
                alignment="left", handlelength=2.6, columnspacing=2)
-    s.save(fig, "fig8_expression_deciles_cpg_stratified")
+    s.save(fig, OUT, "fig8_expression_deciles_cpg_stratified")

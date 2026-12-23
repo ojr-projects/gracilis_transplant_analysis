@@ -9,7 +9,8 @@ Also: MeDIP level against CpG density and CpG o/e (does the IP behave like an IP
 import os
 import numpy as np, pandas as pd
 from scipy import stats
-HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(os.path.dirname(HERE))
+TOPIC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(TOPIC)); RAW = os.path.join(TOPIC, "outputs_raw")
 G = ["VV", "VM", "MV", "MM"]
 sheet = pd.read_csv(f"{REPO}/00_setup/sample_sheet.tsv", sep="\t")
 lib = sheet[sheet.assay == "MeDIP"].set_index("group")["library"]
@@ -52,7 +53,7 @@ A = np.column_stack([cnt[g, "intron1"] for g in G]); Bm = np.column_stack([cnt[g
 idx = d.index
 b1, b2 = bed["intron1"].reindex(idx), bed["intron2"].reindex(idx)
 gap = np.maximum(b2.start - b1.end, b1.start - b2.end)
-t = pd.read_csv(f"{HERE}/_medip_table.tsv.gz", sep="\t")
+t = pd.read_csv(f"{RAW}/medip_table.tsv.gz", sep="\t")
 bad = set(t[(t.element == "genebody") & (t.flagged != "no")].gene_id)
 ok = (gap >= 200).to_numpy() & ~np.isnan(A).any(1) & ~np.isnan(Bm).any(1) & ~idx.isin(bad)
 gb = t[(t.element == "genebody") & (t.flagged == "no")].sort_values(["chrom", "start"]).reset_index(drop=True)
@@ -64,7 +65,7 @@ near = k & (n.start - gb.end < 20000)
 res += concord(gb.loc[near, G].to_numpy(float), n.loc[near, G].to_numpy(float), tot, "neighbouring gene bodies (0.4-20 kb apart)")
 i = rng.permutation(np.flatnonzero(k)); m = len(i) // 2
 res += concord(gb.loc[i[:m], G].to_numpy(float), gb.loc[i[m:2 * m], G].to_numpy(float), tot, "random gene pairs (null)")
-r = pd.DataFrame(res); r.to_csv(f"{HERE}/medip_split_gene.tsv", sep="\t", index=False, float_format="%.4g"); print(r.round(3).to_string())
+r = pd.DataFrame(res); r.to_csv(f"{RAW}/medip_split_gene.tsv", sep="\t", index=False, float_format="%.4g"); print(r.round(3).to_string())
 
 print("\nLevel v CpG (MeDIP and sequence only); level = log2 (sum IP + 1)/(Input + 1), rows with Input >= 10")
 for el in ("promoter", "exon", "intron", "genebody"):

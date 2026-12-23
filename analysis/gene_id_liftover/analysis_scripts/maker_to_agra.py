@@ -6,21 +6,21 @@ Each MAKER gene is given the new gene on the same strand that shares the most co
 bases with it (ties: more shared exon bases, then the lower AgraG id). A MAKER gene
 sharing no coding base with any same-strand new gene gets NA.
 
-Output (two columns, one row per MAKER gene, not committed): _maker_to_AgraG.tsv
+Output (two columns, one row per MAKER gene, not committed): outputs_raw/maker_to_AgraG.tsv
 
-    python3 analysis/gene_id_liftover/maker_to_agra.py [maker.gtf] [new genes.gtf]
+    python3 analysis/gene_id_liftover/analysis_scripts/maker_to_agra.py [maker.gtf] [new genes.gtf]
 """
 import os
 import re
 import sys
 from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+TOPIC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(TOPIC))
 OLD = sys.argv[1] if len(sys.argv) > 1 else \
     "/mnt/c/Users/gAmEr/Documents/Spyder/gracilis/isoform_trial/instance_results/ref/maker.gtf"
 NEW = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REPO, "handoff/genome/genes.gtf")
-OUT = os.path.join(HERE, "_maker_to_AgraG.tsv")
+OUT = os.path.join(TOPIC, "outputs_raw", "maker_to_AgraG.tsv")
 BIN = 20000
 GID = re.compile(r'gene_id "([^"]+)"')
 

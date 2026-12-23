@@ -1,4 +1,4 @@
-"""Figure 7: the group differences of figure 3 after adjusting for library depth.
+"""Group differences in occurrence after adjusting for library depth (data for figure 7).
 
 Occurrence p is put on the complementary log-log scale, y = ln(-ln(1 - p)). If reads fall
 in a bin as a Poisson process, y = ln(rate) + ln(depth), so depth is an additive offset.
@@ -7,17 +7,19 @@ in a bin as a Poisson process, y = ln(rate) + ln(depth), so depth is an additive
 Contrasts are differences of group means of y, divided by ln 2 (log2 units). Both
 adjustments subtract one constant per library, so they move each contrast up or down as a
 whole and cannot change its shape along the template.
-Writes the figure and depth_adjusted_differences.tsv, and prints the summaries.
+Writes outputs_raw/depth_adjusted_differences.tsv and prints the summaries.
 """
-import sys
-
-sys.dont_write_bytecode = True      # keep this directory flat
 import os
+import sys
 
 import numpy as np
 import pandas as pd
 
+sys.dont_write_bytecode = True      # no __pycache__ directories
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "common"))
 import style as s
+
+RAW, OUT = s.topic_dirs(__file__)
 
 MAPPING = os.path.join(s.REPO, "08_MeDIP_mapping", "results", "mapping_summary.tsv")
 DEPTH_COLUMN = "nondup_reads"       # MAPQ >= 10 reads, duplicates excluded
@@ -28,9 +30,7 @@ CONTRASTS = (("OvO", "Origin: (VV, VM) over (MV, MM)", (.5, .5, -.5, -.5)),
              ("DvD", "Destination: (VV, MV) over (VM, MM)", (.5, -.5, .5, -.5)),
              ("SvC", "Change vs Static: (VM, MV) over (VV, MM)", (-.5, .5, .5, -.5)),
              ("interaction", "Interaction: (VV / VM) over (MV / MM)", (1, -1, -1, 1)))
-VERSIONS = (("unadjusted", "Unadjusted", dict(color="#9A9A9A", lw=0.8)),
-            ("fixed_offset", "Fixed offset (slope 1)", dict(color="#B5468B", lw=s.LW)),
-            ("fitted_slope", "Fitted slope", dict(color=s.INK, lw=s.LW)))
+VERSIONS = ("unadjusted", "fixed_offset", "fitted_slope")
 
 
 def compute():
@@ -46,7 +46,7 @@ def compute():
     W = np.array([w for _, _, w in CONTRASTS]).T
     adj = {"unadjusted": y, "fixed_offset": y - x, "fitted_slope": y - slope * x}
     out = occ[["bin", "feature", "bin_in_feature"]].copy()
-    for v, _, _ in VERSIONS:
+    for v in VERSIONS:
         d = adj[v] @ W / np.log(2)
         for k, (c, _, _) in enumerate(CONTRASTS):
             out[f"{c}_{v}"] = d[:, k]
@@ -62,7 +62,7 @@ def report(t, y, x, slope, W):
     inp = s.load_profile("mean_depth_profile_ncbi_over_input.tsv")[list(s.GROUPS)].to_numpy() @ W
     rows, dev = [], []
     for k, (c, _, _) in enumerate(CONTRASTS):
-        cols = [(v, t[f"{c}_{v}"]) for v, _, _ in VERSIONS] + [("over_input", pd.Series(inp[:, k]))]
+        cols = [(v, t[f"{c}_{v}"]) for v in VERSIONS] + [("over_input", pd.Series(inp[:, k]))]
         for v, d in cols:
             g = d.groupby(f, observed=False)
             within = np.sqrt(g.var().mean())            # bin-to-bin scatter inside features
@@ -81,29 +81,5 @@ def report(t, y, x, slope, W):
 if __name__ == "__main__":
     t, y, x, slope, W = compute()
     report(t, y, x, slope, W)
-    t.to_csv(os.path.join(s.HERE, "depth_adjusted_differences.tsv"), sep="\t", index=False,
+    t.to_csv(os.path.join(RAW, "depth_adjusted_differences.tsv"), sep="\t", index=False,
              float_format="%.5f")
-
-    fig = s.plt.figure(figsize=(s.FULL, 126 * s.MM))
-    for k, (c, note, _) in enumerate(CONTRASTS):
-        ax = s.axes_mm(fig, 20, 14 + 27 * k, 154, 21)
-        ax.axhline(0, color=s.INK2, lw=0.6, zorder=1)
-        for v, _, st in VERSIONS:
-            s.template_line(ax, t[f"{c}_{v}"], **st)
-        ax.set_ylim(-0.6, 0.6)                          # as figure 3
-        ax.set_yticks([-0.5, 0, 0.5])
-        lo, hi = t.filter(regex=f"^{c}_").min().min(), t.filter(regex=f"^{c}_").max().max()
-        if lo < -0.6 or hi > 0.6:
-            raise SystemExit(f"{c}: values {lo:.2f} to {hi:.2f} leave the axis")
-        ax.set_ylabel("log$_2$ difference\n(cloglog scale)")
-        ax.yaxis.set_label_coords(-0.052, 0.5)
-        last = k == len(CONTRASTS) - 1
-        s.template_axis(ax, names=last)
-        if not last:
-            ax.spines["bottom"].set_visible(False)
-        s.panel_note(ax, note)
-        s.panel_letter(ax, "abcd"[k], dx_mm=-18)
-    fig.legend(handles=[s.Line2D([], [], label=l, **st) for _, l, st in VERSIONS], ncol=3,
-               loc="upper left", bbox_to_anchor=(20 / 180, 1 - 2 / 126), borderaxespad=0,
-               borderpad=0, handlelength=2.6, columnspacing=2)
-    s.save(fig, "fig7_group_differences_depth_adjusted")

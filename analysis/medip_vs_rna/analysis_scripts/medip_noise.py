@@ -11,11 +11,12 @@ from scipy import stats
 import statsmodels.api as sm
 from patsy import dmatrix
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+TOPIC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW = os.path.join(TOPIC, "outputs_raw")
 G = ["VV", "VM", "MV", "MM"]
 rng = np.random.default_rng(1)
 
-t = pd.read_csv(f"{HERE}/_medip_table.tsv.gz", sep="\t")
+t = pd.read_csv(f"{RAW}/medip_table.tsv.gz", sep="\t")
 t = t[t.flagged == "no"]
 
 
@@ -114,7 +115,7 @@ for el in ("promoter", "exon", "intron", "genebody"):
         if var == "" : print(el, "median-of-ratios", s.round(3), "totals", s_tot.round(3))
 
 pd.set_option("display.width", 250)
-r = pd.DataFrame(rows); r.to_csv(f"{HERE}/medip_noise.tsv", sep="\t", index=False, float_format="%.4g")
+r = pd.DataFrame(rows); r.to_csv(f"{RAW}/medip_noise.tsv", sep="\t", index=False, float_format="%.4g")
 print(r.round(3).to_string())
-tr = pd.DataFrame(trends); tr.to_csv(f"{HERE}/_medip_trends.tsv", sep="\t", index=False); print(tr.to_string())
-rl = pd.DataFrame(rel); rl.to_csv(f"{HERE}/medip_reliability.tsv", sep="\t", index=False, float_format="%.4g"); print(rl.round(3).to_string())
+tr = pd.DataFrame(trends); tr.to_csv(f"{RAW}/medip_trends.tsv", sep="\t", index=False); print(tr.to_string())
+rl = pd.DataFrame(rel); rl.to_csv(f"{RAW}/medip_reliability.tsv", sep="\t", index=False, float_format="%.4g"); print(rl.round(3).to_string())

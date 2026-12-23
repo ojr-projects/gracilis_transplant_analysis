@@ -1,10 +1,11 @@
 """Data for figure 8: per-gene MeDIP, Input and CpG content on the stage 09 template.
 
-Draws nothing. Rebuilds the per-gene ("bygene") decile model of stage 09 from the per-gene
+Imported by fig8_expression_deciles_cpg_normalised.py; run alone it builds the cache and does the
+checks. Rebuilds the per-gene ("bygene") decile model of stage 09 from the per-gene
 profiles, and CpG counts per gene and bin from the genome with stage 09's own binning
 functions, because the stage 09 per-gene CpG table holds observed/expected ratios only.
 Every rebuilt quantity is checked against the stage 09 tables; a mismatch stops the run.
-CpG counts are cached in _cpg_counts.npz (not committed).
+CpG counts are cached in outputs_raw/cpg_counts.npz (not committed).
 """
 import hashlib
 import os
@@ -13,14 +14,18 @@ import sys
 import numpy as np
 import pandas as pd
 
+sys.dont_write_bytecode = True      # no __pycache__ directories
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "common"))
 import style as s
+
+RAW, OUT = s.topic_dirs(__file__)
 
 STAGE09 = os.path.join(s.REPO, "09_methylome_models")
 RESULTS = os.path.join(STAGE09, "results")
 PROFILES = os.path.join(s.REPO, "handoff", "methylome", "run_details", "per_gene_profiles")
 GENOME = os.path.join(s.REPO, "handoff", "genome", "genome.fa")
 FEATURE_BEDS = os.path.join(s.REPO, "handoff", "genome", "run_details", "features")
-CACHE = os.path.join(s.HERE, "_cpg_counts.npz")
+CACHE = os.path.join(RAW, "cpg_counts.npz")
 IP = ("MeDIP_MV_6M", "MeDIP_VV_6F", "MeDIP_MM_10M", "MeDIP_VM_10F")
 INPUT = "MeDIP_Input"
 HALF_WINDOW = 100                   # bp each side: 201 bp, about one extended read (200 bp)
@@ -165,3 +170,7 @@ def cell_means(d, decile):
 def log2_ratio(d, ip, inp):
     """Stage 09 rule: each mean depth gets 5% of its own global mean before the ratio."""
     return np.log2((ip + d["ip_pc"]) / (inp + d["input_pc"]))
+
+
+if __name__ == "__main__":
+    load()

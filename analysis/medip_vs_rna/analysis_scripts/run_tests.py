@@ -1,8 +1,9 @@
-"""Registered tests (_design_note.md). Writes results_tests.tsv, results_signed.tsv, results_grid.tsv."""
+"""Registered tests (design_note.md). Writes to outputs_raw/: results_tests.tsv, results_signed.tsv, results_grid.tsv."""
+import sys; sys.dont_write_bytecode = True      # no __pycache__ directories
 from common import *
 import itertools
 rng = np.random.default_rng(20261222)
-rna = pd.read_csv(f"{HERE}/_rna_flux.tsv.gz", sep="\t")
+rna = pd.read_csv(f"{RAW}/rna_flux.tsv.gz", sep="\t")
 sheet = pd.read_csv(f"{REPO}/00_setup/sample_sheet.tsv", sep="\t")
 FULL = ["vst_mean", "l_len", "l_exon", "l_cds", "l_inp", "cpgd", "gc"]; BASE = FULL[:5]
 rows = []
@@ -56,7 +57,7 @@ for el in ("genebody", "exon", "intron", "promoter"):
         cn = cc / cc.sum(0) * cc.sum(0).mean(); cv = cn.std(1, ddof=1) / cn.mean(1)
         rows.append(dict(block="N3", test=f"NAIVE CV v CV, no covariates, {lab} MeDIP", element=el, x="cv_medip", y="cv_rna", n=len(w), rho=stats.spearmanr(cv, ncv, nan_policy="omit")[0]))
 
-r = pd.DataFrame(rows); r.to_csv(f"{HERE}/results_tests.tsv", sep="\t", index=False, float_format="%.4g")
+r = pd.DataFrame(rows); r.to_csv(f"{RAW}/results_tests.tsv", sep="\t", index=False, float_format="%.4g")
 pd.set_option("display.width", 250, "display.max_colwidth", 60); print(r.round(4).to_string())
 
 # signed co-variation ---------------------------------------------------------------------------------
@@ -78,7 +79,7 @@ for el in ("genebody", "exon", "intron"):
     s = {o: cor(z, np.column_stack([w[g][:, i] for g, i in zip(G, o)])) for o in itertools.product(range(3), repeat=4)}
     true = tuple(byg[g].index(stem[g]) for g in G); a = np.array(list(s.values()))
     S.append(dict(element=el, test="mesocosm-specific, within group", n=len(d), S=s[true], null_sd=a.std(), null_max_abs=np.abs(a).max(), rank=int((np.abs(a) >= abs(s[true]) - 1e-12).sum()), of=81, p=(np.abs(a) >= abs(s[true]) - 1e-12).mean()))
-S = pd.DataFrame(S); S.to_csv(f"{HERE}/results_signed.tsv", sep="\t", index=False, float_format="%.4g"); print(S.round(4).to_string())
+S = pd.DataFrame(S); S.to_csv(f"{RAW}/results_signed.tsv", sep="\t", index=False, float_format="%.4g"); print(S.round(4).to_string())
 
 pr = [r[r.block == "P1"].p.iloc[0], r[r.block == "P2"].p.iloc[0], S.p.iloc[0]]
 from statsmodels.stats.multitest import multipletests
@@ -94,4 +95,4 @@ for k, (a, b) in grids.items():
     for i in range(10):
         for j in range(10):
             out.append(dict(x=k, x_decile=i + 1, flux_decile=j + 1, log2_enrichment=o[i, j], null_sd=nul[:, i, j].std(), corner_p_max=(1 + (mx >= abs(o[i, j])).sum()) / 1001 if (i, j) in cor4 else np.nan))
-g = pd.DataFrame(out); g.to_csv(f"{HERE}/results_grid.tsv", sep="\t", index=False, float_format="%.4g"); print(g[g.corner_p_max.notna()].round(3).to_string())
+g = pd.DataFrame(out); g.to_csv(f"{RAW}/results_grid.tsv", sep="\t", index=False, float_format="%.4g"); print(g[g.corner_p_max.notna()].round(3).to_string())

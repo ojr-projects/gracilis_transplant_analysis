@@ -1,4 +1,4 @@
-"""MeDIP side only: per gene and element, counts, length, CpG, GC, Input, flags -> _medip_table.tsv.gz.
+"""MeDIP side only: per gene and element, counts, length, CpG, GC, Input, flags -> outputs_raw/medip_table.tsv.gz.
 
 Reads stage 10 counts, the element intervals and the genome. No expression data are read here.
 """
@@ -6,8 +6,9 @@ import os
 import numpy as np
 import pandas as pd
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+TOPIC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(TOPIC))
+RAW = os.path.join(TOPIC, "outputs_raw")
 ELEMENTS = ("promoter", "exon", "intron", "genebody")
 
 sheet = pd.read_csv(f"{REPO}/00_setup/sample_sheet.tsv", sep="\t")
@@ -64,5 +65,5 @@ t = t.merge(flags[["gene_id", "element", "length_bp", "flagged"]], on=["gene_id"
 assert (t.length == t.length_bp).all(), "element lengths differ from stage 10"
 gi = pd.read_csv(f"{REPO}/handoff/genome/gene_info.tsv", sep="\t")
 t = t.merge(gi[["gene_id", "chrom", "start", "end", "strand", "cds_len", "n_transcripts"]], on="gene_id", validate="m:1")
-t.drop(columns="length_bp").to_csv(f"{HERE}/_medip_table.tsv.gz", sep="\t", index=False)
+t.drop(columns="length_bp").to_csv(f"{RAW}/medip_table.tsv.gz", sep="\t", index=False)
 print(t.groupby("element")[["VV", "VM", "MV", "MM", "Input", "length", "nCpG"]].describe(percentiles=[.1, .5, .9]).T.to_string())
