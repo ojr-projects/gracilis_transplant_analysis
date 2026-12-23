@@ -42,7 +42,7 @@ In `plots_and_tables/`, each figure as PNG and PDF: `Figure_4`, `Supplementary_b
 
 | Panel | Numbers | Table |
 |---|---|---|
-| 4a | 571 genes significant in both single transplants, all with the same response to soil (333 higher, 238 lower in Furnas soil); r = 0.96 between origins among them; median ratio of response, Furnas over Macela origin, 1.03; 26 chaperones, 24 higher | `two_transplants_counts.tsv` |
+| 4a | 571 genes significant in both single transplants, all with the same response to soil (333 higher, 238 lower in Furnas soil); r = 0.96 between origins among them; median ratio of response, Furnas over Macela origin, 1.03; 26 chaperones, 24 higher. Drawn with shrunken fold changes (stage 11 `log2FC_shrunk`); 1,277 genes significant in one transplant only; r = 0.60 over all genes | `two_transplants_counts.tsv` |
 | 4b | HSP70 and HSP90 pass all four tests for Destination; HSP70 also in both single transplants; small HSPs pass all but over-representation. Glutathione, RIG-I-like and SOX/HMG-box sets (lower) and EGR (higher) pass three and fail the estimated correlation. P450 passes three for Origin | `set_support.tsv` |
 | 4c | Significant for Destination: HSP70 8 of 11, HSP90 4 of 5, DNAJ 12 of 60, small HSPs 8 of 30, co-chaperones 14 of 30, chaperonins 5 of 13; 47 of these 51 are higher in Furnas soil | `chaperones_destination.tsv` |
 | 4d | HSC70 AgraG018919 (+1.45), HSP90 AgraG018933 (+2.49), P4HA2-like AgraG021196 (+3.95), Rh channel AgraG013891 (+2.86), ISYNA1 AgraG012575 (+3.20), C-type lectin AgraG023131 (−2.05) | `shown_genes_by_library.tsv` |

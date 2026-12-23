@@ -16,6 +16,9 @@ d["family"] = chaperone_family(d)
 t = d[d.p_VMvVV.notna() & d.p_MVvMM.notna()]
 a = pd.DataFrame({"name": t.name, "family": t.family, "lfc_furnas_origin": -t.lfc_VMvVV, "lfc_macela_origin": t.lfc_MVvMM,
                   "sig_furnas_origin": t.padj_VMvVV < ALPHA, "sig_macela_origin": t.padj_MVvMM < ALPHA})
+# shrunken fold changes (stage 11, log2FC_shrunk) for display: noisy low-count genes are pulled towards zero
+a["shrunk_furnas_origin"] = -tsv(os.path.join(S11, "rna_VMvVV.tsv"), index_col="id").log2FC_shrunk.reindex(a.index)
+a["shrunk_macela_origin"] = tsv(os.path.join(S11, "rna_MVvMM.tsv"), index_col="id").log2FC_shrunk.reindex(a.index)
 a["sig_both"] = a.sig_furnas_origin & a.sig_macela_origin
 a["same_direction"] = np.sign(a.lfc_furnas_origin) == np.sign(a.lfc_macela_origin)
 save(a.reset_index(), "two_transplants.tsv.gz")
@@ -29,7 +32,11 @@ save(pd.DataFrame([
     ("  median ratio, Furnas-origin over Macela-origin response", round((b.lfc_furnas_origin / b.lfc_macela_origin).median(), 3)),
     ("chaperone genes tested in both", len(k)), ("chaperone genes significant in both", int(k.sig_both.sum())),
     ("  of which higher in Furnas soil", int((k.sig_both & (k.lfc_macela_origin > 0)).sum())),
-    ("Pearson r, significant in both", round(b.lfc_furnas_origin.corr(b.lfc_macela_origin), 3))],
+    ("Pearson r, significant in both", round(b.lfc_furnas_origin.corr(b.lfc_macela_origin), 3)),
+    ("significant in one transplant only", int((a.sig_furnas_origin ^ a.sig_macela_origin).sum())),
+    ("Pearson r, shrunken fold changes, all genes tested in both", round(a.shrunk_furnas_origin.corr(a.shrunk_macela_origin), 3)),
+    ("share with the same sign, all genes tested in both", round(a.same_direction.mean(), 3)),
+    ("genes not significant in both with shrunken change above 1 in both", int((~a.sig_both & (a.shrunk_furnas_origin.abs() > 1) & (a.shrunk_macela_origin.abs() > 1)).sum()))],
     columns=["quantity", "value"]), "two_transplants_counts.tsv")
 
 # c: chaperones, destination

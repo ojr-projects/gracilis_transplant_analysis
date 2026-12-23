@@ -17,28 +17,33 @@ H = 206
 
 def two_transplants(ax):
     t = raw("two_transplants.tsv.gz", index_col="gene")
-    lim = 9
-    assert t[["lfc_furnas_origin", "lfc_macela_origin"]].abs().max().max() < lim
-    x, y = t.lfc_macela_origin, t.lfc_furnas_origin
+    lim = 3.8
+    x, y = t.shrunk_macela_origin, t.shrunk_furnas_origin      # shrunken: noisy genes collapse to the centre
+    assert max(x.abs().max(), y.abs().max()) < lim
     b, up, ch = t.sig_both, x > 0, t.family.notna()
+    one = (t.sig_furnas_origin ^ t.sig_macela_origin)
     ax.axhline(0, color=s.RULE, lw=0.6, zorder=0)
     ax.axvline(0, color=s.RULE, lw=0.6, zorder=0)
     ax.plot([-lim, lim], [-lim, lim], color=s.INK2, lw=0.6, ls=(0, (4, 3)), zorder=0.5)
-    ax.scatter(x[~b], y[~b], s=1.2, color=NS, lw=0, rasterized=True, zorder=1)
+    ax.scatter(x[~b & ~one], y[~b & ~one], s=1.2, color="#E2E2E2", lw=0, rasterized=True, zorder=1)
+    ax.scatter(x[one], y[one], s=2.2, color="#ABABAB", lw=0, rasterized=True, zorder=2)
     for m, c in ((b & up, s.POS), (b & ~up, s.NEG)):
-        ax.scatter(x[m], y[m], s=5, color=c, lw=0, zorder=3)
+        ax.scatter(x[m], y[m], s=6, color=c, lw=0, zorder=3)
     k = b & ch
     ax.scatter(x[k], y[k], s=15, facecolor="none", edgecolor=s.INK, lw=0.7, zorder=4)
-    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xticks=[-8, -4, 0, 4, 8], yticks=[-8, -4, 0, 4, 8])
-    ax.set_xlabel("Macela-origin worms: log$_2$ Furnas / Macela soil\n(M→V over M→M)")
-    ax.set_ylabel("Furnas-origin worms: log$_2$ Furnas / Macela soil\n(V→V over V→M; sign of V→M over V→V reversed)", labelpad=1)
+    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xticks=[-3, -2, -1, 0, 1, 2, 3], yticks=[-3, -2, -1, 0, 1, 2, 3])
+    ax.set_xlabel("Macela-origin worms: shrunken log$_2$ Furnas / Macela soil\n(M→V over M→M)")
+    ax.set_ylabel("Furnas-origin worms: shrunken log$_2$ Furnas / Macela soil\n(V→V over V→M; sign of V→M over V→V reversed)", labelpad=1)
     n_up, n_down = int((b & up).sum()), int((b & ~up).sum())
-    ax.text(-8.6, 8.5, f"{n_up} genes higher in\nFurnas soil, both origins", color=s.POS, fontsize=7, va="top")
-    ax.text(8.6, -8.6, f"{n_down} genes lower in\nFurnas soil, both origins", color="#8A6512", fontsize=7, va="bottom", ha="right")
-    ax.plot(-8.2, 4.95, "o", mfc="none", mec=s.INK, mew=0.7, ms=3.9)
-    ax.text(-7.6, 4.95, f"chaperone genes ({int(k.sum())})", fontsize=7, va="center")
-    for g, lab, dx, dy, ha in (("AgraG002338", "HSC70", -0.5, 0, "right"), ("AgraG024944", "BAG3", 0.5, -0.1, "left")):
-        ax.text(x[g] + dx, y[g] + dy, lab, fontsize=6.5, ha=ha, va="center")
+    ax.text(-3.62, 3.62, f"{n_up} genes higher in\nFurnas soil, both origins", color=s.POS, fontsize=7, va="top")
+    ax.text(3.62, -3.62, f"{n_down} genes lower in\nFurnas soil, both origins", color="#8A6512", fontsize=7, va="bottom", ha="right")
+    for yy, kw, lab in ((2.45, dict(mfc="none", mec=s.INK, mew=0.7, ms=3.9), f"chaperone genes ({int(k.sum())})"),
+                        (2.0, dict(color="#ABABAB", ms=2.6, mew=0), f"significant in one\ntransplant only ({int(one.sum()):,})"),
+                        (1.42, dict(color="#D0D0D0", ms=2.6, mew=0), "significant in neither")):
+        ax.plot(-3.45, yy, "o", **kw)
+        ax.text(-3.2, yy, lab, fontsize=6.6, va="center", color=s.INK2, linespacing=1.1)
+    ax.text(-3.62, -0.3, "0 genes", fontsize=6.6, color=s.INK2, va="center")
+    ax.text(3.62, 0.3, "0 genes", fontsize=6.6, color=s.INK2, va="center", ha="right")
     s.panel_note(ax, f"All {int(b.sum())} genes significant in both follow the soil")
     assert t[b].same_direction.all()
 

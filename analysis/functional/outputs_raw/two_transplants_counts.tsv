@@ -9,3 +9,7 @@ chaperone genes tested in both	149
 chaperone genes significant in both	26
   of which higher in Furnas soil	24
 Pearson r, significant in both	0.962
+significant in one transplant only	1277
+Pearson r, shrunken fold changes, all genes tested in both	0.602
+share with the same sign, all genes tested in both	0.697
+genes not significant in both with shrunken change above 1 in both	1
