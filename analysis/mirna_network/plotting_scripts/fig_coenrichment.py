@@ -1,5 +1,6 @@
-"""Replacement for Supplementary Figure S13: gene sets enriched both among RNA-seq differential genes and among
-predicted targets of differential miRNAs, against the control networks. Exploratory. Needs 02_coenrichment.py."""
+"""Detailed co-enrichment figure: gene sets enriched both among RNA-seq differential genes and among
+predicted targets of differential miRNAs, against the control networks. Exploratory. Needs 02_coenrichment.py.
+panel() is also used by fig_network_signal.py."""
 import sys
 
 sys.dont_write_bytecode = True      # no __pycache__ directories
@@ -32,24 +33,25 @@ def panel(ax, definition, src, step, note, adjusted=False):
     s.panel_note(ax, note)
 
 
-fig = s.plt.figure(figsize=(s.FULL, 122 * s.MM))
-W, H = 46, 38
-X = (15, 73, 131)
-for x, src, step, let, name in zip(X, ("GO", "KEGG", "Pfam"), (5, 2, 1), "abc", ("GO (primary)", "KEGG", "Pfam")):
-    ax = s.axes_mm(fig, x, 17, W, H)
-    panel(ax, "primary", src, step, name, adjusted=True)
-    s.panel_letter(ax, let, dx_mm=-12)
-    if let == "a":
-        ax.set_ylabel("Sets enriched on both sides")
-for x, d, step, let, name in zip(X, ("target_side_bh", "rna_side_camera", "opposite_directions"), (5, 20, 10), "def",
-                                 ("GO, target side at BH < 0.05", "GO, RNA side from CAMERA", "GO, opposite directions only")):
-    ax = s.axes_mm(fig, x, 73, W, H)
-    panel(ax, d, "GO", step, name)
-    s.panel_letter(ax, let, dx_mm=-12)
-    if let == "d":
-        ax.set_ylabel("Sets enriched on both sides")
-fig.legend(handles=[s.Line2D([], [], marker=">", ls="", ms=5.5, color=REAL, mew=0, label="Predicted network"),
-                    s.Line2D([], [], marker="o", ls="", ms=3, color=CONTROL, label="Control networks (100)")],
-           loc="upper right", bbox_to_anchor=(177 / 180, 1 - 2 / 122), ncol=2, handlelength=1.4)
-s.save(fig, OUT, "supp_S13_coenrichment")
-t.reset_index().to_csv(os.path.join(OUT, "coenrichment.tsv"), sep="\t", index=False, na_rep="NA")
+if __name__ == "__main__":
+    fig = s.plt.figure(figsize=(s.FULL, 122 * s.MM))
+    W, H = 46, 38
+    X = (15, 73, 131)
+    for x, src, step, let, name in zip(X, ("GO", "KEGG", "Pfam"), (5, 2, 1), "abc", ("GO (primary)", "KEGG", "Pfam")):
+        ax = s.axes_mm(fig, x, 17, W, H)
+        panel(ax, "primary", src, step, name, adjusted=True)
+        s.panel_letter(ax, let, dx_mm=-12)
+        if let == "a":
+            ax.set_ylabel("Sets enriched on both sides")
+    for x, d, step, let, name in zip(X, ("target_side_bh", "rna_side_camera", "opposite_directions"), (5, 20, 10), "def",
+                                     ("GO, target side at BH < 0.05", "GO, RNA side from CAMERA", "GO, opposite directions only")):
+        ax = s.axes_mm(fig, x, 73, W, H)
+        panel(ax, d, "GO", step, name)
+        s.panel_letter(ax, let, dx_mm=-12)
+        if let == "d":
+            ax.set_ylabel("Sets enriched on both sides")
+    fig.legend(handles=[s.Line2D([], [], marker=">", ls="", ms=5.5, color=REAL, mew=0, label="Predicted network"),
+                        s.Line2D([], [], marker="o", ls="", ms=3, color=CONTROL, label="Control networks (100)")],
+               loc="upper right", bbox_to_anchor=(177 / 180, 1 - 2 / 122), ncol=2, handlelength=1.4)
+    s.save(fig, OUT, "supp_coenrichment")
+    t.reset_index().to_csv(os.path.join(OUT, "coenrichment.tsv"), sep="\t", index=False, na_rep="NA")

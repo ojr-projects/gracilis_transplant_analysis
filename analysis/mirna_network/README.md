@@ -19,11 +19,27 @@ for f in analysis_scripts/0*.py plotting_scripts/fig_*.py; do ~/bin/micromamba r
 | `plotting_scripts/nstyle.py` | nothing: colours of this topic (real network magenta, control networks grey) |
 | `plotting_scripts/fig_mirna_discovery.py` | `supp_mirna_discovery` |
 | `plotting_scripts/fig_target_network.py` | `supp_target_network`, `fig3c_network_degree` |
-| `plotting_scripts/fig_network_test.py` | `supp_network_test` |
-| `plotting_scripts/fig_differential_mirnas.py` | `supp_S5_origin_mirnas`, `supp_S6_destination_mirnas`, `differential_mirna_targets.tsv` |
-| `plotting_scripts/fig_coenrichment.py` | `supp_S13_coenrichment`, `coenrichment.tsv` (copy of the result table) |
+| `plotting_scripts/fig_network_signal.py` | `supp_network_signal`, the consolidated figure; imports panels from the scripts of the detailed figures below |
+| `plotting_scripts/fig_network_test.py` | `supp_network_test` (detailed) |
+| `plotting_scripts/fig_differential_mirnas.py` | `supp_origin_mirna_targets`, `supp_destination_mirna_targets` (detailed), `differential_mirna_targets.tsv` |
+| `plotting_scripts/fig_coenrichment.py` | `supp_coenrichment` (detailed), `coenrichment.tsv` (copy of the result table) |
 
 Legends: `plots_and_tables/FIGURE_LEGENDS.md`.
+
+## Figures for the manuscript
+
+`supp_mirna_discovery`, `supp_target_network` (its panel e alone is `fig3c_network_degree`, also imported by `analysis/methylome`) and `supp_network_signal`. The last one reports the null result in one figure; `supp_network_test`, `supp_origin_mirna_targets`, `supp_destination_mirna_targets` and `supp_coenrichment` are its detailed versions.
+
+| Panel of `supp_network_signal` | Shows | Result |
+|---|---|---|
+| a | pre-registered network test, five contrasts | p 0.10-0.87 |
+| b | targets of significant miRNAs against non-targets | p 0.12-0.95 |
+| c | targets changing opposite to the miRNA, pooled, real / control mean | Origin up 1.11, down 0.99 (p 0.26, 0.54); Destination up 0.99, down 0.92 (p 0.69, 1.00) |
+| d | GO co-enrichment, primary test | Holm p 1 in all four contrasts |
+| e | GO sets called without correction against target number, eight blocks overlaid | ρ 0.93-0.96 within blocks; the predicted network follows the trend |
+| f | exploratory: GO co-enrichment, opposite directions only | Destination 50 against 29.8 (p 0.0099), VM vs VV 12 against 6.0 (p 0.020) |
+
+Panel f is included, shaded and labelled exploratory, because it is the one count above its controls and a null figure that left it out would report selectively. The reasons for caution are in its legend and at the end of this file.
 
 ## Key numbers
 
@@ -33,7 +49,7 @@ Legends: `plots_and_tables/FIGURE_LEGENDS.md`.
 - **Opposite-direction targets.** Of the significant mature arms, 2 of 19 (Origin) and 2 of 92 (Destination) have more targets changing in the opposite direction than their control seeds at p < 0.05, none after BH (smallest 0.28 and 0.65). Pooled: no excess; for the 29 miRNAs higher in Macela soil the fraction is below all 100 controls (6.4% against 7.0%), the wrong way for repression.
 - **Co-enrichment.** Below.
 
-The stage 06 degree plot was drawn on the provisional annotation and is replaced here. Stage 06's class plot (`network_enrichment_by_class`) had already been regenerated on the final annotation; panel d of `supp_target_network` redraws its table.
+The degree plot in stage 06 was drawn on the provisional annotation; use the one here. Panel d of `supp_target_network` redraws stage 06's `network_enrichment_by_class` table (final annotation).
 
 ## Co-enrichment: design (written 2026-12-23, before the co-enrichment was computed)
 
@@ -45,7 +61,7 @@ The stage 06 degree plot was drawn on the provisional annotation and is replaced
 
 - **Sets:** `12_functional_enrichment/results/gene_sets.tsv.gz` with stage 12's size bounds and backgrounds (`lib12.GeneSets.restrict`).
 - **RNA side (fixed):** sets at adjusted p < 0.05 in stage 12's over-representation of the differential genes, both directions together (`rna_ora.tsv.gz`, `tested_direction = both`).
-- **Target side:** genes with an edge from any mature-arm miRNA at adjusted p < 0.05 in the contrast, up and down together. Background: genes tested in the RNA contrast, with a scanned 3'UTR and at least one annotation from the source. A set is enriched if its one-sided hypergeometric p, conditional on the number of targets in the background, is < 0.01 with at least 3 target genes (the criterion of the earlier S13). The same rule is applied to the real network and to each of the 100 control networks, each with its own number of targets.
+- **Target side:** genes with an edge from any mature-arm miRNA at adjusted p < 0.05 in the contrast, up and down together. Background: genes tested in the RNA contrast, with a scanned 3'UTR and at least one annotation from the source. A set is enriched if its one-sided hypergeometric p, conditional on the number of targets in the background, is < 0.01 with at least 3 target genes. The same rule is applied to the real network and to each of the 100 control networks, each with its own number of targets.
 - **Statistic:** number of sets enriched on both sides, among the sets tested on both.
 - **Null:** the same count in each control network. The RNA side does not change. One-sided empirical p = (1 + controls with a count >= the real one) / 101.
 - **Primary family:** GO in the four contrasts that have significant miRNAs (OvO, DvD, VMvVV, MVvMM), Holm-adjusted over the four. SvC has no significant miRNA and is not testable. KEGG, COG and Pfam are secondary, Benjamini-Hochberg over the 12.

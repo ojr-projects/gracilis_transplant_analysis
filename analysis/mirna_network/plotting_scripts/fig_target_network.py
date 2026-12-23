@@ -1,5 +1,5 @@
 """Supplementary figure: target network building, real against composition-matched control seeds; and its
-degree panel alone as Figure 3c. Needs analysis_scripts/01_stream_networks.py."""
+degree panel alone (fig3c_network_degree). Needs analysis_scripts/01_stream_networks.py."""
 from matplotlib.lines import Line2D
 
 import sys

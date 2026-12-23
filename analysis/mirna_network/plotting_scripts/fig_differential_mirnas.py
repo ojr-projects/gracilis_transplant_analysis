@@ -1,5 +1,4 @@
-"""Replacements for Supplementary Figures S5 (Origin) and S6 (Destination): the differential mature-arm miRNAs,
-their predicted targets, and how many of those targets change in the opposite direction, against control seeds.
+"""Detailed figures for Origin and Destination: the differential mature-arm miRNAs, their predicted targets, and how many of those targets change in the opposite direction, against control seeds.
 Needs analysis_scripts/01_stream_networks.py."""
 import sys
 
@@ -86,6 +85,6 @@ def draw(contrast, stem, nmax, row_mm):
     print(r.nsmallest(5, "p_empirical")[["mirna", "targets_tested", "targets_opposite", "fraction", "control_mean", "p_empirical", "p_bh"]].round(4).to_string(index=False))
 
 
-draw("OvO", "supp_S5_origin_mirnas", 40, 4.0)
-draw("DvD", "supp_S6_destination_mirnas", 20, 3.5)
+draw("OvO", "supp_origin_mirna_targets", 40, 4.0)
+draw("DvD", "supp_destination_mirna_targets", 20, 3.5)
 raw("mirna_opposite.tsv").to_csv(os.path.join(OUT, "differential_mirna_targets.tsv"), sep="\t", index=False, na_rep="NA")
