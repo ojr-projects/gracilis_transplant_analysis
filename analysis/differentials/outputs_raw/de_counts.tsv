@@ -1,0 +1,11 @@
+assay	number	contrast	name	group_A	group_B	features	with_pvalue	with_adjusted_p	up	up_2fold	down	down_2fold	total
+rna	1	SvC	Change vs Static	VM, MV	VV, MM	29263	29244	29244	2	2	1	1	3
+rna	2	OvO	Origin	VV, VM	MV, MM	29263	29244	25841	144	66	198	59	342
+rna	3	DvD	Destination	VV, MV	VM, MM	29263	29244	25841	1718	284	1604	276	3322
+rna	4	VMvVV	V→M vs V→V	VM	VV	29263	29244	24708	598	215	720	250	1318
+rna	5	MVvMM	M→V vs M→M	MV	MM	29263	29244	25841	603	233	498	164	1101
+mirna	1	SvC	Change vs Static	VM, MV	VV, MM	904	904	904	0	0	0	0	0
+mirna	2	OvO	Origin	VV, VM	MV, MM	904	904	343	11	2	9	0	20
+mirna	3	DvD	Destination	VV, MV	VM, MM	904	904	693	73	26	65	36	138
+mirna	4	VMvVV	V→M vs V→V	VM	VV	904	904	606	32	24	33	17	65
+mirna	5	MVvMM	M→V vs M→M	MV	MM	904	904	466	25	15	27	17	52

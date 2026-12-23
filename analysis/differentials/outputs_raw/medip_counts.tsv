@@ -1,0 +1,13 @@
+element	number	contrast	pair1	pair2	tested	consistent	consistent_up	consistent_down	discordant	pair_spearman
+genebody	1	SvC	VM / VV	MV / MM	18304	48	17	31	40	-0.0187
+genebody	2	OvO	VV / MV	VM / MM	18304	42	21	21	46	0.0218
+genebody	3	DvD	VV / VM	MV / MM	18304	40	16	24	48	0.0187
+exon	1	SvC	VM / VV	MV / MM	12884	19	7	12	19	-0.0141
+exon	2	OvO	VV / MV	VM / MM	12884	19	10	9	16	0.0213
+exon	3	DvD	VV / VM	MV / MM	12884	19	8	11	19	0.0141
+intron	1	SvC	VM / VV	MV / MM	15942	44	18	26	34	-0.0132
+intron	2	OvO	VV / MV	VM / MM	15942	39	18	21	42	0.026
+intron	3	DvD	VV / VM	MV / MM	15942	34	18	16	44	0.0132
+promoter	1	SvC	VM / VV	MV / MM	603	3	3	0	9	-0.0546
+promoter	2	OvO	VV / MV	VM / MM	603	3	2	1	2	0.0431
+promoter	3	DvD	VV / VM	MV / MM	603	9	3	6	3	0.0546
