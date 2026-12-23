@@ -1,0 +1,19 @@
+variable	k	bic	selected	component	weight	mean	sd	boundary	rule
+cpg_oe	1	-9745.44	False	1	1	0.692446	0.199861	0.676461	minimum between modes
+cpg_oe	2	-11294.6	False	1	0.221713	0.489101	0.0741457	0.676461	minimum between modes
+cpg_oe	2	-11294.6	False	2	0.778287	0.750373	0.186045	0.676461	minimum between modes
+cpg_oe	3	-12960.8	True	1	0.454378	0.523934	0.0971727	0.676461	minimum between modes
+cpg_oe	3	-12960.8	True	2	0.510528	0.828988	0.111879	0.676461	minimum between modes
+cpg_oe	3	-12960.8	True	3	0.0350944	0.887896	0.395352	0.676461	minimum between modes
+level	1	88060.9	False	1	1	-0.31847	1.29331	-0.471844	minimum between modes
+level	2	84016.8	False	1	0.520604	-1.33764	0.849004	-0.471844	minimum between modes
+level	2	84016.8	False	2	0.479396	0.788303	0.594285	-0.471844	minimum between modes
+level	3	83927.6	True	1	0.476462	-1.4412	0.796703	-0.471844	minimum between modes
+level	3	83927.6	True	2	0.443575	0.611063	0.655637	-0.471844	minimum between modes
+level	3	83927.6	True	3	0.0799633	1.215	0.307344	-0.471844	minimum between modes
+density	1	32587.8	False	1	1	0.355309	0.449907	0.167956	minimum between modes
+density	2	29107.2	False	1	0.442049	-0.056255	0.293872	0.167956	minimum between modes
+density	2	29107.2	False	2	0.557951	0.681379	0.231893	0.167956	minimum between modes
+density	3	29056.6	True	1	0.372994	-0.115757	0.267918	0.167956	minimum between modes
+density	3	29056.6	True	2	0.497259	0.590808	0.269101	0.167956	minimum between modes
+density	3	29056.6	True	3	0.129747	0.80696	0.146393	0.167956	minimum between modes
