@@ -1,0 +1,6 @@
+contrast	genes_tested	dtu_genes	dtu_genes_empirical_null	mocks	mock_median	mock_max	mocks_with_a_call	p_empirical	frac_p05_true	frac_p05_mock_median	supported_stage13
+SvC	7964	0	0	50	0	1	1	1	0.0345746	0.0320592	0
+OvO	7964	0	0	50	0	1	2	1	0.0653514	0.0337855	0
+DvD	7964	51	1	50	0	1	1	0.0196078	0.100764	0.0322072	1
+VMvVV	7964	1	0	9	0	1	1	0.2	0.0649568	0.0323058	0
+MVvMM	7964	3	1	9	0	0	0	0.1	0.0644636	0.0312207	1
