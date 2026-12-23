@@ -1,8 +1,34 @@
 # Code Audit: 13_isoform_usage
 
-**Status: audit findings addressed (2026-12-23), awaiting confirmation**
+**Status: ALL CLEAR** (Confirmation - 2026-12-23 - round 1)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Confirmation - 2026-12-23 - round 1
+
+VERDICT: ALL CLEAR
+
+### Judgement of earlier findings
+
+| # | Earlier finding (short) | Judgement | Reason |
+|---|---|---|---|
+| 1 | major: `README.md:60` reports `6` DTU transcripts for `MVvMM` instead of `5` | confirmed fixed | `13_isoform_usage/README.md:60` now reports `5`, matching `results/summary.tsv` and `results/dtu_transcripts.tsv.gz`. Independently verified every other number in `README.md` and the `docs/WORK_PLAN.md:239-241` run note against `results/` (`filter_summary.tsv`, `summary.tsv`, `calibration_summary.tsv`, `calibration_runs.tsv`, `mock_labels.tsv`, `splicing_hypothesis.tsv`, `enrichment_scan_exploratory.tsv.gz`, `overlap_with_expression.tsv`, `dtu_genes.tsv.gz` including all 8 large-effect DvD examples and 551 rescued genes, and `inputs.tsv` package versions): all match. |
+| 2 | minor: `<= ALPHA` in `two_stage()` vs `< ALPHA` in `dtu.R` | confirmed fixed | `13_isoform_usage/lib13.R:8-9, 68, 72, 74` defines `ALPHA_STAGER <- ALPHA * (1 - .Machine$double.neg.eps)` (verified exact IEEE-754 previous double below `0.05`, diff `6.94e-18`), screens with `gq < ALPHA`, passes `alpha = ALPHA_STAGER` to `stageWiseAdjustment()`, and asserts `setequal(..., names(gq)[which(gq < ALPHA)])`. Inspected `stageR:::.stageWiseTest`: `alpha` is used solely in `padjScreen <= alpha` (screening and `sum(padjScreen <= alpha)` scaling), never multiplicatively on `pAdjConfirmation`, so `<= ALPHA_STAGER` is bit-for-bit equivalent to `< ALPHA`. Verified live in R at `0.05` (excluded, `tx_padj = NA`, other gene scaled by `2/1`) and `ALPHA_STAGER` (included, scaled by `2/2`); covered by `test_lib13.R:45-50` (`boundary_gene`, `boundary_transcripts`, `boundary_only_gene`). |
+| 3 | minor: backgrounds not restricted to genes with a test result; `dtu_genes_not_de` counted untested stage 11 genes | confirmed fixed | `13_isoform_usage/enrich.py:55-58, 102-135` adds `tested_for(t)` returning `(hits, t[c].notna())` per list (`padj`, `padj_empirical_null`, `qvalue_dexseq`), intersects `bg = bg & dtu_tested` in `splicing_hypothesis`, intersects `both = tested & dtu_tested` in `overlap_with_expression`, and restricts `not_de[c]` to `lists["primary"][0] & tested & ~de`. Covered by `tests/test_stage13.py:114-149` (`Backgrounds.test_untested_genes_are_left_out`). |
+| 4 | minor: `top_transcript` of two-isoform genes decided by rounding error | confirmed fixed | `13_isoform_usage/lib13.R:81-87` (`top_transcript`) selects minimum `p` within relative `tol = 1e-9`, then maximum `|d|` within `1 - tol`, then first `transcript_id` via locale-independent `order(..., method = "radix")[1]`, handling all-`NA` vectors cleanly; wired in `dtu.R:55`. On `dtu_transcripts.tsv.gz`, the minimum positive relative `p` difference in `>= 3`-isoform genes is `1.46e-5` (well above `1e-9`). `README.md:94, 114` and `docs/WORK_PLAN.md:241` updated; covered by `test_lib13.R:53-57` and `EndToEnd.test_planted_genes_and_orientation`. |
+| 5 | minor: calibration limits and mock counts missing from README; 3 files missing from `docs/INTERFACES.md` | confirmed fixed | `README.md:61, 69` adds the `Mock labellings (DEXSeq)` row (`50 (8)` / `9 (8)`) and the `Limits of the calibration` bullet (re-verified from `mock_labels.tsv` and `calibration_runs.tsv`: `26/50` DvD mocks imbalanced with median `frac_p05` `0.0355` vs `0.0310`; `24/50` SvC with `0.0354` vs `0.0313`; `9/9` in VMvVV and MVvMM). `docs/INTERFACES.md:56` adds `filter_summary.tsv`, `gene_covariates.tsv`, and `orientation_check.tsv`. |
+| 6 | minor: swap not restored on interruption; 1% missing transcripts tolerated; sample sheet sha256 unchecked | confirmed fixed | `13_isoform_usage/run.sh:31-41, 60-62` restores `$TMP.old` in the `EXIT` trap if `$RES` is missing and recovers any `$RES.tmp.*.old` left by `kill -9` at startup. `check_inputs.py:60, 71, 81` checks `sample_sheet` sha256 against stage 12's `inputs.tsv`, rejects duplicated IDs in `isoform_fractions.tsv`, and requires exact `set(q.index) == set(frac.index)`. Covered by `Inputs` and `Swap` tests in `tests/test_stage13.py`. |
+| 7 | minor: missing end-to-end, silent-library, VM-only satuRn, and killed-worker tests | confirmed fixed (3); decline accepted (killed-worker) | Added `EndToEnd` (`dtu.R` + `enrich.py` on 150 synthetic genes with planted DTU, silent-library gene `G149`, and stage-11 untested genes), `filter_silent_library` / `silent_library_left_out_of_the_mean` (`test_lib13.R:19-24`), and `saturn_within_origin` (`test_lib13.R:91-94`). Declining a synthetic killed-worker test is acceptable: avoiding a production fault hook in `dtu.R` is reasonable, the `mclapply` return-type guard (`dtu.R:95-96`) is straightforward, and it already stopped a real OOM run (`README.md:124`). |
+| 8 | minor: design and results first committed together (`6520243`) | not applicable accepted | Acknowledged transparently. `git diff 2e79bd7 bcfc949 -- docs/WORK_PLAN.md` confirms the pre-registered design text (`docs/WORK_PLAN.md:208-237`) is untouched; only line 241 in the post-run note was edited (choice 2 tie-break and audit status link). |
+
+### New findings
+
+None.
+
+### Independent verification of tests and "Effect on results"
+
+- **Tests & syntax:** `bash -n 13_isoform_usage/run.sh` passes; `~/bin/micromamba run -n analysis python3 -B -m unittest discover -s 13_isoform_usage/tests -v` passes **17/17** in 45.6 s (direct `Rscript 13_isoform_usage/tests/test_lib13.R` passes all **31** `ok` checks).
+- **Effect on results (`git diff 2e79bd7 bcfc949 -- 13_isoform_usage/results`):** verified exact. Only `dtu_genes.tsv.gz` changed among all 15 result files (the other 14 are byte-identical). Across all 39,820 rows, only `top_transcript` and `top_delta_usage` differ: `top_transcript` changed in 12,522 rows, all two-isoform genes (`n_tested == 2`, out of 25,975 rows; 0 genes with `>= 3` isoforms changed); `top_delta_usage` flipped sign with identical magnitude in 12,483 rows and stayed `0.0` in the other 39; among DTU calls, 17 of 51 DvD genes (including `TRA2B` `.t1 -0.52` and `LUC7L` `.t1 -0.25`) plus `AgraG002949` in VMvVV and MVvMM changed label/sign only. No call, p-value, or `|top_delta_usage|` changed.
 
 ## Response to audit — 2026-12-23
 

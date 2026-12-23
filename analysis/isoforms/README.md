@@ -2,7 +2,7 @@
 
 Supplementary figure and gene table for differential transcript usage (DTU). All tests are stage 13's ([13_isoform_usage](../../13_isoform_usage/README.md)); nothing is re-tested here. Not an audited pipeline stage.
 
-**Stage 13 has had its first-audit findings fixed and is awaiting audit confirmation; its results, and so this figure, are final only once its status is ALL CLEAR.**
+**Stage 13 is ALL CLEAR (audit confirmation round 1, 2026-12-23), so its results, and this figure, are final.**
 
 ## Run
 
