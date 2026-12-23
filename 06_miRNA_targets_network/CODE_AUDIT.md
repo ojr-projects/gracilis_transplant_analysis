@@ -1,8 +1,12 @@
 # Code Audit: 06_miRNA_targets_network
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-22 - round 5)
+**Status: ALL CLEAR** (Confirmation - 2026-12-22 - round 5); README corrected 2026-12-23, documentation only (entry below)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-23 (documentation only)
+
+The README gave the final primary network's median miRNA degree as 422; `results/network_summary_primary.tsv` says 457 (the 422 predates the rescued genes). The README now says 457. No code, parameter or result file was changed, so the ALL CLEAR verdict below is not affected and no re-confirmation is requested.
 
 ## Confirmation - 2026-12-22 - round 5
 

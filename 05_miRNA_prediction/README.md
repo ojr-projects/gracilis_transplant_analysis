@@ -2,7 +2,7 @@
 
 miRDeep2 prediction and curation of the miRNA set. Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md).
 
-**Status: scripts written and unit-tested on synthetic data, not yet run.**
+**Status: run on the real data (2026-12-21, unsplit run curated); outputs are in `results/`. Audit status is in `CODE_AUDIT.md`.**
 
 ## Run
 

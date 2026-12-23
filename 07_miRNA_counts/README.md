@@ -2,7 +2,7 @@
 
 Per-library abundance of the curated miRNAs. Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md).
 
-**Status: script written and unit-tested on synthetic data, not yet run.**
+**Status: run on the real data (final annotation, 2026-12-22); outputs are in `results/`. Audit status is in `CODE_AUDIT.md`.**
 
 ## Run
 

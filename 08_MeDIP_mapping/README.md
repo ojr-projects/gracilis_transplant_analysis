@@ -2,7 +2,7 @@
 
 bowtie2 mapping of the 4 MeDIP libraries and the input control.
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). Status: scripts written, not yet run.
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). Status: run on the box (2026-12-21); outputs are in `results/`. Audit status is in `CODE_AUDIT.md`.
 
 ## run.sh
 `bash 08_MeDIP_mapping/run.sh` after `00_setup/trim.sh MeDIP`. Env `map`. `THREADS` (default 40), `JOBS` (5), `BW_BINSIZE` (1), `FRAGLEN` (force extension).

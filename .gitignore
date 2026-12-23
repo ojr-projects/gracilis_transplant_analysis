@@ -239,3 +239,6 @@ source_data/
 /handoff/
 /handoff.tmp/
 /gracilis_transfer_archive_*
+
+# Claims ledger quotes the unpublished manuscript; kept local (Oliver, 2026-12-23)
+/analysis/claims_ledger/

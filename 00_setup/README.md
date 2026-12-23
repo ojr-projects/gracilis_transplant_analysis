@@ -2,7 +2,7 @@
 
 Box bootstrap, tool environments, genome and read download, trimming. Holds `sample_sheet.tsv`, the single source of library labels.
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). Status: scripts written, not yet run.
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). Status: run on the box (2026-12-21); outputs are in `results/`. Audit status is in `CODE_AUDIT.md`.
 
 ## Scripts (run from the repo clone on the box, in tmux)
 

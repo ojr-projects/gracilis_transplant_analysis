@@ -2,7 +2,7 @@
 
 STAR two-pass mapping of the 12 RNA-seq libraries to the genome.
 
-Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). Status: scripts written, not yet run.
+Plan: [docs/WORK_PLAN.md](../docs/WORK_PLAN.md). Status: run on the box (2026-12-21); outputs are in `results/`. Audit status is in `CODE_AUDIT.md`.
 
 ## Run
 `bash 01_RNAseq_mapping/run.sh` after `00_setup/trim.sh RNA`. Env `map`. `THREADS` (default 64, leaving room for the miRNA/MeDIP tracks), `JOBS` (4 libraries at once, 16 threads each).

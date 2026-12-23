@@ -1,8 +1,12 @@
 # Code Audit: 07_miRNA_counts
 
-**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1)
+**Status: ALL CLEAR** (Confirmation - 2026-12-21 - round 1); README corrected 2026-12-23, documentation only (entry below)
 
 _Entries are newest first. The first audit is at the bottom._
+
+## Change after response — 2026-12-23 (documentation only)
+
+The README's status line said the stage had not yet been run; it now says the stage was run and where the outputs are. No code, parameter or result file was changed, so the ALL CLEAR verdict below is not affected and no re-confirmation is requested.
 
 ## Confirmation - 2026-12-21 - round 1
 
