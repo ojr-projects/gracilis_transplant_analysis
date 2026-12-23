@@ -154,6 +154,10 @@ text: How to read this document	cor	fixed inter-gene correlation of CAMERA	0.01	
 22	rhi_2	protein identity, AgraG028749 to AgraG007575	0.96639	96.6%	analysis/functional/outputs_raw/rh_protein_alignment.tsv
 22	rhc_ratio	mean counts, Furnas over Macela origin, sum	0.9347138009488624	0.93	analysis/functional/outputs_raw/rh_near_identical_origin.tsv
 22	rhc_p	t-test on log2 summed counts of the three models	0.513945	0.51	analysis/functional/outputs_raw/rh_near_identical_origin.tsv
+22	rhd_a	DNA read depth relative to flank, copy on scaffold 245 (AgraG007575)	0.990201	0.99	analysis/functional/outputs_raw/rh_depth_summary.tsv
+22	rhd_b	DNA read depth relative to flank, copy on scaffold 752, main block	0.627078	0.63	analysis/functional/outputs_raw/rh_depth_summary.tsv
+22	rhd_sum	sum of the two relative depths	1.617279	1.6	analysis/functional/outputs_raw/rh_depth_summary.tsv
+22	rhd_cov	coverage of the DNA reads used: 13 million reads of 150 bases over the ungapped genome length	3.3656822168727665	3.4	analysis/functional/README.md
 23	near_obs	Origin genes with another Origin gene within 50 kb	0.12865	12.9%	analysis/messages/plots_and_tables/gene_checks.tsv
 23	near	distance for neighbouring genes, kb	50.0	50	analysis/messages/analysis_scripts/07_gene_highlights.py
 23	near_exp	same, random gene sets, mean	0.053538	5.4%	analysis/messages/plots_and_tables/gene_checks.tsv

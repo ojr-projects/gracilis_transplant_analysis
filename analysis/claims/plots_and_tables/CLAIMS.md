@@ -218,10 +218,10 @@ The last two are the single-transplant contrasts. They share no libraries, so ag
 
 **22. We have no evidence that expression of Rh-family genes differs by origin, although three gene models are individually significant.**
 
-- **Evidence:** AgraG007575 has 2.01 times the counts in Furnas-origin worms; AgraG013604 and AgraG028749 have 0.28 and 0.32 times. The last two are partial models, 99.4% and 96.6% identical in protein sequence to parts of the first. The summed counts of the three do not differ (ratio 0.93, p 0.51).
+- **Evidence:** AgraG007575 has 2.01 times the counts in Furnas-origin worms; AgraG013604 and AgraG028749 have 0.28 and 0.32 times. The last two are partial models, 99.4% and 96.6% identical in protein sequence to parts of the first: they are one second copy of the gene, split into two models by gaps in the assembly. The summed counts of the three do not differ (ratio 0.93, p 0.51). The two copies are separate places in the genome and not one locus assembled twice: in DNA reads of the sequenced Furnas worm the first copy is at 0.99 of the depth of its flank and the second at 0.63, 1.6 together, where two versions of one locus would add up to a single flank's depth.
 - **Strength:** negative result
-- **Caveat:** The models may be two versions of one locus, or a recent duplication, with reads from the two populations matching different copies.
-- **Source:** `analysis/functional/outputs_raw/rh_near_identical_origin.tsv`, `analysis/functional/outputs_raw/rh_protein_alignment.tsv`
+- **Caveat:** The reduced depth of the second copy in a Furnas worm, and its lower expression in Furnas-origin worms, suggest that the second copy is carried at lower copy number in the Furnas population. This is not shown: the depth comes from one worm at about 3.4-fold coverage, and no DNA of Macela worms is available. A difference in copy number would be a genetic difference between the populations, not a difference in regulation.
+- **Source:** `analysis/functional/outputs_raw/rh_near_identical_origin.tsv`, `analysis/functional/outputs_raw/rh_protein_alignment.tsv`, `analysis/functional/outputs_raw/rh_depth_summary.tsv`, `analysis/functional/README.md`
 - **Figure:** `analysis/functional/plots_and_tables/Supplementary_Rh_genes.png`
 
 **23. Genes that differ by origin tend to lie near each other in the genome, as inherited differences between the populations would produce.**

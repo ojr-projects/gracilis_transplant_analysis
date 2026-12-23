@@ -261,6 +261,11 @@ def fixed():
     z = t(FUN + "rh_protein_alignment.tsv").set_index("gene").identity
     for key, g_ in [("1", "AgraG013604"), ("2", "AgraG028749")]:
         add(f"rhi_{key}", z[g_] / 100, pc(1), FUN + "rh_protein_alignment.tsv", f"protein identity, {g_} to AgraG007575")
+    dp = t(FUN + "rh_depth_summary.tsv"); dp = dp[dp["sample"] == "wgs"].set_index("region").relative_to_flank
+    add("rhd_a", dp["copy_245"], f(2), FUN + "rh_depth_summary.tsv", "DNA read depth relative to flank, copy on scaffold 245 (AgraG007575)")
+    add("rhd_b", dp["copy_752_main"], f(2), FUN + "rh_depth_summary.tsv", "DNA read depth relative to flank, copy on scaffold 752, main block")
+    add("rhd_sum", dp["copy_245"] + dp["copy_752_main"], f(1), FUN + "rh_depth_summary.tsv", "sum of the two relative depths")
+    add("rhd_cov", 13e6 * 150 / 579377337, f(1), "analysis/functional/README.md", "coverage of the DNA reads used: 13 million reads of 150 bases over the ungapped genome length")
     # one-off search recorded only in a text document, not in a table
     doc = "analysis/functional/plots_and_tables/OPEN_LEADS.md"
     m = re.search(r"for (\d+) of the (\d+) Origin genes \(([\d.]+)%\), against (\d+) of (\d+) randomly drawn genes without an Origin effect \(([\d.]+)%\)", open(os.path.join(REPO, doc)).read())

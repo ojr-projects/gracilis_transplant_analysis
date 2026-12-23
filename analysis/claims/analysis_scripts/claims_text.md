@@ -177,8 +177,8 @@ caveat: The RIG-I-like gene also responds to destination ({g AgraG030209 DvD lfc
 
 === rh_origin | Negative result
 claim: We have no evidence that expression of Rh-family genes differs by origin, although three gene models are individually significant.
-evidence: AgraG007575 has {rhc_a} times the counts in Furnas-origin worms; AgraG013604 and AgraG028749 have {rhc_b} and {rhc_c} times. The last two are partial models, {rhi_1} and {rhi_2} identical in protein sequence to parts of the first. The summed counts of the three do not differ (ratio {rhc_ratio}, p {rhc_p}).
-caveat: The models may be two versions of one locus, or a recent duplication, with reads from the two populations matching different copies.
+evidence: AgraG007575 has {rhc_a} times the counts in Furnas-origin worms; AgraG013604 and AgraG028749 have {rhc_b} and {rhc_c} times. The last two are partial models, {rhi_1} and {rhi_2} identical in protein sequence to parts of the first: they are one second copy of the gene, split into two models by gaps in the assembly. The summed counts of the three do not differ (ratio {rhc_ratio}, p {rhc_p}). The two copies are separate places in the genome and not one locus assembled twice: in DNA reads of the sequenced Furnas worm the first copy is at {rhd_a} of the depth of its flank and the second at {rhd_b}, {rhd_sum} together, where two versions of one locus would add up to a single flank's depth.
+caveat: The reduced depth of the second copy in a Furnas worm, and its lower expression in Furnas-origin worms, suggest that the second copy is carried at lower copy number in the Furnas population. This is not shown: the depth comes from one worm at about {rhd_cov}-fold coverage, and no DNA of Macela worms is available. A difference in copy number would be a genetic difference between the populations, not a difference in regulation.
 figure: analysis/functional/plots_and_tables/Supplementary_Rh_genes.png
 
 === origin_cluster | Weak

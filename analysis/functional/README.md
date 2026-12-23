@@ -20,6 +20,7 @@ for f in analysis_scripts/0*.py plotting_scripts/fig*.py; do ~/bin/micromamba ru
 | `analysis_scripts/02_set_support.py` | which tests support each set of Figure 4b, overlaps between the sets, the polyamine/SAM genes tested as one set |
 | `analysis_scripts/03_set_scores.py` | set scores per library, variance shares, numbers for `OPEN_LEADS.md` |
 | `analysis_scripts/04_rh_loci.py` | Rh gene models: counts, protein and scaffold alignments, assembly gaps, summed counts |
+| `analysis_scripts/05_rh_depth_map.sh`, `05_rh_depth.py` | DNA read depth over the two Rh copies. The shell script is run once by hand: it downloads public reads (first 13 M of SRR36865213 read 1; MeDIP input SRR8450109) and maps them to the whole genome with bowtie2 (`--very-fast`; bowtie2 and samtools from bioconda, env `depth`). The Python script reads the BAMs (`RH_DEPTH_DIR`) and writes `rh_depth_summary.tsv` and `rh_depth_windows.tsv`, which are committed, so the figure does not need the BAMs |
 | `plotting_scripts/panels.py` | shared panel elements (markers, one-gene panels) |
 | `plotting_scripts/figure4.py`, `figS_body_surface.py`, `figS_rh_genes.py`, `figS_polyamine_sam.py`, `fig_overview_sets.py` | the figures |
 
@@ -58,5 +59,5 @@ In `plots_and_tables/`, each figure as PNG and PDF: `Figure_4`, `Supplementary_b
 - **CAMERA rests on a fixed inter-gene correlation of 0.01.** With the correlation estimated per set and 8 residual degrees of freedom, one primary call in the whole analysis survives (HSP70, V→M vs V→V). The version in Figure 4b uses G − 2 degrees of freedom and was added after the results were seen.
 - **Selection.** The sets and genes shown were chosen after seeing the results. Figure 4c draws significant genes only and gives the number tested.
 - **Chaperone families** use Pfam domains, plus names for co-chaperones and chaperonins (`common.py`). Thirteen HSPA12-type genes lack the HSP70 domain and are not counted as HSP70.
-- **Rh genes and origin.** The three models that differ between origins are near-identical copies on two scaffolds, and their sum does not differ. The figure therefore does not claim an origin effect on Rh expression. See `plots_and_tables/OPEN_LEADS.md`.
+- **Rh genes and origin.** The three models that differ between origins are two copies of one gene on two scaffolds (the second split into two models by assembly gaps), and their sum does not differ. DNA read depth in the sequenced Furnas worm (0.99 and 0.63 of flank depth) shows two places in the genome, the second at reduced dosage; a copy-number difference between populations is suggested, not shown. The figure does not claim an origin effect on Rh regulation. See `plots_and_tables/OPEN_LEADS.md`.
 - **Tests made here:** CAMERA on the 28 polyamine/SAM genes (stage 12's function, p not adjusted), and a t-test between origins on the summed Rh counts. Both are descriptive.

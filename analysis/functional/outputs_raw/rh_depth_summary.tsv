@@ -1,0 +1,13 @@
+sample	region	description	chrom	start	end	reads	bp	reads_per_kb	relative_to_flank	sample_description	q25	q75
+wgs	copy_245	copy on …0245.1 (AgraG007575)	JBTVQG010000245.1	2846	17637	249	14792	16.8334	0.990201	Genome-sequencing reads, Furnas isolate (SRR36865213, read 1, first 13 M)	NA	NA
+wgs	copy_752_main	copy on …0752.1, main block (AgraG013604)	JBTVQG010000752.1	1	10645	99	10525	9.40618	0.627078	Genome-sequencing reads, Furnas isolate (SRR36865213, read 1, first 13 M)	NA	NA
+wgs	copy_752_first_exons	copy on …0752.1, first-exons block (AgraG028749)	JBTVQG010000752.1	35654	37554	12	1901	6.31247	0.420831	Genome-sequencing reads, Furnas isolate (SRR36865213, read 1, first 13 M)	NA	NA
+wgs	between_752	…0752.1 between the two blocks	JBTVQG010000752.1	16046	35653	384	18742	20.4887	1.36592	Genome-sequencing reads, Furnas isolate (SRR36865213, read 1, first 13 M)	NA	NA
+wgs	flank_245	flank of …0245.1	JBTVQG010000245.1	25000	255000	3762	230001	17	1	Genome-sequencing reads, Furnas isolate (SRR36865213, read 1, first 13 M)	13.75	19.5
+wgs	flank_752	flank of …0752.1	JBTVQG010000752.1	45000	113000	979	68001	15	1	Genome-sequencing reads, Furnas isolate (SRR36865213, read 1, first 13 M)	11.125	17.5
+input	copy_245	copy on …0245.1 (AgraG007575)	JBTVQG010000245.1	2846	17637	119	14792	8.04489	1.00561	MeDIP input, four groups mixed (SRR8450109)	NA	NA
+input	copy_752_main	copy on …0752.1, main block (AgraG013604)	JBTVQG010000752.1	1	10645	151	10525	14.3468	1.00679	MeDIP input, four groups mixed (SRR8450109)	NA	NA
+input	copy_752_first_exons	copy on …0752.1, first-exons block (AgraG028749)	JBTVQG010000752.1	35654	37554	9	1901	4.73435	0.332235	MeDIP input, four groups mixed (SRR8450109)	NA	NA
+input	between_752	…0752.1 between the two blocks	JBTVQG010000752.1	16046	35653	397	18742	21.1824	1.48648	MeDIP input, four groups mixed (SRR8450109)	NA	NA
+input	flank_245	flank of …0245.1	JBTVQG010000245.1	25000	255000	2998	230001	8	1	MeDIP input, four groups mixed (SRR8450109)	6	13
+input	flank_752	flank of …0752.1	JBTVQG010000752.1	45000	113000	1236	68001	14.25	1	MeDIP input, four groups mixed (SRR8450109)	7.125	24.875
