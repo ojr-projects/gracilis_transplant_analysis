@@ -1,0 +1,5 @@
+set_id	set_name	set_size	direction	camera_padj	gsea_padj	ora_up_padj	estcor_G2_padj	ora_up_overlap	ora_down_overlap
+GO:0007127	meiosis I	159	up	0.00024301	1.5812e-10	1	0.73258	1	1
+GO:0035082	axoneme assembly	142	up	2.0923e-08	8.2633e-19	1	0.73258	3	1
+GO:0042073	intraciliary transport	73	up	5.9445e-08	7.4516e-12	1	0.73258	1	0
+map03050	Proteasome	62	up	2.38e-05	1.4679e-07	1	0.77874	0	0

@@ -190,7 +190,7 @@ CAMERA reports 56 sets, led by ribosomal protein and protein-targeting sets, but
 
 - The two transplants share no libraries, so their agreement is not built in.
 - "Significant only in one" mostly reflects limited power. It should not be described as a population-specific response.
-- For the 571 genes, the response is about equal in size in both origins (median ratio 1.10).
+- For the 571 genes, the response is about equal in size in both origins (median ratio of Furnas-origin to Macela-origin fold change 1.03; regression slope 1.11). *Corrected 2026-12-23: 1.10 was the slope, not the median ratio.*
 - Most differences are small. Among reasonably expressed genes the median change is 0.17 log2 units for Destination and 0.13 for Origin.
 
 *Tables: `response_classes.tsv`, `destination_tracking_genes.tsv`, `origin_only_genes.tsv`. Plot: `exploratory_two_transplants.png`.*
@@ -218,6 +218,7 @@ Rh-family genes, log2 fold change (bold = significant):
 
 - Of four more Rh-family models, two show no significant change and two have too few reads to test.
 - AgraG013604 and AgraG028749 lie on the same short scaffold and may be pieces of one gene. The Origin result could therefore rest on two loci, not three.
+- **Update 2026-12-23 (from `analysis/functional`): the Origin differences in these three models are probably not expression differences.** AgraG013604 and AgraG028749 are near-identical partial copies of AgraG007575 (99.4% and 96.6% amino-acid identity) on a second scaffold that aligns to the first at 92% DNA identity. The Furnas/Macela-origin ratios are 2.01, 0.28 and 0.32, and 0.93 for the three counts added together. The likely reading, not verified, is two haplotypes or a recent duplication, with each population's reads matching one copy better. No origin effect on Rh expression is shown; the Destination effect of AgraG013891 is unaffected. The same issue may touch other Origin genes: see `analysis/functional/plots_and_tables/OPEN_LEADS.md`.
 
 *Tables: `repair_claims_summary.tsv`, `repair_chaperones_genes_new_data.tsv`, `repair_polyamine_SAM_genes_new_data.tsv`, `polyamine_SAM_by_KO.tsv`, `rh_genes.tsv`, `rh_genes_by_library.tsv`.*
 

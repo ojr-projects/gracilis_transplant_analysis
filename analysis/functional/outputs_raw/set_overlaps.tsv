@@ -1,0 +1,46 @@
+set_a	set_b	genes_a	genes_b	shared
+HSP70 family	HSP90 family	11	5	0
+HSP70 family	Small HSPs	11	30	0
+HSP70 family	EGR transcription factors	11	11	0
+HSP70 family	Cytosolic ribosome	11	130	0
+HSP70 family	Glutathione metabolism	11	56	0
+HSP70 family	RIG-I-like receptor pathway	11	84	0
+HSP70 family	SOX / HMG-box regulators	11	15	0
+HSP70 family	Cytochrome P450	11	144	0
+HSP70 family	Axoneme assembly	11	142	0
+HSP90 family	Small HSPs	5	30	0
+HSP90 family	EGR transcription factors	5	11	0
+HSP90 family	Cytosolic ribosome	5	130	0
+HSP90 family	Glutathione metabolism	5	56	0
+HSP90 family	RIG-I-like receptor pathway	5	84	0
+HSP90 family	SOX / HMG-box regulators	5	15	0
+HSP90 family	Cytochrome P450	5	144	0
+HSP90 family	Axoneme assembly	5	142	0
+Small HSPs	EGR transcription factors	30	11	0
+Small HSPs	Cytosolic ribosome	30	130	0
+Small HSPs	Glutathione metabolism	30	56	0
+Small HSPs	RIG-I-like receptor pathway	30	84	0
+Small HSPs	SOX / HMG-box regulators	30	15	0
+Small HSPs	Cytochrome P450	30	144	0
+Small HSPs	Axoneme assembly	30	142	0
+EGR transcription factors	Cytosolic ribosome	11	130	0
+EGR transcription factors	Glutathione metabolism	11	56	0
+EGR transcription factors	RIG-I-like receptor pathway	11	84	0
+EGR transcription factors	SOX / HMG-box regulators	11	15	0
+EGR transcription factors	Cytochrome P450	11	144	0
+EGR transcription factors	Axoneme assembly	11	142	0
+Cytosolic ribosome	Glutathione metabolism	130	56	0
+Cytosolic ribosome	RIG-I-like receptor pathway	130	84	0
+Cytosolic ribosome	SOX / HMG-box regulators	130	15	0
+Cytosolic ribosome	Cytochrome P450	130	144	0
+Cytosolic ribosome	Axoneme assembly	130	142	7
+Glutathione metabolism	RIG-I-like receptor pathway	56	84	0
+Glutathione metabolism	SOX / HMG-box regulators	56	15	0
+Glutathione metabolism	Cytochrome P450	56	144	0
+Glutathione metabolism	Axoneme assembly	56	142	0
+RIG-I-like receptor pathway	SOX / HMG-box regulators	84	15	0
+RIG-I-like receptor pathway	Cytochrome P450	84	144	0
+RIG-I-like receptor pathway	Axoneme assembly	84	142	0
+SOX / HMG-box regulators	Cytochrome P450	15	144	0
+SOX / HMG-box regulators	Axoneme assembly	15	142	0
+Cytochrome P450	Axoneme assembly	144	142	0

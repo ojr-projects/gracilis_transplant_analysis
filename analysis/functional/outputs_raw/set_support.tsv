@@ -1,0 +1,51 @@
+set	source	set_id	contrast	set_size	direction	significant_genes	camera_padj	gsea_padj	ora_padj	estimated_cor_padj	estimated_cor_padj_8df	gsea_same_direction	pass_camera	pass_gsea	pass_ora	pass_estimated_cor
+HSP70 family	Pfam	HSP70	SvC	11	down	0	0.052672	0.077886	1	0.12871	0.99592	True	False	False	False	False
+HSP70 family	Pfam	HSP70	OvO	11	up	1	0.0027267	0.011033	1	0.079262	0.89564	True	True	True	False	False
+HSP70 family	Pfam	HSP70	DvD	11	up	8	3.5956e-14	0.00039654	4.8735e-05	1.9845e-12	0.066423	True	True	True	True	True
+HSP70 family	Pfam	HSP70	VMvVV	11	down	6	3.1656e-16	6.8253e-05	0.00018463	2.9209e-14	0.042622	True	True	True	True	True
+HSP70 family	Pfam	HSP70	MVvMM	11	up	6	5.5729e-08	0.0014455	3.0144e-05	1.2204e-06	0.41807	True	True	True	True	True
+HSP90 family	Pfam	HSP90	SvC	5	down	0	0.4479	0.22632	1	0.96081	0.99592	True	False	False	False	False
+HSP90 family	Pfam	HSP90	OvO	5	up	1	0.076288	0.1097	1	0.52724	0.89564	True	False	False	False	False
+HSP90 family	Pfam	HSP90	DvD	5	up	4	1.2567e-06	0.0094375	0.022048	0.000186	0.65408	True	True	True	True	True
+HSP90 family	Pfam	HSP90	VMvVV	5	down	2	3.6837e-07	0.036611	0.34508	3.8784e-05	0.33666	True	True	True	False	True
+HSP90 family	Pfam	HSP90	MVvMM	5	up	2	0.00050832	0.010689	0.47038	0.021766	0.99726	True	True	True	False	True
+Small HSPs	Pfam	HSP20	SvC	30	down	0	0.4479	0.48807	1	0.97	0.99592	True	False	False	False	False
+Small HSPs	Pfam	HSP20	OvO	30	up	0	0.92602	0.9085	1	0.9626	0.96802	True	False	False	False	False
+Small HSPs	Pfam	HSP20	DvD	30	up	7	0.00045686	0.013023	0.16846	0.044189	0.99998	True	True	True	False	True
+Small HSPs	Pfam	HSP20	VMvVV	30	down	6	9.7572e-05	0.0069759	0.038612	0.01766	0.9317	True	True	True	True	True
+Small HSPs	Pfam	HSP20	MVvMM	30	up	2	0.034846	0.18885	1	0.32493	0.99726	True	True	False	False	False
+EGR transcription factors	Pfam	DUF3446	SvC	11	up	0	0.070177	0.14737	1	0.96081	0.99592	True	False	False	False	False
+EGR transcription factors	Pfam	DUF3446	OvO	11	down	1	0.019454	0.038963	1	0.75438	0.89564	True	True	True	False	False
+EGR transcription factors	Pfam	DUF3446	DvD	11	up	7	1.9545e-07	0.0094375	0.00074209	0.14092	0.99998	True	True	True	True	False
+EGR transcription factors	Pfam	DUF3446	VMvVV	11	down	4	0.0021553	0.073697	0.038612	0.67796	0.99988	True	True	False	True	False
+EGR transcription factors	Pfam	DUF3446	MVvMM	11	up	7	2.1083e-10	0.0012255	9.2722e-07	0.047912	0.99726	True	True	True	True	True
+Cytosolic ribosome	GO	GO:0022626	SvC	130	up	0	8.0263e-10	1.2844e-15	1	0.99996	0.99997	True	True	True	False	False
+Cytosolic ribosome	GO	GO:0022626	OvO	130	down	0	0.069928	0.0021179	1	0.75065	0.80657	True	False	True	False	False
+Cytosolic ribosome	GO	GO:0022626	DvD	130	up	20	0.38573	0.0096139	0.026861	1	1	True	False	True	True	False
+Cytosolic ribosome	GO	GO:0022626	VMvVV	130	up	1	0.98921	0.86375	1	0.99964	0.99999	True	False	False	False	False
+Cytosolic ribosome	GO	GO:0022626	MVvMM	130	up	14	7.8295e-05	1.113e-09	0.00054331	0.99997	0.99998	True	True	True	True	False
+Glutathione metabolism	GO	GO:0006749	SvC	56	up	0	0.10403	0.0040339	1	0.99996	0.99997	True	False	True	False	False
+Glutathione metabolism	GO	GO:0006749	OvO	56	down	1	0.02751	0.0052813	1	0.73258	0.80657	True	True	True	False	False
+Glutathione metabolism	GO	GO:0006749	DvD	56	down	14	0.021928	0.006229	0.0082141	0.76027	1	True	True	True	True	False
+Glutathione metabolism	GO	GO:0006749	VMvVV	56	up	11	0.0010209	0.00018668	0.00010504	0.43182	0.99999	True	True	True	True	False
+Glutathione metabolism	GO	GO:0006749	MVvMM	56	down	6	0.37625	0.10137	0.12952	0.99997	0.99998	True	False	False	False	False
+RIG-I-like receptor pathway	KEGG	map04622	SvC	84	up	0	0.87924	0.32168	1	0.9959	0.99792	True	False	False	False	False
+RIG-I-like receptor pathway	KEGG	map04622	OvO	84	up	1	0.87875	0.96848	1	0.98999	0.99313	True	False	False	False	False
+RIG-I-like receptor pathway	KEGG	map04622	DvD	84	down	16	0.04127	0.0018129	0.0029895	0.99908	0.9991	True	True	True	True	False
+RIG-I-like receptor pathway	KEGG	map04622	VMvVV	84	up	8	0.026719	0.0074956	0.06678	0.98415	0.98556	True	True	True	False	False
+RIG-I-like receptor pathway	KEGG	map04622	MVvMM	84	down	6	0.099675	0.0036455	0.11029	0.99953	0.99955	True	False	True	False	False
+SOX / HMG-box regulators	Pfam	HMG_box_2	SvC	15	up	0	0.86228	0.90814	1	0.99569	0.99592	True	False	False	False	False
+SOX / HMG-box regulators	Pfam	HMG_box_2	OvO	15	up	0	0.2357	0.14089	1	0.84347	0.89564	True	False	False	False	False
+SOX / HMG-box regulators	Pfam	HMG_box_2	DvD	15	down	7	3.316e-05	0.010339	0.013752	0.43665	0.99998	True	True	True	True	False
+SOX / HMG-box regulators	Pfam	HMG_box_2	VMvVV	15	up	3	9.7124e-05	0.0079403	0.20455	0.56801	0.99988	True	True	True	False	False
+SOX / HMG-box regulators	Pfam	HMG_box_2	MVvMM	15	down	3	0.00050832	0.020093	0.27797	0.70379	0.99726	True	True	True	False	False
+Cytochrome P450	Pfam	p450	SvC	144	up	0	0.0068301	1.7687e-07	1	0.86784	0.99592	True	True	True	False	False
+Cytochrome P450	Pfam	p450	OvO	144	down	14	3.6919e-06	7.6361e-12	7.7494e-10	0.25118	0.89564	True	True	True	True	False
+Cytochrome P450	Pfam	p450	DvD	144	down	18	0.35572	0.14112	0.1341	0.99998	0.99998	True	False	False	False	False
+Cytochrome P450	Pfam	p450	VMvVV	144	up	11	0.017329	0.00044717	0.085457	0.75798	0.99988	True	True	True	False	False
+Cytochrome P450	Pfam	p450	MVvMM	144	down	3	0.99	0.80186	1	0.99663	0.99726	False	False	False	False	False
+Axoneme assembly	GO	GO:0035082	SvC	142	up	0	0.99691	0.99031	1	0.99996	0.99997	True	False	False	False	False
+Axoneme assembly	GO	GO:0035082	OvO	142	up	3	2.0923e-08	8.2633e-19	1	0.73258	0.80657	True	True	True	False	False
+Axoneme assembly	GO	GO:0035082	DvD	142	up	5	0.72757	0.13687	1	1	1	True	False	False	False	False
+Axoneme assembly	GO	GO:0035082	VMvVV	142	down	5	0.8814	0.49362	1	0.99964	0.99999	True	False	False	False	False
+Axoneme assembly	GO	GO:0035082	MVvMM	142	up	0	0.69606	0.068372	1	0.99997	0.99998	True	False	False	False	False

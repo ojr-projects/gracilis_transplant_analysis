@@ -1,0 +1,10 @@
+contrast	genes	set_size	camera_t	camera_p
+DvD	all	28	4.00113	6.31963e-05
+DvD	Methionine / SAM cycle	15	3.46053	0.000539874
+DvD	Polyamine synthesis	13	2.49973	0.0124342
+VMvVV	all	28	-2.41461	0.015758
+VMvVV	Methionine / SAM cycle	15	-1.99278	0.0462951
+VMvVV	Polyamine synthesis	13	-1.61251	0.106861
+MVvMM	all	28	4.97636	6.516e-07
+MVvMM	Methionine / SAM cycle	15	4.40835	1.04532e-05
+MVvMM	Polyamine synthesis	13	2.99532	0.00274389

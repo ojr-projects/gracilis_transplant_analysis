@@ -1,0 +1,11 @@
+quantity	value
+genes tested in both	29244
+significant in both	571
+significant in both, same response to soil	571
+  higher in Furnas soil	333
+  lower in Furnas soil	238
+  median ratio, Furnas-origin over Macela-origin response	1.027
+chaperone genes tested in both	149
+chaperone genes significant in both	26
+  of which higher in Furnas soil	24
+Pearson r, significant in both	0.962
