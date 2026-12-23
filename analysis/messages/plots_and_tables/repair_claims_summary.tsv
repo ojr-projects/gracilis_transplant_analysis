@@ -1,0 +1,3 @@
+claim	old_genes	mapped_and_tested	old_sig	new_sig	sig_in_both	sig_both_same_direction	new_sig_up	new_sig_down	lfc_pearson
+chaperones	57	54	54	52	52	52	42	10	0.99574
+polyamine_SAM	32	29	11	14	11	11	12	2	0.96718

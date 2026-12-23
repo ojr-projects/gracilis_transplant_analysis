@@ -1,0 +1,38 @@
+quantity	value
+tested genes	29244
+annotated by eggNOG	22870
+SvC significant	3
+SvC significant, up	2
+SvC significant and |log2FC|>=1	3
+SvC significant, with description	2
+OvO significant	342
+OvO significant, up	144
+OvO significant and |log2FC|>=1	125
+OvO significant, with description	241
+DvD significant	3322
+DvD significant, up	1718
+DvD significant and |log2FC|>=1	560
+DvD significant, with description	2738
+VMvVV significant	1318
+VMvVV significant, up	598
+VMvVV significant and |log2FC|>=1	465
+VMvVV significant, with description	1078
+MVvMM significant	1101
+MVvMM significant, up	603
+MVvMM significant and |log2FC|>=1	397
+MVvMM significant, with description	890
+single-transplant class: none	27415
+single-transplant class: VMvVV_only	747
+single-transplant class: destination_both	571
+single-transplant class: MVvMM_only	530
+OvO significant and DvD significant	85
+OvO significant, DvD not, same sign in both soils (origin_fixed)	256
+OvO significant, same sign in both soils	341
+OvO significant, |origin LFC| >= 0.58 same sign in both soils	169
+MVvMM_only: fraction with opposite (destination-tracking) sign in the other contrast	0.923
+VMvVV_only: fraction with opposite (destination-tracking) sign in the other contrast	0.941
+nominal p<0.05 in both, opposite sign	1964
+nominal p<0.05 in both, same sign	16
+Spearman VMvVV vs MVvMM Wald statistic, all genes	-0.579
+Spearman of log2FC, genes significant in either	-0.812
+same genes: median |log2FC| V-origin response / M-origin response	1.1

@@ -1,0 +1,13 @@
+contrast	set_id	set_size	significant	up	are_p450	named_RDH5	are_short_chain_dehydrogenases	names
+OvO	p450	145	14	0	14	0	0	daf-9
+OvO	map00140	186	17	0	14	3	3	RDH5,daf-9
+OvO	map00072	36	3	0	0	3	3	RDH5
+OvO	map00591	121	14	0	14	0	0	daf-9
+OvO	map00590	161	16	0	14	0	0	GPX4,daf-9,unnamed
+OvO	Collagen	137	3	1	0	0	0	let-2,unnamed
+DvD	p450	145	29	11	29	0	0	CYP1A1,CYP20A1,CYP27B1,CYP4V2,daf-9,unnamed
+DvD	map00140	186	32	11	22	7	8	CYP1A1,DFG10,HSD11B1,R3HDM4,RDH5,daf-9
+DvD	map00072	36	11	2	0	7	10	BDH1,HMGCS1,RDH5,dhrs9
+DvD	map00591	121	20	7	19	0	0	PLA2G3,daf-9
+DvD	map00590	161	33	12	19	0	1	GGT1,GPX4,HPGDS,PLA2G3,PTGES3,Su(P),daf-9,unnamed
+DvD	Collagen	137	25	4	0	0	0	COL11A1,COL18A1,COL23A1,COL4A2,COL6A3,COL6A6,COL7A1,COLQ,EDA,FCN2,MBL2,let-2,unnamed

@@ -1,0 +1,151 @@
+claim	source	set_id	set_name	contrast	tested_in	set_size	direction	camera_t	camera_padj	gsea_padj	estcor_G2_padj	ora_up_padj	ora_down_padj	n_up	n_down
+manuscript Fig 4	GO	GO:0072359	circulatory system development	SvC	stage 12	1790	down	-0.23761	0.99691	0.47119	0.99996	1	1	0	0
+manuscript Fig 4	GO	GO:0072359	circulatory system development	OvO	stage 12	1790	down	-0.84279	0.65195	0.0091163	0.74896	1	1	5	8
+manuscript Fig 4	GO	GO:0072359	circulatory system development	DvD	stage 12	1790	down	-0.53775	0.97064	0.75304	1	1	1	83	97
+manuscript Fig 4	GO	GO:0072359	circulatory system development	VMvVV	stage 12	1790	up	0.39252	0.98921	0.97216	0.99964	1	1	31	31
+manuscript Fig 4	GO	GO:0072359	circulatory system development	MVvMM	stage 12	1790	down	-0.60742	0.9641	0.54692	0.99997	1	1	29	29
+manuscript Fig 4	GO	GO:0060429	epithelium development	SvC	here (p, not adjusted)	3289	down	-0.82633	0.40863	NA	NA	1	1	0	0
+manuscript Fig 4	GO	GO:0060429	epithelium development	OvO	here (p, not adjusted)	3289	down	-1.4393	0.15009	NA	NA	0.23776	0.72974	15	16
+manuscript Fig 4	GO	GO:0060429	epithelium development	DvD	here (p, not adjusted)	3289	down	-0.78507	0.43242	NA	NA	0.99813	0.085776	178	203
+manuscript Fig 4	GO	GO:0060429	epithelium development	VMvVV	here (p, not adjusted)	3289	up	0.39168	0.6953	NA	NA	0.2877	0.97051	74	74
+manuscript Fig 4	GO	GO:0060429	epithelium development	MVvMM	here (p, not adjusted)	3289	down	-1.0841	0.27833	NA	NA	0.99944	0.085915	50	70
+manuscript Fig 4	GO	GO:0006811	monoatomic ion transport	SvC	stage 12	1861	up	0.062576	0.99701	0.83359	0.99996	1	1	0	0
+manuscript Fig 4	GO	GO:0006811	monoatomic ion transport	OvO	stage 12	1861	down	-1.6364	0.34633	2.0421e-06	0.73258	1	1	8	12
+manuscript Fig 4	GO	GO:0006811	monoatomic ion transport	DvD	stage 12	1861	down	-0.89698	0.93115	0.011583	1	1	0.81463	79	119
+manuscript Fig 4	GO	GO:0006811	monoatomic ion transport	VMvVV	stage 12	1861	up	0.82992	0.95328	0.10093	0.99964	0.79333	1	51	38
+manuscript Fig 4	GO	GO:0006811	monoatomic ion transport	MVvMM	stage 12	1861	down	-0.82922	0.93374	0.17641	0.99997	1	1	27	38
+manuscript Fig 4	GO	GO:0048666	neuron development	SvC	here (p, not adjusted)	2714	down	-0.81091	0.41743	NA	NA	1	1	0	0
+manuscript Fig 4	GO	GO:0048666	neuron development	OvO	here (p, not adjusted)	2714	down	-1.4545	0.14583	NA	NA	0.57405	0.82202	10	12
+manuscript Fig 4	GO	GO:0048666	neuron development	DvD	here (p, not adjusted)	2714	down	-0.42248	0.67268	NA	NA	0.98694	0.90027	151	140
+manuscript Fig 4	GO	GO:0048666	neuron development	VMvVV	here (p, not adjusted)	2714	up	0.073121	0.94171	NA	NA	0.94475	0.73639	47	69
+manuscript Fig 4	GO	GO:0048666	neuron development	MVvMM	here (p, not adjusted)	2714	down	-0.72789	0.46669	NA	NA	0.98547	0.37182	46	52
+manuscript Fig 4	GO	GO:0007165	signal transduction	SvC	here (p, not adjusted)	5671	down	-0.63354	0.52639	NA	NA	1	1	0	0
+manuscript Fig 4	GO	GO:0007165	signal transduction	OvO	here (p, not adjusted)	5671	down	-1.1206	0.26245	NA	NA	0.89724	0.83059	17	27
+manuscript Fig 4	GO	GO:0007165	signal transduction	DvD	here (p, not adjusted)	5671	down	-0.30442	0.76082	NA	NA	0.90515	0.27319	349	330
+manuscript Fig 4	GO	GO:0007165	signal transduction	VMvVV	here (p, not adjusted)	5671	up	0.034025	0.97286	NA	NA	0.25477	0.27338	126	160
+manuscript Fig 4	GO	GO:0007165	signal transduction	MVvMM	here (p, not adjusted)	5671	down	-0.5397	0.58941	NA	NA	0.83419	0.057595	118	117
+manuscript Fig 4 (sub-term)	GO	GO:0002009	morphogenesis of an epithelium	SvC	here (p, not adjusted)	2157	down	-0.88963	0.37368	NA	NA	1	1	0	0
+manuscript Fig 4 (sub-term)	GO	GO:0002009	morphogenesis of an epithelium	OvO	here (p, not adjusted)	2157	down	-1.5476	0.12175	NA	NA	0.71251	0.99378	7	5
+manuscript Fig 4 (sub-term)	GO	GO:0002009	morphogenesis of an epithelium	DvD	here (p, not adjusted)	2157	down	-0.72054	0.4712	NA	NA	0.99776	0.63559	111	119
+manuscript Fig 4 (sub-term)	GO	GO:0002009	morphogenesis of an epithelium	VMvVV	here (p, not adjusted)	2157	up	0.31236	0.75477	NA	NA	0.83267	0.99361	40	42
+manuscript Fig 4 (sub-term)	GO	GO:0002009	morphogenesis of an epithelium	MVvMM	here (p, not adjusted)	2157	down	-1.047	0.29513	NA	NA	0.99985	0.23422	27	44
+manuscript Fig 4 (sub-term)	GO	GO:0008015	blood circulation	SvC	stage 12	678	down	-0.031384	0.99702	0.91596	0.99996	1	1	0	0
+manuscript Fig 4 (sub-term)	GO	GO:0008015	blood circulation	OvO	stage 12	678	down	-0.48137	0.81218	0.91004	0.84017	1	1	3	5
+manuscript Fig 4 (sub-term)	GO	GO:0008015	blood circulation	DvD	stage 12	678	down	-0.70856	0.95064	0.91027	1	1	1	36	42
+manuscript Fig 4 (sub-term)	GO	GO:0008015	blood circulation	VMvVV	stage 12	678	up	0.61156	0.98921	0.96897	0.99964	1	1	11	19
+manuscript Fig 4 (sub-term)	GO	GO:0008015	blood circulation	MVvMM	stage 12	678	down	-0.68849	0.95233	0.59926	0.99997	1	1	9	15
+manuscript Fig 4 (sub-term)	GO	GO:0001944	vasculature development	SvC	stage 12	934	down	-0.29241	0.99691	0.35416	0.99996	1	1	0	0
+manuscript Fig 4 (sub-term)	GO	GO:0001944	vasculature development	OvO	stage 12	934	down	-1.6478	0.34142	4.4316e-05	0.73258	1	1	1	4
+manuscript Fig 4 (sub-term)	GO	GO:0001944	vasculature development	DvD	stage 12	934	down	-0.063744	0.99767	1	1	1	1	44	45
+manuscript Fig 4 (sub-term)	GO	GO:0001944	vasculature development	VMvVV	stage 12	934	down	-0.051121	0.99356	0.75816	0.99964	1	1	16	13
+manuscript Fig 4 (sub-term)	GO	GO:0001944	vasculature development	MVvMM	stage 12	934	down	-0.17584	0.99383	1	0.99997	1	1	18	15
+manuscript Fig 4 (sub-term)	GO	GO:0007399	nervous system development	SvC	here (p, not adjusted)	5120	down	-0.63945	0.52254	NA	NA	1	1	0	0
+manuscript Fig 4 (sub-term)	GO	GO:0007399	nervous system development	OvO	here (p, not adjusted)	5120	down	-1.4924	0.13562	NA	NA	0.90105	0.61409	15	27
+manuscript Fig 4 (sub-term)	GO	GO:0007399	nervous system development	DvD	here (p, not adjusted)	5120	down	-0.55727	0.57735	NA	NA	0.99874	0.31214	289	297
+manuscript Fig 4 (sub-term)	GO	GO:0007399	nervous system development	VMvVV	here (p, not adjusted)	5120	up	0.26122	0.79392	NA	NA	0.89086	0.9699	98	121
+manuscript Fig 4 (sub-term)	GO	GO:0007399	nervous system development	MVvMM	here (p, not adjusted)	5120	down	-0.78691	0.43135	NA	NA	0.96213	0.26059	99	99
+manuscript: said absent	GO	GO:0031072	heat shock protein binding	SvC	stage 12	209	down	-1.2976	0.99691	0.065804	0.99996	1	1	0	0
+manuscript: said absent	GO	GO:0031072	heat shock protein binding	OvO	stage 12	209	up	2.491	0.12574	0.00040186	0.73258	1	1	0	0
+manuscript: said absent	GO	GO:0031072	heat shock protein binding	DvD	stage 12	209	up	2.2901	0.49789	0.0043688	1	0.064729	1	26	12
+manuscript: said absent	GO	GO:0031072	heat shock protein binding	VMvVV	stage 12	209	down	-2.5513	0.45985	0.0030107	0.99964	1	0.011896	4	18
+manuscript: said absent	GO	GO:0031072	heat shock protein binding	MVvMM	stage 12	209	up	1.6379	0.77663	0.042608	0.99997	0.0043945	1	16	6
+manuscript: said absent	GO	GO:0009408	response to heat	SvC	stage 12	371	down	-1.2013	0.99691	0.025596	0.99996	1	1	0	0
+manuscript: said absent	GO	GO:0009408	response to heat	OvO	stage 12	371	up	0.64777	0.74125	0.62171	0.76164	1	1	1	2
+manuscript: said absent	GO	GO:0009408	response to heat	DvD	stage 12	371	up	1.3218	0.85411	0.016574	1	0.26384	1	36	24
+manuscript: said absent	GO	GO:0009408	response to heat	VMvVV	stage 12	371	down	-1.6517	0.84362	0.0040197	0.99964	1	0.0083053	7	26
+manuscript: said absent	GO	GO:0009408	response to heat	MVvMM	stage 12	371	up	0.77321	0.94108	0.17873	0.99997	0.33872	1	16	10
+manuscript: said absent	GO	GO:0034605	cellular response to heat	SvC	stage 12	118	down	-1.0235	0.99691	0.44794	0.99996	1	1	0	0
+manuscript: said absent	GO	GO:0034605	cellular response to heat	OvO	stage 12	118	up	0.54192	0.78684	0.95269	0.85145	1	1	0	0
+manuscript: said absent	GO	GO:0034605	cellular response to heat	DvD	stage 12	118	up	0.91912	0.92758	0.25912	1	0.40749	1	14	7
+manuscript: said absent	GO	GO:0034605	cellular response to heat	VMvVV	stage 12	118	down	-1.2183	0.9029	0.18877	0.99964	1	0.26932	3	9
+manuscript: said absent	GO	GO:0034605	cellular response to heat	MVvMM	stage 12	118	up	0.46663	0.97851	0.70975	0.99997	1	1	5	2
+repair Fig 4	GO	GO:0006457	protein folding	SvC	stage 12	270	down	-1.7733	0.90599	0.029568	0.99996	1	1	0	0
+repair Fig 4	GO	GO:0006457	protein folding	OvO	stage 12	270	up	3.6	0.014716	3.0749e-09	0.73258	1	1	4	0
+repair Fig 4	GO	GO:0006457	protein folding	DvD	stage 12	270	up	6.0907	3.9712e-06	1.8942e-16	0.58123	9.2961e-15	1	62	9
+repair Fig 4	GO	GO:0006457	protein folding	VMvVV	stage 12	270	down	-6.1376	2.2208e-06	2.0933e-17	0.74136	1	1.4093e-10	3	35
+repair Fig 4	GO	GO:0006457	protein folding	MVvMM	stage 12	270	up	5.0545	0.00025137	2.2587e-14	0.87089	7.8422e-07	1	27	2
+repair Fig 4	GO	GO:0006596	polyamine biosynthetic process	SvC	stage 12	11	up	0.87027	0.99691	0.73324	0.99996	1	1	0	0
+repair Fig 4	GO	GO:0006596	polyamine biosynthetic process	OvO	stage 12	11	down	-1.0886	0.5447	0.4227	0.73258	1	1	0	0
+repair Fig 4	GO	GO:0006596	polyamine biosynthetic process	DvD	stage 12	11	up	0.50393	0.9745	0.76871	1	0.1535	0.91033	4	2
+repair Fig 4	GO	GO:0006596	polyamine biosynthetic process	VMvVV	stage 12	11	down	-0.12671	0.99294	0.81743	0.99964	0.69635	1	2	1
+repair Fig 4	GO	GO:0006596	polyamine biosynthetic process	MVvMM	stage 12	11	up	0.81776	0.93478	0.6309	0.99997	0.093384	0.57038	3	2
+repair Fig 4	GO	GO:0006595	polyamine metabolic process	SvC	stage 12	12	up	0.75853	0.99691	0.73519	0.99996	1	1	0	0
+repair Fig 4	GO	GO:0006595	polyamine metabolic process	OvO	stage 12	12	down	-1.0887	0.5447	0.41105	0.74301	1	1	0	0
+repair Fig 4	GO	GO:0006595	polyamine metabolic process	DvD	stage 12	12	up	0.33633	0.98458	0.76546	1	0.18939	0.95368	4	2
+repair Fig 4	GO	GO:0006595	polyamine metabolic process	VMvVV	stage 12	12	down	-0.01864	0.9967	0.80671	0.99995	0.73894	1	2	1
+repair Fig 4	GO	GO:0006595	polyamine metabolic process	MVvMM	stage 12	12	up	0.61348	0.9641	0.63754	0.99997	0.11232	0.58522	3	2
+repair Fig 4	GO	GO:0006555	L-methionine metabolic process	SvC	stage 12	24	up	2.9777	0.27937	0.11956	0.6304	1	1	0	0
+repair Fig 4	GO	GO:0006555	L-methionine metabolic process	OvO	stage 12	24	down	-3.2464	0.033656	0.012573	0.36795	1	1	0	0
+repair Fig 4	GO	GO:0006555	L-methionine metabolic process	DvD	stage 12	24	up	2.7399	0.29932	0.034432	0.54325	0.044819	1	7	1
+repair Fig 4	GO	GO:0006555	L-methionine metabolic process	VMvVV	stage 12	24	down	-1.3249	0.87873	0.4156	0.99964	1	1	0	1
+repair Fig 4	GO	GO:0006555	L-methionine metabolic process	MVvMM	stage 12	24	up	3.8035	0.022857	0.017226	0.064357	0.017939	1	5	0
+repair Fig 4	GO	GO:0000096	sulfur amino acid metabolic process	SvC	stage 12	42	up	1.8752	0.87579	0.24063	0.99996	1	1	0	0
+repair Fig 4	GO	GO:0000096	sulfur amino acid metabolic process	OvO	stage 12	42	down	-2.8684	0.070434	0.040369	0.42716	1	1	0	0
+repair Fig 4	GO	GO:0000096	sulfur amino acid metabolic process	DvD	stage 12	42	up	1.6864	0.73657	0.15667	1	0.026932	0.83061	10	5
+repair Fig 4	GO	GO:0000096	sulfur amino acid metabolic process	VMvVV	stage 12	42	down	-0.80458	0.96021	0.61175	0.99964	1	1	3	2
+repair Fig 4	GO	GO:0000096	sulfur amino acid metabolic process	MVvMM	stage 12	42	up	2.3653	0.44228	0.088948	0.81017	0.030054	1	6	1
+repair Fig 4	KEGG	map00270	Cysteine and methionine metabolism	SvC	stage 12	62	up	0.84936	0.87924	0.59403	0.9959	1	1	0	0
+repair Fig 4	KEGG	map00270	Cysteine and methionine metabolism	OvO	stage 12	62	down	-0.49272	0.89084	0.38058	0.98999	1	1	1	1
+repair Fig 4	KEGG	map00270	Cysteine and methionine metabolism	DvD	stage 12	62	up	1.0376	0.79707	0.36179	0.99908	0.25064	1	10	3
+repair Fig 4	KEGG	map00270	Cysteine and methionine metabolism	VMvVV	stage 12	62	down	-0.59968	0.92889	0.62412	0.98415	0.93456	1	2	2
+repair Fig 4	KEGG	map00270	Cysteine and methionine metabolism	MVvMM	stage 12	62	up	1.3385	0.6382	0.17399	0.99953	0.39196	0.83853	5	2
+repair Fig 4	KEGG	map00330	Arginine and proline metabolism	SvC	stage 12	64	up	0.83838	0.87924	0.47156	0.9959	1	1	0	0
+repair Fig 4	KEGG	map00330	Arginine and proline metabolism	OvO	stage 12	64	down	-2.2558	0.15165	0.041759	0.63874	1	0.90598	1	2
+repair Fig 4	KEGG	map00330	Arginine and proline metabolism	DvD	stage 12	64	up	0.86561	0.86226	0.33146	0.99908	0.65113	0.95565	8	4
+repair Fig 4	KEGG	map00330	Arginine and proline metabolism	VMvVV	stage 12	64	down	-0.46725	0.95332	0.46726	0.98415	1	0.98506	1	4
+repair Fig 4	KEGG	map00330	Arginine and proline metabolism	MVvMM	stage 12	64	up	1.1518	0.71923	0.33026	0.99953	0.65484	1	4	1
+repair SRh	Pfam	Ammonium_transp	Ammonium_transp	SvC	stage 12	7	down	-3.1238	0.12358	0.375	0.96081	1	1	0	0
+repair SRh	Pfam	Ammonium_transp	Ammonium_transp	OvO	stage 12	7	down	-2.8114	0.09308	0.5326	0.75146	1	0.25574	1	2
+repair SRh	Pfam	Ammonium_transp	Ammonium_transp	DvD	stage 12	7	up	3.6006	0.021994	0.25498	0.32464	1	1	1	0
+repair SRh	Pfam	Ammonium_transp	Ammonium_transp	VMvVV	stage 12	7	down	-4.3726	0.0012504	0.12143	0.11233	1	0.4559	0	2
+repair SRh	Pfam	Ammonium_transp	Ammonium_transp	MVvMM	stage 12	7	up	2.1229	0.39816	0.018367	0.99663	1	1	1	0
+repair SRh	GO	GO:0008519	ammonium channel activity	SvC	stage 12	44	down	-1.6633	0.94354	0.22563	0.99996	1	1	0	0
+repair SRh	GO	GO:0008519	ammonium channel activity	OvO	stage 12	44	down	-3.2187	0.035411	0.01191	0.42716	1	1	1	2
+repair SRh	GO	GO:0008519	ammonium channel activity	DvD	stage 12	44	up	0.03941	0.99974	0.94878	1	1	1	2	2
+repair SRh	GO	GO:0008519	ammonium channel activity	VMvVV	stage 12	44	down	-0.65615	0.986	0.74748	0.99964	1	1	1	2
+repair SRh	GO	GO:0008519	ammonium channel activity	MVvMM	stage 12	44	down	-0.66348	0.9555	0.9251	0.99997	1	1	1	0
+new list	KEGG	map00140	Steroid hormone biosynthesis	SvC	stage 12	184	up	4.4364	0.0014568	5.844e-10	0.9959	1	1	0	0
+new list	KEGG	map00140	Steroid hormone biosynthesis	OvO	stage 12	184	down	-6.0149	3.9326e-07	2.06e-15	0.12159	1	2.1452e-12	0	17
+new list	KEGG	map00140	Steroid hormone biosynthesis	DvD	stage 12	184	down	-2.3884	0.24438	0.013178	0.99908	1	0.056275	11	21
+new list	KEGG	map00140	Steroid hormone biosynthesis	VMvVV	stage 12	184	up	3.7404	0.016972	7.4578e-06	0.98415	0.077073	1	12	3
+new list	KEGG	map00140	Steroid hormone biosynthesis	MVvMM	stage 12	184	down	-0.52628	0.92539	0.56436	0.99953	0.55722	1	9	2
+new list	KEGG	map00072	Synthesis and degradation of ketone bodies (retired KEGG map)	SvC	stage 12	36	up	2.6732	0.16272	0.0040432	0.9959	1	1	0	0
+new list	KEGG	map00072	Synthesis and degradation of ketone bodies (retired KEGG map)	OvO	stage 12	36	down	-3.9886	0.0017812	0.00020751	0.52851	1	0.050151	0	3
+new list	KEGG	map00072	Synthesis and degradation of ketone bodies (retired KEGG map)	DvD	stage 12	36	down	-3.1683	0.070372	0.020456	0.99908	1	0.0077516	2	9
+new list	KEGG	map00072	Synthesis and degradation of ketone bodies (retired KEGG map)	VMvVV	stage 12	36	up	3.7973	0.016972	0.010358	0.98415	0.17576	1	4	1
+new list	KEGG	map00072	Synthesis and degradation of ketone bodies (retired KEGG map)	MVvMM	stage 12	36	down	-1.9793	0.37521	0.16217	0.99953	1	0.96669	2	1
+new list	KEGG	map03010	Ribosome	SvC	stage 12	159	up	5.4604	1.6815e-05	3.9291e-13	0.9959	1	1	0	0
+new list	KEGG	map03010	Ribosome	OvO	stage 12	159	down	-2.4642	0.10569	0.0033983	0.98999	1	1	0	0
+new list	KEGG	map03010	Ribosome	DvD	stage 12	159	up	2.9682	0.10097	0.00013759	0.99908	0.0029019	1	26	3
+new list	KEGG	map03010	Ribosome	VMvVV	stage 12	159	down	-0.60427	0.92889	0.48989	0.98415	1	0.85335	1	8
+new list	KEGG	map03010	Ribosome	MVvMM	stage 12	159	up	5.0376	0.00016579	4.6962e-11	0.99953	0.00047372	1	16	1
+new list	KEGG	map03050	Proteasome	SvC	stage 12	62	up	1.3844	0.71287	0.59617	0.9959	1	1	0	0
+new list	KEGG	map03050	Proteasome	OvO	stage 12	62	up	5.011	2.38e-05	1.4679e-07	0.77874	1	1	0	0
+new list	KEGG	map03050	Proteasome	DvD	stage 12	62	down	-0.44592	0.97107	1	0.99908	1	1	0	1
+new list	KEGG	map03050	Proteasome	VMvVV	stage 12	62	up	0.91296	0.87	0.85797	0.98415	1	1	1	0
+new list	KEGG	map03050	Proteasome	MVvMM	stage 12	62	up	0.12878	0.99197	0.99756	0.99953	1	1	0	0
+new list	KEGG	map00190	Oxidative phosphorylation	SvC	stage 12	142	up	3.379	0.022968	3.194e-05	0.9959	1	1	0	0
+new list	KEGG	map00190	Oxidative phosphorylation	OvO	stage 12	142	up	2.1659	0.17509	0.034424	0.91205	1	1	1	0
+new list	KEGG	map00190	Oxidative phosphorylation	DvD	stage 12	142	up	1.9787	0.34903	0.033447	0.99908	0.25064	1	18	7
+new list	KEGG	map00190	Oxidative phosphorylation	VMvVV	stage 12	142	down	-0.50666	0.95332	0.7697	0.98415	1	1	2	3
+new list	KEGG	map00190	Oxidative phosphorylation	MVvMM	stage 12	142	up	3.2536	0.044123	0.00023491	0.99953	0.32288	1	9	1
+new list	GO	GO:0035082	axoneme assembly	SvC	stage 12	142	up	0.62116	0.99691	0.99031	0.99996	1	1	0	0
+new list	GO	GO:0035082	axoneme assembly	OvO	stage 12	142	up	7.0385	2.0923e-08	8.2633e-19	0.73258	1	1	3	1
+new list	GO	GO:0035082	axoneme assembly	DvD	stage 12	142	up	1.7179	0.72757	0.13687	1	1	1	5	1
+new list	GO	GO:0035082	axoneme assembly	VMvVV	stage 12	142	down	-1.3155	0.8814	0.49362	0.99964	1	1	1	5
+new list	GO	GO:0035082	axoneme assembly	MVvMM	stage 12	142	up	1.866	0.69606	0.068372	0.99997	1	1	0	0
+new list	GO	GO:0007127	meiosis I	SvC	stage 12	159	down	-2.0683	0.81386	0.025042	0.99996	1	1	0	0
+new list	GO	GO:0007127	meiosis I	OvO	stage 12	159	up	4.9036	0.00024301	1.5812e-10	0.73258	1	1	1	1
+new list	GO	GO:0007127	meiosis I	DvD	stage 12	159	up	1.2425	0.8699	0.51494	1	1	1	11	1
+new list	GO	GO:0007127	meiosis I	VMvVV	stage 12	159	down	-1.8995	0.77278	0.24277	0.99964	1	1	1	3
+new list	GO	GO:0007127	meiosis I	MVvMM	stage 12	159	up	0.34444	0.98594	1	0.99997	1	1	1	1
+new list	GO	GO:0022626	cytosolic ribosome	SvC	stage 12	130	up	7.2741	8.0263e-10	1.2844e-15	0.99996	1	1	0	0
+new list	GO	GO:0022626	cytosolic ribosome	OvO	stage 12	130	down	-2.8715	0.069928	0.0021179	0.75065	1	1	0	0
+new list	GO	GO:0022626	cytosolic ribosome	DvD	stage 12	130	up	2.5561	0.38573	0.0096139	1	0.026861	1	20	4
+new list	GO	GO:0022626	cytosolic ribosome	VMvVV	stage 12	130	up	0.47656	0.98921	0.86375	0.99964	1	1	1	3
+new list	GO	GO:0022626	cytosolic ribosome	MVvMM	stage 12	130	up	5.3628	7.8295e-05	1.113e-09	0.99997	0.00054331	1	14	1
+new list	Pfam	p450	p450	SvC	stage 12	144	up	4.5884	0.0068301	1.7687e-07	0.86784	1	1	0	0
+new list	Pfam	p450	p450	OvO	stage 12	144	down	-5.9687	3.6919e-06	7.6361e-12	0.25118	1	7.7494e-10	0	14
+new list	Pfam	p450	p450	DvD	stage 12	144	down	-2.1307	0.35572	0.14112	0.99998	1	0.1341	11	18
+new list	Pfam	p450	p450	VMvVV	stage 12	144	up	3.6293	0.017329	0.00044717	0.75798	0.085457	1	11	4
+new list	Pfam	p450	p450	MVvMM	stage 12	144	down	-0.14353	0.99	0.80186	0.99663	0.66083	1	8	3

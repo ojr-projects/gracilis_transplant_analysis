@@ -1,0 +1,11 @@
+contrast	direction	camera	and_gsea	and_ora	and_estcor_G2	and_estcor_8df	without_any_sig_gene
+DvD	down	21	16	9	1	0	0
+DvD	up	64	49	36	11	0	0
+MVvMM	down	20	15	2	1	0	0
+MVvMM	up	97	81	54	8	0	0
+OvO	down	181	170	14	4	0	51
+OvO	up	369	362	0	1	0	230
+SvC	down	6	3	0	1	0	6
+SvC	up	50	45	0	1	0	50
+VMvVV	down	49	39	13	13	1	0
+VMvVV	up	42	33	9	4	0	1

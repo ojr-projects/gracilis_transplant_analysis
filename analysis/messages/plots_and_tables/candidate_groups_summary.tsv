@@ -1,0 +1,19 @@
+group	genes	SvC_up	SvC_down	OvO_up	OvO_down	DvD_up	DvD_down	VMvVV_up	VMvVV_down	MVvMM_up	MVvMM_down
+Cu/Zn superoxide dismutase	11	0	0	0	0	0	2	2	0	0	1
+HIF prolyl hydroxylase	1	0	0	0	0	1	0	0	1	0	0
+HIF1A / EPAS1	3	0	0	0	0	0	0	0	0	0	0
+Na+/K+-ATPase alpha	16	0	0	0	0	5	1	1	4	1	0
+Rh / ammonium transporter	9	0	0	1	2	1	0	0	2	1	0
+VHL	1	0	0	0	0	0	0	0	0	0	0
+ZIP zinc transporters	24	0	0	0	0	2	4	4	0	1	2
+ZnT / cation efflux	14	0	0	0	0	0	1	0	0	0	0
+aquaporin (Pfam MIP)	32	0	0	0	0	2	1	0	2	2	0
+carbonic anhydrase	35	0	0	1	0	1	1	0	0	0	1
+collagen prolyl 4-hydroxylase	9	0	0	0	0	3	0	0	3	1	0
+copper transporter	2	0	0	0	0	0	0	0	0	0	0
+ferritin	6	0	0	0	0	1	1	1	1	1	0
+globin	17	0	0	0	1	0	3	1	0	0	0
+inositol-3-phosphate synthase	1	0	0	0	0	1	0	0	1	1	0
+lactate dehydrogenase	4	0	0	0	0	0	0	0	0	0	0
+metallothionein-like (sequence scan)	1	0	0	0	0	1	0	0	1	1	0
+phytochelatin synthase	4	0	0	0	0	0	1	0	0	0	0
