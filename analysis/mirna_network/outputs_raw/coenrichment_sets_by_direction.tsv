@@ -1,0 +1,154 @@
+definition	contrast	source	set_id	set_name	set_size	controls_with_it
+opposite_directions	OvO	GO	GO:0002164	larval development	1128	57
+opposite_directions	OvO	GO	GO:0030334	regulation of cell migration	1408	62
+opposite_directions	OvO	GO	GO:2000145	regulation of cell motility	1467	64
+same_directions_posthoc	OvO	GO	GO:0009314	response to radiation	1136	7
+opposite_directions	DvD	GO	GO:0000122	negative regulation of transcription by RNA polymerase II	1248	17
+opposite_directions	DvD	GO	GO:0000977	RNA polymerase II transcription regulatory region sequence-specific DNA binding	877	40
+opposite_directions	DvD	GO	GO:0000978	RNA polymerase II cis-regulatory region sequence-specific DNA binding	675	31
+opposite_directions	DvD	GO	GO:0000987	cis-regulatory region sequence-specific DNA binding	746	29
+opposite_directions	DvD	GO	GO:0002252	immune effector process	1251	33
+opposite_directions	DvD	GO	GO:0002253	activation of immune response	517	66
+opposite_directions	DvD	GO	GO:0002429	immune response-activating cell surface receptor signaling pathway	345	79
+opposite_directions	DvD	GO	GO:0002757	immune response-activating signaling pathway	453	78
+opposite_directions	DvD	GO	GO:0002764	immune response-regulating signaling pathway	485	89
+opposite_directions	DvD	GO	GO:0002768	immune response-regulating cell surface receptor signaling pathway	378	94
+opposite_directions	DvD	GO	GO:0002831	regulation of response to biotic stimulus	743	78
+opposite_directions	DvD	GO	GO:0003682	chromatin binding	834	12
+opposite_directions	DvD	GO	GO:0006338	chromatin remodeling	665	32
+opposite_directions	DvD	GO	GO:0006417	regulation of translation	615	61
+opposite_directions	DvD	GO	GO:0006629	lipid metabolic process	1429	61
+opposite_directions	DvD	GO	GO:0006886	intracellular protein transport	1095	55
+opposite_directions	DvD	GO	GO:0006915	apoptotic process	1094	68
+opposite_directions	DvD	GO	GO:0007249	canonical NF-kappaB signal transduction	108	30
+opposite_directions	DvD	GO	GO:0008134	transcription factor binding	1163	71
+opposite_directions	DvD	GO	GO:0008610	lipid biosynthetic process	849	94
+opposite_directions	DvD	GO	GO:0009607	response to biotic stimulus	1745	37
+opposite_directions	DvD	GO	GO:0010608	post-transcriptional regulation of gene expression	839	62
+opposite_directions	DvD	GO	GO:0016441	post-transcriptional gene silencing	131	47
+opposite_directions	DvD	GO	GO:0017124	SH3 domain binding	210	89
+opposite_directions	DvD	GO	GO:0019221	cytokine-mediated signaling pathway	568	98
+opposite_directions	DvD	GO	GO:0031098	stress-activated protein kinase signaling cascade	336	99
+opposite_directions	DvD	GO	GO:0031347	regulation of defense response	913	51
+opposite_directions	DvD	GO	GO:0032743	positive regulation of interleukin-2 production	37	21
+opposite_directions	DvD	GO	GO:0034097	response to cytokine	1241	91
+opposite_directions	DvD	GO	GO:0035194	regulatory ncRNA-mediated post-transcriptional gene silencing	125	48
+opposite_directions	DvD	GO	GO:0042594	response to starvation	570	39
+opposite_directions	DvD	GO	GO:0043207	response to external biotic stimulus	1669	30
+opposite_directions	DvD	GO	GO:0043487	regulation of RNA stability	298	53
+opposite_directions	DvD	GO	GO:0043548	phosphatidylinositol 3-kinase binding	96	42
+opposite_directions	DvD	GO	GO:0045088	regulation of innate immune response	603	45
+opposite_directions	DvD	GO	GO:0045934	negative regulation of nucleobase-containing compound metabolic process	1985	48
+opposite_directions	DvD	GO	GO:0046624	sphingolipid intramembrane carrier activity	10	5
+opposite_directions	DvD	GO	GO:0048010	vascular endothelial growth factor receptor signaling pathway	110	62
+opposite_directions	DvD	GO	GO:0050776	regulation of immune response	1023	96
+opposite_directions	DvD	GO	GO:0050778	positive regulation of immune response	699	91
+opposite_directions	DvD	GO	GO:0051019	mitogen-activated protein kinase binding	78	33
+opposite_directions	DvD	GO	GO:0051253	negative regulation of RNA metabolic process	1862	61
+opposite_directions	DvD	GO	GO:0051707	response to other organism	1668	29
+opposite_directions	DvD	GO	GO:0070671	response to interleukin-12	70	37
+opposite_directions	DvD	GO	GO:0071216	cellular response to biotic stimulus	262	3
+opposite_directions	DvD	GO	GO:0071345	cellular response to cytokine stimulus	1057	95
+opposite_directions	DvD	GO	GO:0098542	defense response to other organism	1199	36
+opposite_directions	DvD	GO	GO:0140297	DNA-binding transcription factor binding	649	44
+opposite_directions	DvD	GO	GO:1901652	response to peptide	1882	81
+opposite_directions	DvD	GO	GO:1903311	regulation of mRNA metabolic process	542	18
+same_directions_posthoc	DvD	GO	GO:0000122	negative regulation of transcription by RNA polymerase II	1248	33
+same_directions_posthoc	DvD	GO	GO:0000977	RNA polymerase II transcription regulatory region sequence-specific DNA binding	877	36
+same_directions_posthoc	DvD	GO	GO:0000978	RNA polymerase II cis-regulatory region sequence-specific DNA binding	675	44
+same_directions_posthoc	DvD	GO	GO:0000987	cis-regulatory region sequence-specific DNA binding	746	38
+same_directions_posthoc	DvD	GO	GO:0002224	toll-like receptor signaling pathway	130	16
+same_directions_posthoc	DvD	GO	GO:0002253	activation of immune response	517	51
+same_directions_posthoc	DvD	GO	GO:0002429	immune response-activating cell surface receptor signaling pathway	345	68
+same_directions_posthoc	DvD	GO	GO:0002757	immune response-activating signaling pathway	453	58
+same_directions_posthoc	DvD	GO	GO:0002764	immune response-regulating signaling pathway	485	74
+same_directions_posthoc	DvD	GO	GO:0002768	immune response-regulating cell surface receptor signaling pathway	378	79
+same_directions_posthoc	DvD	GO	GO:0002831	regulation of response to biotic stimulus	743	67
+same_directions_posthoc	DvD	GO	GO:0006417	regulation of translation	615	60
+same_directions_posthoc	DvD	GO	GO:0006915	apoptotic process	1094	63
+same_directions_posthoc	DvD	GO	GO:0008134	transcription factor binding	1163	76
+same_directions_posthoc	DvD	GO	GO:0008610	lipid biosynthetic process	849	84
+same_directions_posthoc	DvD	GO	GO:0009607	response to biotic stimulus	1745	27
+same_directions_posthoc	DvD	GO	GO:0010608	post-transcriptional regulation of gene expression	839	64
+same_directions_posthoc	DvD	GO	GO:0017124	SH3 domain binding	210	80
+same_directions_posthoc	DvD	GO	GO:0019221	cytokine-mediated signaling pathway	568	93
+same_directions_posthoc	DvD	GO	GO:0031098	stress-activated protein kinase signaling cascade	336	99
+same_directions_posthoc	DvD	GO	GO:0032743	positive regulation of interleukin-2 production	37	14
+same_directions_posthoc	DvD	GO	GO:0034097	response to cytokine	1241	76
+same_directions_posthoc	DvD	GO	GO:0035767	endothelial cell chemotaxis	17	7
+same_directions_posthoc	DvD	GO	GO:0043207	response to external biotic stimulus	1669	27
+same_directions_posthoc	DvD	GO	GO:0043565	sequence-specific DNA binding	1289	11
+same_directions_posthoc	DvD	GO	GO:0045934	negative regulation of nucleobase-containing compound metabolic process	1985	64
+same_directions_posthoc	DvD	GO	GO:0046624	sphingolipid intramembrane carrier activity	10	5
+same_directions_posthoc	DvD	GO	GO:0050776	regulation of immune response	1023	94
+same_directions_posthoc	DvD	GO	GO:0050778	positive regulation of immune response	699	81
+same_directions_posthoc	DvD	GO	GO:0051253	negative regulation of RNA metabolic process	1862	73
+same_directions_posthoc	DvD	GO	GO:0051707	response to other organism	1668	26
+same_directions_posthoc	DvD	GO	GO:0070561	vitamin D receptor signaling pathway	12	0
+same_directions_posthoc	DvD	GO	GO:0071216	cellular response to biotic stimulus	262	1
+same_directions_posthoc	DvD	GO	GO:0071345	cellular response to cytokine stimulus	1057	79
+same_directions_posthoc	DvD	GO	GO:1901652	response to peptide	1882	85
+opposite_directions	DvD	KEGG	map04062	Chemokine signaling pathway	265	100
+opposite_directions	DvD	KEGG	map04064	NF-kappa B signaling pathway	186	34
+opposite_directions	DvD	KEGG	map04140	Autophagy - animal	244	97
+opposite_directions	DvD	KEGG	map04380	Osteoclast differentiation	242	85
+opposite_directions	DvD	KEGG	map04510	Focal adhesion	534	90
+opposite_directions	DvD	KEGG	map04620	Toll-like receptor signaling pathway	158	87
+opposite_directions	DvD	KEGG	map04622	RIG-I-like receptor signaling pathway	82	42
+opposite_directions	DvD	KEGG	map04666	Fc gamma R-mediated phagosome formation	191	95
+opposite_directions	DvD	KEGG	map04722	Neurotrophin signaling pathway	304	95
+opposite_directions	DvD	KEGG	map04926	Relaxin signaling pathway	266	98
+opposite_directions	DvD	KEGG	map05131	Shigellosis	139	44
+opposite_directions	DvD	KEGG	map05142	Chagas disease	147	93
+opposite_directions	DvD	KEGG	map05160	Hepatitis C	198	76
+same_directions_posthoc	DvD	KEGG	map03410	Base excision repair	47	8
+same_directions_posthoc	DvD	KEGG	map04062	Chemokine signaling pathway	265	100
+same_directions_posthoc	DvD	KEGG	map04140	Autophagy - animal	244	92
+same_directions_posthoc	DvD	KEGG	map04216	Ferroptosis	53	9
+same_directions_posthoc	DvD	KEGG	map04510	Focal adhesion	534	73
+same_directions_posthoc	DvD	KEGG	map04620	Toll-like receptor signaling pathway	158	72
+same_directions_posthoc	DvD	KEGG	map04666	Fc gamma R-mediated phagosome formation	191	86
+same_directions_posthoc	DvD	KEGG	map04722	Neurotrophin signaling pathway	304	96
+same_directions_posthoc	DvD	KEGG	map04926	Relaxin signaling pathway	266	88
+same_directions_posthoc	DvD	KEGG	map05142	Chagas disease	147	85
+same_directions_posthoc	DvD	KEGG	map05160	Hepatitis C	198	65
+same_directions_posthoc	DvD	COG	K	Transcription	1817	25
+opposite_directions	DvD	Pfam	KH_1	KH_1	82	8
+same_directions_posthoc	DvD	Pfam	HMG_box	HMG_box	99	19
+same_directions_posthoc	DvD	Pfam	HMG_box_2	HMG_box_2	15	5
+same_directions_posthoc	DvD	Pfam	KH_1	KH_1	82	8
+opposite_directions	VMvVV	GO	GO:0006629	lipid metabolic process	1429	54
+opposite_directions	VMvVV	GO	GO:0008610	lipid biosynthetic process	849	78
+opposite_directions	VMvVV	GO	GO:0010608	post-transcriptional regulation of gene expression	839	39
+opposite_directions	VMvVV	GO	GO:0019221	cytokine-mediated signaling pathway	568	98
+opposite_directions	VMvVV	GO	GO:0032868	response to insulin	455	56
+opposite_directions	VMvVV	GO	GO:0042594	response to starvation	570	23
+opposite_directions	VMvVV	GO	GO:0042826	histone deacetylase binding	129	7
+opposite_directions	VMvVV	GO	GO:0043207	response to external biotic stimulus	1669	26
+opposite_directions	VMvVV	GO	GO:0046394	carboxylic acid biosynthetic process	346	0
+opposite_directions	VMvVV	GO	GO:0051253	negative regulation of RNA metabolic process	1862	38
+opposite_directions	VMvVV	GO	GO:0051707	response to other organism	1668	25
+opposite_directions	VMvVV	GO	GO:0098542	defense response to other organism	1199	29
+same_directions_posthoc	VMvVV	GO	GO:0019221	cytokine-mediated signaling pathway	568	71
+same_directions_posthoc	VMvVV	GO	GO:0032868	response to insulin	455	82
+same_directions_posthoc	VMvVV	GO	GO:0043434	response to peptide hormone	795	71
+same_directions_posthoc	VMvVV	GO	GO:0051253	negative regulation of RNA metabolic process	1862	68
+opposite_directions	MVvMM	GO	GO:0002429	immune response-activating cell surface receptor signaling pathway	345	57
+opposite_directions	MVvMM	GO	GO:0010608	post-transcriptional regulation of gene expression	839	40
+opposite_directions	MVvMM	GO	GO:1901652	response to peptide	1882	48
+same_directions_posthoc	MVvMM	GO	GO:0008134	transcription factor binding	1163	78
+same_directions_posthoc	MVvMM	GO	GO:0014074	response to purine-containing compound	322	30
+same_directions_posthoc	MVvMM	GO	GO:0032868	response to insulin	455	82
+same_directions_posthoc	MVvMM	GO	GO:0032869	cellular response to insulin stimulus	370	74
+same_directions_posthoc	MVvMM	GO	GO:0043434	response to peptide hormone	795	65
+same_directions_posthoc	MVvMM	GO	GO:0044272	sulfur compound biosynthetic process	217	0
+same_directions_posthoc	MVvMM	GO	GO:0046683	response to organophosphorus	262	15
+same_directions_posthoc	MVvMM	GO	GO:0051591	response to cAMP	223	15
+same_directions_posthoc	MVvMM	GO	GO:0071375	cellular response to peptide hormone stimulus	607	56
+same_directions_posthoc	MVvMM	GO	GO:1901652	response to peptide	1882	82
+opposite_directions	MVvMM	KEGG	map04620	Toll-like receptor signaling pathway	158	65
+opposite_directions	MVvMM	KEGG	map04926	Relaxin signaling pathway	266	75
+opposite_directions	MVvMM	KEGG	map05160	Hepatitis C	198	46
+same_directions_posthoc	MVvMM	KEGG	map04140	Autophagy - animal	244	49
+same_directions_posthoc	MVvMM	KEGG	map04620	Toll-like receptor signaling pathway	158	32
+same_directions_posthoc	MVvMM	KEGG	map04926	Relaxin signaling pathway	266	54

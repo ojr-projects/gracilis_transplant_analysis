@@ -1,0 +1,81 @@
+definition	contrast	source	sets_tested	rna_sets	target_sets	control_mean_target_sets	targets	control_mean_targets	co_enriched	control_mean	control_median	control_p95	control_max	p_empirical	spearman_targets_vs_count	nearest_mean	p_nearest	family	p_adjusted
+primary	OvO	GO	10346	7	1276	975.68	4460	4443.46	1	2.07	2.0	3.0	3	0.881188	-0.0920333	2.08	0.923077	primary (Holm, 4)	1.0
+primary	OvO	KEGG	346	14	74	56.69	2714	2677.0	0	0.36	0.0	2.0	2	1.0	-0.0158944	0.4	1.0	secondary (BH, 12)	1.0
+primary	OvO	COG	21	1	1	2.12	5623	5616.51	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	secondary (BH, 12)	1.0
+primary	OvO	Pfam	1515	2	48	45.71	5524	5509.34	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	secondary (BH, 12)	1.0
+primary	DvD	GO	10346	78	936	821.17	9670	10322.5	10	10.2	10.0	16.0	17	0.554455	-0.0857611	11.0	0.692308	primary (Holm, 4)	1.0
+primary	DvD	KEGG	346	12	67	63.7	5861	6256.35	3	2.98	3.0	5.0	6	0.594059	-0.0235077	3.08	0.692308	secondary (BH, 12)	1.0
+primary	DvD	COG	21	4	2	1.9	12494	13440.5	0	0.03	0.0	0.0	1	1.0	-0.104587	0.0	1.0	secondary (BH, 12)	1.0
+primary	DvD	Pfam	1515	8	57	33.26	12264	13186.2	1	0.16	0.0	1.0	1	0.168317	0.214037	0.04	0.0769231	secondary (BH, 12)	1.0
+primary	VMvVV	GO	10346	42	1229	981.71	6734	6893.13	7	5.54	5.0	9.0	11	0.257426	0.0123888	5.56	0.269231	primary (Holm, 4)	1.0
+primary	VMvVV	KEGG	346	1	81	65.49	4034	4167.45	0	0.14	0.0	1.0	1	1.0	0.0269568	0.08	1.0	secondary (BH, 12)	1.0
+primary	VMvVV	COG	21	4	1	1.89	8562	8859.82	0	0.29	0.0	1.0	1	1.0	0.216062	0.2	1.0	secondary (BH, 12)	1.0
+primary	VMvVV	Pfam	1515	4	58	45.29	8392	8693.31	1	0.37	0.0	1.05	2	0.326733	0.206811	0.28	0.230769	secondary (BH, 12)	1.0
+primary	MVvMM	GO	10346	118	1005	983.59	6185	5910.73	10	11.52	11.0	17.0	22	0.70297	0.232408	12.36	0.884615	primary (Holm, 4)	1.0
+primary	MVvMM	KEGG	346	6	59	61.93	3735	3570.07	0	1.12	1.0	2.0	3	1.0	-0.0159662	1.0	1.0	secondary (BH, 12)	1.0
+primary	MVvMM	COG	21	1	2	2.03	7860	7559.49	0	0.02	0.0	0.0	1	1.0	-0.0309315	0.04	1.0	secondary (BH, 12)	1.0
+primary	MVvMM	Pfam	1515	6	54	46.53	7716	7415.74	0	0.28	0.0	1.0	2	1.0	-0.0902494	0.32	1.0	secondary (BH, 12)	1.0
+target_side_bh	OvO	GO	10346	7	1096	658.51	4460	4443.46	1	1.59	2.0	3.0	3	0.752475	-0.0736686	1.72	0.846154	sensitivity	NA
+target_side_bh	OvO	KEGG	346	14	75	51.5	2714	2677.0	0	0.28	0.0	1.0	2	1.0	-0.00542255	0.32	1.0	sensitivity	NA
+target_side_bh	OvO	COG	21	1	1	1.98	5623	5616.51	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+target_side_bh	OvO	Pfam	1515	2	14	11.1	5524	5509.34	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+target_side_bh	DvD	GO	10346	78	603	475.42	9670	10322.5	8	6.06	6.0	11.0	15	0.316832	0.13292	5.68	0.230769	sensitivity	NA
+target_side_bh	DvD	KEGG	346	12	67	61.34	5861	6256.35	3	2.8	3.0	5.0	6	0.534653	-0.0128216	3.04	0.653846	sensitivity	NA
+target_side_bh	DvD	COG	21	4	2	1.6	12494	13440.5	0	0.02	0.0	0.0	1	1.0	-0.0915567	0.0	1.0	sensitivity	NA
+target_side_bh	DvD	Pfam	1515	8	13	8.75	12264	13186.2	0	0.01	0.0	0.0	1	1.0	0.113158	0.0	1.0	sensitivity	NA
+target_side_bh	VMvVV	GO	10346	42	986	669.81	6734	6893.13	7	3.81	4.0	7.05	10	0.0693069	-0.0574285	3.52	0.0384615	sensitivity	NA
+target_side_bh	VMvVV	KEGG	346	1	82	63.89	4034	4167.45	0	0.13	0.0	1.0	1	1.0	0.0504757	0.04	1.0	sensitivity	NA
+target_side_bh	VMvVV	COG	21	4	1	1.69	8562	8859.82	0	0.24	0.0	1.0	1	1.0	0.23402	0.08	1.0	sensitivity	NA
+target_side_bh	VMvVV	Pfam	1515	4	14	11.6	8392	8693.31	0	0.01	0.0	0.0	1	1.0	0.147976	0.0	1.0	sensitivity	NA
+target_side_bh	MVvMM	GO	10346	118	660	664.99	6185	5910.73	9	8.19	8.0	14.0	17	0.435644	0.331916	9.0	0.538462	sensitivity	NA
+target_side_bh	MVvMM	KEGG	346	6	57	59.19	3735	3570.07	0	1.06	1.0	2.0	3	1.0	-0.026978	0.96	1.0	sensitivity	NA
+target_side_bh	MVvMM	COG	21	1	2	1.77	7860	7559.49	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+target_side_bh	MVvMM	Pfam	1515	6	13	12.18	7716	7415.74	0	0.03	0.0	0.0	1	1.0	0.0568629	0.0	1.0	sensitivity	NA
+rna_side_camera	OvO	GO	10346	477	1276	975.68	4460	4443.46	20	9.46	8.0	22.0	27	0.0792079	0.189513	10.6	0.153846	sensitivity	NA
+rna_side_camera	OvO	KEGG	346	36	74	56.69	2714	2677.0	1	0.59	0.0	2.0	3	0.455446	0.209438	0.76	0.615385	sensitivity	NA
+rna_side_camera	OvO	COG	21	4	1	2.12	5623	5616.51	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+rna_side_camera	OvO	Pfam	1515	32	48	45.71	5524	5509.34	1	0.26	0.0	2.0	2	0.207921	-0.0123031	0.48	0.384615	sensitivity	NA
+rna_side_camera	DvD	GO	10346	48	936	821.17	9670	10322.5	0	0.89	1.0	2.0	3	1.0	0.332352	0.8	1.0	sensitivity	NA
+rna_side_camera	DvD	KEGG	346	5	67	63.7	5861	6256.35	2	1.16	1.0	2.0	3	0.356436	0.060719	1.2	0.423077	sensitivity	NA
+rna_side_camera	DvD	COG	21	0	2	1.9	12494	13440.5	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+rna_side_camera	DvD	Pfam	1515	32	57	33.26	12264	13186.2	1	0.19	0.0	1.0	2	0.168317	0.145859	0.08	0.115385	sensitivity	NA
+rna_side_camera	VMvVV	GO	10346	41	1229	981.71	6734	6893.13	0	0.32	0.0	2.0	3	1.0	-0.00151045	0.48	1.0	sensitivity	NA
+rna_side_camera	VMvVV	KEGG	346	13	81	65.49	4034	4167.45	2	0.93	1.0	2.0	3	0.247525	0.151969	0.72	0.192308	sensitivity	NA
+rna_side_camera	VMvVV	COG	21	1	1	1.89	8562	8859.82	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+rna_side_camera	VMvVV	Pfam	1515	36	58	45.29	8392	8693.31	0	0.78	1.0	3.0	4	1.0	0.0480175	1.0	1.0	sensitivity	NA
+rna_side_camera	MVvMM	GO	10346	84	1005	983.59	6185	5910.73	0	0.28	0.0	1.05	3	1.0	-0.039906	0.32	1.0	sensitivity	NA
+rna_side_camera	MVvMM	KEGG	346	9	59	61.93	3735	3570.07	1	2.23	2.0	4.0	4	0.90099	0.0361948	2.08	0.807692	sensitivity	NA
+rna_side_camera	MVvMM	COG	21	1	2	2.03	7860	7559.49	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+rna_side_camera	MVvMM	Pfam	1515	23	54	46.53	7716	7415.74	0	0.15	0.0	1.0	2	1.0	-0.157419	0.12	1.0	sensitivity	NA
+opposite_directions	OvO	GO	10346	10	1489	1122.54	4460	4443.46	3	2.31	2.0	5.0	6	0.445545	-0.0915189	2.56	0.538462	sensitivity	NA
+opposite_directions	OvO	KEGG	346	13	75	59.84	2714	2677.0	0	0.32	0.0	2.0	3	1.0	-0.0764523	0.28	1.0	sensitivity	NA
+opposite_directions	OvO	COG	21	1	4	2.32	5623	5616.51	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+opposite_directions	OvO	Pfam	1515	1	68	60.61	5524	5509.34	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+opposite_directions	DvD	GO	10346	203	1653	1403.2	9670	10322.5	50	29.83	30.0	40.0	44	0.00990099	0.113807	28.6	0.0384615	sensitivity	NA
+opposite_directions	DvD	KEGG	346	36	89	87.15	5861	6256.35	13	12.32	12.0	16.0	19	0.485149	0.0429096	12.32	0.5	sensitivity	NA
+opposite_directions	DvD	COG	21	4	3	2.53	12494	13440.5	0	0.3	0.0	1.0	1	1.0	0.0245691	0.28	1.0	sensitivity	NA
+opposite_directions	DvD	Pfam	1515	22	89	68.67	12264	13186.2	1	0.69	0.0	2.0	3	0.475248	0.344518	0.2	0.192308	sensitivity	NA
+opposite_directions	VMvVV	GO	10346	63	1674	1288.68	6734	6893.13	12	5.99	6.0	10.0	14	0.019802	0.226954	5.4	0.0384615	sensitivity	NA
+opposite_directions	VMvVV	KEGG	346	9	96	74.67	4034	4167.45	0	0.55	0.0	2.0	2	1.0	0.160289	0.6	1.0	sensitivity	NA
+opposite_directions	VMvVV	COG	21	2	2	2.28	8562	8859.82	0	0.01	0.0	0.0	1	1.0	-0.0609313	0.04	1.0	sensitivity	NA
+opposite_directions	VMvVV	Pfam	1515	9	60	65.82	8392	8693.31	0	0.35	0.0	1.0	2	1.0	0.050104	0.36	1.0	sensitivity	NA
+opposite_directions	MVvMM	GO	10346	149	1286	1214.17	6185	5910.73	3	4.73	4.0	11.0	20	0.712871	0.166536	5.56	0.653846	sensitivity	NA
+opposite_directions	MVvMM	KEGG	346	10	69	68.72	3735	3570.07	3	2.87	3.0	4.05	6	0.613861	0.0901519	2.92	0.615385	sensitivity	NA
+opposite_directions	MVvMM	COG	21	2	3	2.36	7860	7559.49	0	0.02	0.0	0.0	1	1.0	-0.0309315	0.04	1.0	sensitivity	NA
+opposite_directions	MVvMM	Pfam	1515	3	98	62.37	7716	7415.74	0	0.01	0.0	0.0	1	1.0	0.13753	0.0	1.0	sensitivity	NA
+same_directions_posthoc	OvO	GO	10346	10	1489	1122.54	4460	4443.46	1	1.44	1.5	4.0	4	0.623762	-0.0388404	1.64	0.653846	sensitivity	NA
+same_directions_posthoc	OvO	KEGG	346	13	75	59.84	2714	2677.0	0	0.09	0.0	1.0	1	1.0	0.0520531	0.12	1.0	sensitivity	NA
+same_directions_posthoc	OvO	COG	21	1	4	2.32	5623	5616.51	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+same_directions_posthoc	OvO	Pfam	1515	1	68	60.61	5524	5509.34	0	0.0	0.0	0.0	0	1.0	NA	0.0	1.0	sensitivity	NA
+same_directions_posthoc	DvD	GO	10346	203	1653	1403.2	9670	10322.5	35	29.01	28.0	41.1	45	0.227723	0.295266	25.64	0.0769231	sensitivity	NA
+same_directions_posthoc	DvD	KEGG	346	36	89	87.15	5861	6256.35	11	10.94	11.0	15.0	16	0.574257	0.195593	10.12	0.384615	sensitivity	NA
+same_directions_posthoc	DvD	COG	21	4	3	2.53	12494	13440.5	1	0.26	0.0	1.0	1	0.267327	0.134265	0.16	0.192308	sensitivity	NA
+same_directions_posthoc	DvD	Pfam	1515	22	89	68.67	12264	13186.2	3	0.47	0.0	2.0	3	0.019802	0.022247	0.4	0.0384615	sensitivity	NA
+same_directions_posthoc	VMvVV	GO	10346	63	1674	1288.68	6734	6893.13	4	7.08	7.0	12.0	13	0.940594	0.125555	6.36	0.923077	sensitivity	NA
+same_directions_posthoc	VMvVV	KEGG	346	9	96	74.67	4034	4167.45	0	0.52	0.0	2.0	3	1.0	0.0336623	0.48	1.0	sensitivity	NA
+same_directions_posthoc	VMvVV	COG	21	2	2	2.28	8562	8859.82	0	0.02	0.0	0.0	1	1.0	0.0866084	0.0	1.0	sensitivity	NA
+same_directions_posthoc	VMvVV	Pfam	1515	9	60	65.82	8392	8693.31	0	0.58	0.0	2.0	2	1.0	-0.053049	0.72	1.0	sensitivity	NA
+same_directions_posthoc	MVvMM	GO	10346	149	1286	1214.17	6185	5910.73	10	7.6	7.0	13.0	14	0.277228	0.114439	7.88	0.307692	sensitivity	NA
+same_directions_posthoc	MVvMM	KEGG	346	10	69	68.72	3735	3570.07	3	1.86	2.0	4.0	5	0.316832	0.0342641	2.0	0.346154	sensitivity	NA
+same_directions_posthoc	MVvMM	COG	21	2	3	2.36	7860	7559.49	0	0.02	0.0	0.0	1	1.0	-0.0309315	0.04	1.0	sensitivity	NA
+same_directions_posthoc	MVvMM	Pfam	1515	3	98	62.37	7716	7415.74	0	0.02	0.0	0.0	1	1.0	-0.103929	0.0	1.0	sensitivity	NA

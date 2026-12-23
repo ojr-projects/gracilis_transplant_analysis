@@ -1,0 +1,34 @@
+contrast	source	set_id	set_name	namespace	set_size	background_size	rna_overlap	rna_padj	target_overlap	target_p	controls_enriched
+OvO	GO	GO:2000145	regulation of cell motility	biological_process	1467	16987	33	0.00276944	428	0.00458907	83
+DvD	GO	GO:0005524	ATP binding	molecular_function	585	16987	102	0.0236173	369	0.00120885	53
+DvD	GO	GO:0008134	transcription factor binding	molecular_function	1163	16987	183	0.0243399	702	0.00760576	64
+DvD	GO	GO:0010883	regulation of lipid storage	biological_process	161	16987	37	0.0218745	115	9.71813e-05	67
+DvD	GO	GO:0019221	cytokine-mediated signaling pathway	biological_process	568	16987	112	0.000178309	374	6.26763e-06	96
+DvD	GO	GO:0030554	adenyl nucleotide binding	molecular_function	792	16987	137	0.00669247	490	0.00216369	53
+DvD	GO	GO:0034097	response to cytokine	biological_process	1241	16987	201	0.00669247	765	0.000258621	80
+DvD	GO	GO:0051019	mitogen-activated protein kinase binding	molecular_function	78	16987	22	0.0225646	55	0.00939103	17
+DvD	GO	GO:0071345	cellular response to cytokine stimulus	biological_process	1057	16987	179	0.0028808	670	5.99617e-06	84
+DvD	GO	GO:1901652	response to peptide	biological_process	1882	16987	289	0.00669247	1139	0.000441649	76
+DvD	GO	GO:1905952	regulation of lipid localization	biological_process	287	16987	58	0.0204334	194	0.000122109	89
+DvD	KEGG	map04216	Ferroptosis	NA	53	10438	17	0.0207336	39	0.0066547	2
+DvD	KEGG	map04620	Toll-like receptor signaling pathway	NA	158	10438	38	0.00998464	107	0.00181709	89
+DvD	KEGG	map04722	Neurotrophin signaling pathway	NA	304	10438	59	0.0451608	204	4.91462e-05	96
+DvD	Pfam	KH_1	KH_1	NA	82	22272	24	0.0134207	58	0.00262448	4
+VMvVV	GO	GO:0030554	adenyl nucleotide binding	molecular_function	792	16987	65	0.0123322	363	0.000166978	62
+VMvVV	GO	GO:0032868	response to insulin	biological_process	455	16987	40	0.0485899	222	3.75729e-05	91
+VMvVV	GO	GO:0032869	cellular response to insulin stimulus	biological_process	370	16987	35	0.0360674	180	0.000236103	84
+VMvVV	GO	GO:0044283	small molecule biosynthetic process	biological_process	637	16987	52	0.0419386	292	0.000692746	7
+VMvVV	GO	GO:0046394	carboxylic acid biosynthetic process	biological_process	346	16987	35	0.0158599	165	0.00129858	1
+VMvVV	GO	GO:0051253	negative regulation of RNA metabolic process	biological_process	1862	16987	125	0.0285832	793	0.00324903	75
+VMvVV	GO	GO:0071496	cellular response to external stimulus	biological_process	649	16987	53	0.0398384	294	0.00160588	28
+VMvVV	Pfam	KH_1	KH_1	NA	82	22272	15	0.00710234	43	0.00451791	9
+MVvMM	GO	GO:0003730	mRNA 3'-UTR binding	molecular_function	187	16987	19	0.0289027	90	0.000635356	39
+MVvMM	GO	GO:0010608	post-transcriptional regulation of gene expression	biological_process	839	16987	57	0.0164811	341	0.00520893	66
+MVvMM	GO	GO:0019221	cytokine-mediated signaling pathway	biological_process	568	16987	43	0.0124548	240	0.00201827	95
+MVvMM	GO	GO:0030554	adenyl nucleotide binding	molecular_function	792	16987	58	0.0059935	329	0.00129525	68
+MVvMM	GO	GO:0032868	response to insulin	biological_process	455	16987	36	0.0174206	203	0.000162171	90
+MVvMM	GO	GO:0032869	cellular response to insulin stimulus	biological_process	370	16987	33	0.00773571	168	0.000203244	86
+MVvMM	GO	GO:0043434	response to peptide hormone	biological_process	795	16987	55	0.0153386	336	0.000284684	70
+MVvMM	GO	GO:0071345	cellular response to cytokine stimulus	biological_process	1057	16987	67	0.0273397	430	0.00170154	87
+MVvMM	GO	GO:0071375	cellular response to peptide hormone stimulus	biological_process	607	16987	43	0.0330929	262	0.000286617	68
+MVvMM	GO	GO:1901652	response to peptide	biological_process	1882	16987	110	0.0116769	756	0.000192502	90
